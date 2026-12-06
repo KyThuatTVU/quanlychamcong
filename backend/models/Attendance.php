@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../helpers/work_days.php';
 require_once __DIR__ . '/Employee.php';
 
 class Attendance {
@@ -452,13 +453,22 @@ class Attendance {
             $branchStdDays = (float)($config['standard_work_days'] ?: 26);
             $lunchRate = (float)($config['lunch_allowance'] ?: 25000);
 
+            // Đảm bảo schema bảng monthly_payroll đã cập nhật đầy đủ cột mới (uniform_fee, substitute_days, substitute_pay)
+            require_once __DIR__ . '/Payroll.php';
+            new Payroll();
+
             // Lấy điều chỉnh nếu đã lưu trước đó trong monthly_payroll
-            $prevStmt = $this->db->prepare("SELECT bonus, deductions, note, director_review, attendance_allowance FROM monthly_payroll WHERE employee_id = :emp_id AND month = :m AND year = :y");
+            $prevStmt = $this->db->prepare("SELECT bonus, deductions, uniform_fee, substitute_days, efficiency_bonus, note, director_review, attendance_allowance FROM monthly_payroll WHERE employee_id = :emp_id AND month = :m AND year = :y");
             $prevStmt->execute([':emp_id' => $employeeId, ':m' => $month, ':y' => $year]);
-            $prevPayroll = $prevStmt->fetch() ?: ['bonus' => 0, 'deductions' => 0, 'note' => '', 'director_review' => '', 'attendance_allowance' => null];
+            $prevPayroll = $prevStmt->fetch() ?: ['bonus' => 0, 'deductions' => 0, 'uniform_fee' => 0, 'substitute_days' => 0, 'efficiency_bonus' => null, 'note' => '', 'director_review' => '', 'attendance_allowance' => null];
 
             $bonus = (float)($prevPayroll['bonus'] ?? 0);
             $deductions = (float)($prevPayroll['deductions'] ?? 0);
+            $uniformFee = ($month === 11) ? (float)($prevPayroll['uniform_fee'] ?? 0) : 0.0;
+            $substituteDays = ($month === 11) ? (float)($prevPayroll['substitute_days'] ?? 0) : 0.0;
+            $effBonus = (isset($prevPayroll['efficiency_bonus']) && $prevPayroll['efficiency_bonus'] !== null)
+                ? (float)$prevPayroll['efficiency_bonus']
+                : (float)($emp['efficiency_bonus'] ?? 0.0);
             $note = $prevPayroll['note'] ?? '';
             $directorReview = $prevPayroll['director_review'] ?? ($emp['notes'] ?? '');
             $attAllowance = (isset($prevPayroll['attendance_allowance']) && $prevPayroll['attendance_allowance'] !== null && (float)$prevPayroll['attendance_allowance'] > 0)
@@ -550,17 +560,17 @@ class Attendance {
                     $rawWork = trim($a['work_symbol'] ?? '');
                     $rawSal = trim($a['salary_symbol'] ?? '');
                     $sym = ($rawWork !== '' && $rawWork !== '-') ? $rawWork : ($rawSal ?: '-');
-                    if (in_array($sym, ['X', 'X + TC', 'X+TC', 'X + CT', 'X+CT'])) {
+                    if (WorkDaysHelper::isFullWorkSymbol($sym)) {
                         $totalDaysX += 1.0;
-                    } elseif (in_array($sym, ['0.5', '0.5X', '0.5 + TC', '0.5+TC', '0.5X+TC', '0.5X + TC', '0.5 + CT', '0.5+CT'])) {
+                    } elseif (WorkDaysHelper::isHalfWorkSymbol($sym)) {
                         $totalDaysX += 0.5;
                     }
 
                     // TĂNG CA / CA TỐI:
                     // Hỗ trợ cả trường hợp giáo viên nghỉ bán trú ban ngày nhưng tối vẫn đến dạy 1 ca (ký hiệu: CT, TC, P + CT, P + TC)
                     $otH = (float)($a['ot_salary_hours'] ?: $a['ot_hours']);
-                    $hasOtSymbol = in_array($sym, ['X + TC', 'X+TC', 'TC', 'P + TC', 'P+TC', '0.5 + TC', '0.5+TC', '0.5X+TC', '0.5X + TC', 'X + CT', 'X+CT', 'CT', 'P + CT', 'P+CT', '0.5 + CT', '0.5+CT']);
-                    $isRowOt = $hasOtSymbol || (!empty($a['is_overtime']) && $otH > 0) || (!empty($a['is_overtime']) && !in_array($sym, ['P', 'K', 'Thiếu', '-']));
+                    $hasOtSymbol = WorkDaysHelper::hasOtSymbol($sym);
+                    $isRowOt = $hasOtSymbol || (!empty($a['is_overtime']) && $otH > 0) || (!empty($a['is_overtime']) && !in_array($sym, ['P', 'K', 'Thiếu', '-', 'L']));
 
                     if ($isRowOt) {
                         if ($otH <= 0) $otH = 1.50;
@@ -577,7 +587,7 @@ class Attendance {
                 }
 
                 $baseSalary = (float)$emp['base_salary'];
-                $empStdDays = !empty($emp['standard_work_days']) ? (float)$emp['standard_work_days'] : $branchStdDays;
+                $empStdDays = WorkDaysHelper::calculateForEmployee($emp, $month, $year, $branchStdDays);
                 if ($empStdDays <= 0) $empStdDays = 26.0;
 
                 $dailySalaryRate = round($baseSalary / $empStdDays, 2);
@@ -586,32 +596,38 @@ class Attendance {
                 $otRate = (float)($emp['overtime_rate'] ?: ($config['default_ot_rate'] ?? 120000));
                 $otPay = round($otCount * $otRate);
 
-                $hasLunch = !isset($emp['has_lunch_allowance']) || $emp['has_lunch_allowance'] == 1;
+                $isTanNhut = ((int)($emp['branch_id'] ?? 0) === 2);
+                $hasLunch = !$isTanNhut && (!isset($emp['has_lunch_allowance']) || (int)$emp['has_lunch_allowance'] === 1);
                 $lunchPay = $hasLunch ? round($totalDaysX * $lunchRate) : 0;
 
                 $travelAllowance = (float)($emp['travel_allowance'] ?? 0);
                 $boardPay = (float)($emp['boarding_allowance'] ?? 0);
+                $substitutePay = ($month === 11 && $substituteDays > 0) ? round($substituteDays * $dailySalaryRate) : 0.0;
 
-                $totalIncome = $salaryByDays + $otPay + $boardPay + $attAllowance + $lunchPay + $travelAllowance + $bonus;
+                $totalIncome = $salaryByDays + $substitutePay + $otPay + $boardPay + $attAllowance + $effBonus + $lunchPay + $travelAllowance + $bonus + $uniformFee;
                 $netSalary = max(0, $totalIncome - $deductions);
 
                 $saveSql = "INSERT INTO monthly_payroll (
-                    employee_id, month, year, total_days_x, total_ot_hours, ot_count,
+                    employee_id, month, year, total_days_x, substitute_days, total_ot_hours, ot_count,
                     total_slots, total_boarding_days, late_count, total_late_minutes,
-                    standard_work_days, base_salary, salary_by_days, daily_salary_rate, salary_by_slots, ot_pay, boarding_pay,
-                    attendance_allowance, lunch_allowance, travel_allowance, bonus, total_income, deductions, net_salary, note, director_review
+                    standard_work_days, base_salary, salary_by_days, substitute_pay, daily_salary_rate, salary_by_slots, ot_pay, boarding_pay,
+                    attendance_allowance, efficiency_bonus, lunch_allowance, travel_allowance, bonus, total_income, deductions, uniform_fee, net_salary, note, director_review
                 ) VALUES (
-                    :employee_id, :month, :year, :total_days_x, :total_ot_hours, :ot_count,
+                    :employee_id, :month, :year, :total_days_x, :substitute_days, :total_ot_hours, :ot_count,
                     0, 0, :late_count, :total_late_minutes,
-                    :standard_work_days, :base_salary, :salary_by_days, :daily_salary_rate, 0, :ot_pay, :boarding_pay,
-                    :attendance_allowance, :lunch_allowance, :travel_allowance, :bonus, :total_income, :deductions, :net_salary, :note, :director_review
+                    :standard_work_days, :base_salary, :salary_by_days, :substitute_pay, :daily_salary_rate, 0, :ot_pay, :boarding_pay,
+                    :attendance_allowance, :efficiency_bonus, :lunch_allowance, :travel_allowance, :bonus, :total_income, :deductions, :uniform_fee, :net_salary, :note, :director_review
                 ) ON DUPLICATE KEY UPDATE
                     total_days_x = VALUES(total_days_x),
+                    substitute_days = VALUES(substitute_days),
                     total_ot_hours = VALUES(total_ot_hours),
                     ot_count = VALUES(ot_count),
                     late_count = VALUES(late_count),
                     total_late_minutes = VALUES(total_late_minutes),
+                    standard_work_days = VALUES(standard_work_days),
+                    daily_salary_rate = VALUES(daily_salary_rate),
                     salary_by_days = VALUES(salary_by_days),
+                    substitute_pay = VALUES(substitute_pay),
                     ot_pay = VALUES(ot_pay),
                     lunch_allowance = VALUES(lunch_allowance),
                     total_income = VALUES(total_income),
@@ -623,6 +639,7 @@ class Attendance {
                     ':month' => $month,
                     ':year' => $year,
                     ':total_days_x' => $totalDaysX,
+                    ':substitute_days' => $substituteDays,
                     ':total_ot_hours' => $totalOtHours,
                     ':ot_count' => $otCount,
                     ':late_count' => $lateCount,
@@ -630,15 +647,18 @@ class Attendance {
                     ':standard_work_days' => $empStdDays,
                     ':base_salary' => $baseSalary,
                     ':salary_by_days' => $salaryByDays,
+                    ':substitute_pay' => $substitutePay,
                     ':daily_salary_rate' => $dailySalaryRate,
                     ':ot_pay' => $otPay,
                     ':boarding_pay' => $boardPay,
                     ':attendance_allowance' => $attAllowance,
+                    ':efficiency_bonus' => $effBonus,
                     ':lunch_allowance' => $lunchPay,
                     ':travel_allowance' => $travelAllowance,
                     ':bonus' => $bonus,
                     ':total_income' => $totalIncome,
                     ':deductions' => $deductions,
+                    ':uniform_fee' => $uniformFee,
                     ':net_salary' => $netSalary,
                     ':note' => $note,
                     ':director_review' => $directorReview

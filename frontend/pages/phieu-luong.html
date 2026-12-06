@@ -617,6 +617,13 @@
                   </div>
                 </td>
               </tr>
+              <!-- 4c. NGÀY CÔNG CHUẨN -->
+              <tr id="row-std-days">
+                <td class="excel-col-label">Ngày công chuẩn</td>
+                <td class="excel-col-val">
+                  <input type="number" step="0.5" class="slip-cell-input" id="inp-std-days" value="26" onfocus="this.select()" oninput="onSlipStdDaysInput();">
+                </td>
+              </tr>
               <!-- 5. LƯƠNG THEO NGÀY (CÔNG THỨC) -->
               <tr>
                 <td class="excel-col-label">Lương theo ngày</td>
@@ -629,6 +636,22 @@
                 <td class="excel-col-label">Số ngày</td>
                 <td class="excel-col-val">
                   <input type="number" step="0.5" class="slip-cell-input" id="inp-days-x" value="26" onfocus="this.select()" oninput="calcSlipLive();">
+                </td>
+              </tr>
+              <!-- 6b. GIỜ / NGÀY DẠY THẾ x2 (CHỈ THÁNG 11 CHO CÔ LINH) -->
+              <tr id="row-substitute-days" style="display: none; background: #F0FDF4;">
+                <td class="excel-col-label">
+                  <div>Số ngày dạy thế (×2)</div>
+                  <div style="font-size: 11px; font-weight: normal; color: #047857;">Đã tính 1× công → cộng thêm +1× Lương/ngày</div>
+                </td>
+                <td class="excel-col-val">
+                  <input type="number" step="0.5" min="0" class="slip-cell-input" id="inp-sub-days" value="0" onfocus="this.select()" oninput="onSlipSubDaysInput();" style="color: #047857; font-weight: 700;">
+                </td>
+              </tr>
+              <tr id="row-substitute-pay" style="display: none; background: #F0FDF4;">
+                <td class="excel-col-label">Tiền dạy thế (+1×)</td>
+                <td class="excel-col-val">
+                  <input type="text" class="slip-cell-input" id="inp-sub-pay" value="0 đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();" style="color: #047857; font-weight: 700;">
                 </td>
               </tr>
               <!-- 7. SỐ CA -->
@@ -723,11 +746,19 @@
                 </td>
               </tr>
 
-              <!-- 11b. THƯỞNG KHÁC / ĐI HỌP / TIỀN ÁO -->
+              <!-- 11b. THƯỞNG KHÁC / ĐI HỌP -->
               <tr id="row-bonus" style="display: none;">
                 <td class="excel-col-label" id="lbl-bonus">Thưởng khác / Đi họp</td>
                 <td class="excel-col-val">
                   <input type="text" class="slip-cell-input" id="inp-bonus" value="0 đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();" style="color: #047857;">
+                </td>
+              </tr>
+
+              <!-- 11c. TIỀN ÁO (TRUNG TÂM HOÀN TRẢ — CHỈ THÁNG 11 CHO Ý & THƯ) -->
+              <tr id="row-uniform" style="display: none; background: #F0FDF4;">
+                <td class="excel-col-label" style="color: #047857;">Tiền áo (Trung tâm hoàn)</td>
+                <td class="excel-col-val">
+                  <input type="text" class="slip-cell-input" id="inp-uniform-fee" value="0 đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();" style="color: #047857; font-weight: 700;">
                 </td>
               </tr>
 
@@ -790,7 +821,7 @@
   </main>
 
   <script src="../js/api.js"></script>
-  <script src="../js/utils.js"></script>
+  <script src="../js/utils.js?v=20261206"></script>
   <script src="../js/auth.js"></script>
   <!-- Thư viện xuất Excel chuẩn -->
   <script src="../js/libs/exceljs.min.js"></script>
@@ -969,6 +1000,13 @@
       }
     }
 
+    // Xác định Ngày công chuẩn của đúng tháng/năm đang xem (ưu tiên số đã lưu trong monthly_payroll của tháng đó, nếu chưa có thì tự tính theo lịch tháng)
+    function getCurrentSlipStdDays(emp, slipData) {
+      const savedMonthly = slipData ? parseFloat(slipData.standard_work_days || 0) : 0;
+      if (savedMonthly > 0) return savedMonthly;
+      return utils.calcStandardWorkDays(emp || slipData, currentMonth, currentYear, 26);
+    }
+
     // Điền dữ liệu đã lưu trong Database
     function populateSlipForm(d) {
       document.getElementById('disp-full-name').textContent = d.full_name;
@@ -977,17 +1015,35 @@
       if (signEmpEl) signEmpEl.textContent = d.full_name || '';
 
       const emp = branchEmployees.find(e => e.id == currentEmpId);
-      // Luôn lấy Lương cơ bản & Ngày chuẩn cấu hình thực tế từ hồ sơ nhân sự
+      // Luôn lấy Lương cơ bản từ hồ sơ; Ngày chuẩn ưu tiên đúng kỳ tháng đang xem (hoặc tự tính theo lịch tháng)
       const baseSalary = parseFloat(d.emp_base_salary !== undefined && d.emp_base_salary !== null ? d.emp_base_salary : (emp ? emp.base_salary : (d.base_salary || 0)));
-      const stdDays = parseFloat(d.emp_std_days !== undefined && d.emp_std_days !== null ? d.emp_std_days : (emp ? emp.standard_work_days : (d.standard_work_days || 26.0)));
+      const stdDays = getCurrentSlipStdDays(emp, d);
       const dailyRate = stdDays > 0 ? Math.round(baseSalary / stdDays) : 0;
       const daysX = parseFloat(d.total_days_x !== undefined ? d.total_days_x : stdDays);
 
+      const isFixed = (emp ? emp.salary_type : d.salary_type) === 'FIXED';
       document.getElementById('inp-base-salary').value = formatMoney(baseSalary);
+      const rowStdDays = document.getElementById('row-std-days');
+      const inpStdDays = document.getElementById('inp-std-days');
+      if (rowStdDays) rowStdDays.style.display = isFixed ? '' : 'none';
+      if (inpStdDays) inpStdDays.value = isFixed ? stdDays : 0;
       document.getElementById('disp-daily-rate').textContent = formatMoney(dailyRate) + ' đ';
       document.getElementById('inp-days-x').value = daysX;
 
-      const isFixed = (emp ? emp.salary_type : d.salary_type) === 'FIXED';
+      // Dạy thế x2 (Chỉ tháng 11 cho cô Linh)
+      const targetEmp = emp || d;
+      const subDays = (parseInt(currentMonth, 10) === 11) ? parseFloat(d.substitute_days || 0) : 0;
+      const subPay = (parseInt(currentMonth, 10) === 11)
+        ? (parseFloat(d.substitute_pay || 0) || (subDays > 0 ? Math.round(dailyRate * subDays) : 0))
+        : 0;
+      const showSub = isFixed && parseInt(currentMonth, 10) === 11 && (utils.isSubstituteEmployeeNov(targetEmp, currentMonth) || subDays > 0 || subPay > 0);
+      const rowSubDays = document.getElementById('row-substitute-days');
+      const rowSubPay = document.getElementById('row-substitute-pay');
+      if (rowSubDays) rowSubDays.style.display = showSub ? '' : 'none';
+      if (rowSubPay) rowSubPay.style.display = showSub ? '' : 'none';
+      if (document.getElementById('inp-sub-days')) document.getElementById('inp-sub-days').value = showSub ? subDays : 0;
+      if (document.getElementById('inp-sub-pay')) document.getElementById('inp-sub-pay').value = formatMoney(showSub ? subPay : 0) + ' đ';
+
       const slots = isFixed 
         ? parseFloat(d.ot_count || (d.total_ot_hours > 0 ? (d.total_ot_hours / 1.5) : 0)) 
         : parseFloat(d.total_slots || 0);
@@ -1137,7 +1193,7 @@
           rowBonus.style.display = '';
           inpBonus.value = formatMoney(bonus) + ' đ';
           if (lblBonus) {
-            if (currentEmpId == 7 || currentEmpId == 16) {
+            if (parseInt(currentMonth, 10) !== 11 && (currentEmpId == 7 || currentEmpId == 16)) {
               lblBonus.textContent = 'Tiền áo';
             } else if (currentEmpId == 24 || currentEmpId == 15) {
               lblBonus.textContent = 'Tiền đi họp';
@@ -1154,6 +1210,15 @@
       // Khấu trừ
       const deduct = parseFloat(d.deductions || 0);
       document.getElementById('inp-deductions').value = formatMoney(deduct) + ' đ';
+
+      // Tiền áo (Khấu trừ — Chỉ tháng 11 cho Ý & Thư)
+      const uniformFee = (parseInt(currentMonth, 10) === 11) ? parseFloat(d.uniform_fee || 0) : 0;
+      const showUniform = parseInt(currentMonth, 10) === 11 && (utils.isUniformEmployeeNov(emp || d, currentMonth) || uniformFee > 0);
+      const rowUniform = document.getElementById('row-uniform');
+      if (rowUniform) rowUniform.style.display = showUniform ? '' : 'none';
+      if (document.getElementById('inp-uniform-fee')) {
+        document.getElementById('inp-uniform-fee').value = formatMoney(showUniform ? uniformFee : 0) + ' đ';
+      }
 
       // Nhận xét
       const reviewVal = d.director_review || d.note || (emp ? emp.notes : '') || '';
@@ -1262,11 +1327,26 @@
       const signEmpEl = document.getElementById('disp-sign-emp-name');
       if (signEmpEl) signEmpEl.textContent = emp.full_name;
       const baseSalary = parseFloat(emp.base_salary || 0);
-      const stdDays = parseFloat(emp.standard_work_days || 26.0);
+      const stdDays = getCurrentSlipStdDays(emp, null);
       const dailyRate = stdDays > 0 ? Math.round(baseSalary / stdDays) : 0;
       const hasLunch = emp.has_lunch_allowance == 1;
 
       const isFixed = emp.salary_type === 'FIXED';
+      const rowStdDays = document.getElementById('row-std-days');
+      const inpStdDays = document.getElementById('inp-std-days');
+      if (rowStdDays) rowStdDays.style.display = isFixed ? '' : 'none';
+      if (inpStdDays) inpStdDays.value = isFixed ? stdDays : 0;
+
+      const showSub = isFixed && utils.isSubstituteEmployeeNov(emp, currentMonth);
+      if (document.getElementById('row-substitute-days')) document.getElementById('row-substitute-days').style.display = showSub ? '' : 'none';
+      if (document.getElementById('row-substitute-pay')) document.getElementById('row-substitute-pay').style.display = showSub ? '' : 'none';
+      if (document.getElementById('inp-sub-days')) document.getElementById('inp-sub-days').value = 0;
+      if (document.getElementById('inp-sub-pay')) document.getElementById('inp-sub-pay').value = '0 đ';
+
+      const showUniform = utils.isUniformEmployeeNov(emp, currentMonth);
+      if (document.getElementById('row-uniform')) document.getElementById('row-uniform').style.display = showUniform ? '' : 'none';
+      if (document.getElementById('inp-uniform-fee')) document.getElementById('inp-uniform-fee').value = '0 đ';
+
       let slotRate = 120000;
       if (isFixed) {
         slotRate = parseFloat(emp.overtime_rate || 120000);
@@ -1328,12 +1408,38 @@
       calcSlipLive();
     }
 
+    // Cập nhật tự động khi đổi Ngày công chuẩn trên phiếu lương
+    function onSlipStdDaysInput() {
+      const subDays = parseFloat(document.getElementById('inp-sub-days')?.value || '0') || 0;
+      if (subDays > 0) {
+        onSlipSubDaysInput();
+        return;
+      }
+      calcSlipLive();
+    }
+
+    // Tự tính Tiền dạy thế (+1x Lương/ngày để thành x2) khi nhập Số ngày dạy thế
+    function onSlipSubDaysInput() {
+      const baseSalary = parseMoney(document.getElementById('inp-base-salary').value);
+      const emp = branchEmployees.find(e => e.id == currentEmpId);
+      const inpStd = parseFloat(document.getElementById('inp-std-days')?.value || '0');
+      const stdDays = inpStd > 0 ? inpStd : getCurrentSlipStdDays(emp, currentSlipData);
+      const dailyRate = stdDays > 0 ? Math.round(baseSalary / stdDays) : 0;
+      const subDays = parseFloat(document.getElementById('inp-sub-days')?.value || '0') || 0;
+      const subPay = subDays > 0 ? Math.round(dailyRate * subDays) : 0;
+      if (document.getElementById('inp-sub-pay')) {
+        document.getElementById('inp-sub-pay').value = formatMoney(subPay) + ' đ';
+      }
+      calcSlipLive();
+    }
+
     // Tính toán theo thời gian thực khi người dùng gõ
     function calcSlipLive() {
       const baseSalary = parseMoney(document.getElementById('inp-base-salary').value);
       const daysX = parseFloat(document.getElementById('inp-days-x').value) || 0;
       const emp = branchEmployees.find(e => e.id == currentEmpId);
-      const stdDays = emp ? parseFloat(emp.standard_work_days || 26.0) : 26.0;
+      const inpStd = parseFloat(document.getElementById('inp-std-days')?.value || '0');
+      const stdDays = inpStd > 0 ? inpStd : getCurrentSlipStdDays(emp, currentSlipData);
 
       const isFixed = !emp || emp.salary_type === 'FIXED';
 
@@ -1346,19 +1452,23 @@
         document.getElementById('inp-days-x').value = 0;
       }
 
-      // Lương theo ngày công thực tế (Nếu đã có bản ghi CSDL và chưa sửa ngày công / lương cơ bản thì giữ nguyên để bảo toàn các case chia thử việc/chính thức)
+      // Lương theo ngày công thực tế (Nếu đã có bản ghi CSDL và chưa sửa ngày công / ngày chuẩn / lương cơ bản thì giữ nguyên để bảo toàn các case chia thử việc/chính thức)
       let salaryByDays = 0;
       if (isFixed) {
         const isDaysUnchanged = currentSlipData && parseFloat(currentSlipData.total_days_x || 0) === daysX;
+        const isStdUnchanged = currentSlipData && parseFloat(currentSlipData.standard_work_days || 0) === stdDays;
         const isBaseUnchanged = currentSlipData && baseSalary === Math.round(parseFloat(currentSlipData.base_salary || currentSlipData.emp_base_salary || 0));
 
-        if (isDaysUnchanged && isBaseUnchanged && currentSlipData && parseFloat(currentSlipData.salary_by_days) > 0) {
+        if (isDaysUnchanged && isStdUnchanged && isBaseUnchanged && currentSlipData && parseFloat(currentSlipData.salary_by_days) > 0) {
           salaryByDays = Math.round(parseFloat(currentSlipData.salary_by_days));
         } else {
           salaryByDays = (daysX === stdDays) ? baseSalary : Math.round((baseSalary * daysX) / stdDays);
         }
       }
 
+      const subPay = (parseInt(currentMonth, 10) === 11 && document.getElementById('row-substitute-pay')?.style.display !== 'none')
+        ? parseMoney(document.getElementById('inp-sub-pay')?.value || '0')
+        : 0;
       const slotMoney = parseMoney(document.getElementById('inp-slot-money').value);
       const boardPay = parseMoney(document.getElementById('inp-boarding')?.value || '0');
       const att = parseMoney(document.getElementById('inp-attendance').value);
@@ -1367,9 +1477,12 @@
       const travel = parseMoney(document.getElementById('inp-travel').value);
       const bonus = parseMoney(document.getElementById('inp-bonus')?.value || '0');
       const deduct = parseMoney(document.getElementById('inp-deductions').value);
+      const uniformFee = (parseInt(currentMonth, 10) === 11 && document.getElementById('row-uniform')?.style.display !== 'none')
+        ? parseMoney(document.getElementById('inp-uniform-fee')?.value || '0')
+        : 0;
 
-      // TỔNG THU
-      const totalIncome = salaryByDays + slotMoney + boardPay + att + eff + lunch + travel + bonus;
+      // TỔNG THU (bao gồm Tiền áo trung tâm hoàn trả tháng 11 nếu có)
+      const totalIncome = salaryByDays + subPay + slotMoney + boardPay + att + eff + lunch + travel + bonus + uniformFee;
       document.getElementById('disp-total-income').textContent = formatMoney(totalIncome) + ' đ';
 
       // THỰC LĨNH
@@ -1399,7 +1512,8 @@
       const emp = branchEmployees.find(e => e.id == currentEmpId);
       const baseSalary = parseMoney(document.getElementById('inp-base-salary').value);
       const daysX = parseFloat(document.getElementById('inp-days-x').value) || 0;
-      const stdDays = emp ? parseFloat(emp.standard_work_days || 26.0) : 26.0;
+      const inpStd = parseFloat(document.getElementById('inp-std-days')?.value || '0');
+      const stdDays = inpStd > 0 ? inpStd : getCurrentSlipStdDays(emp, currentSlipData);
       const dailyRateExact = stdDays > 0 ? (baseSalary / stdDays) : 0;
       const dailyRate = Math.round(dailyRateExact);
 
@@ -1408,8 +1522,9 @@
       let safeBaseSalary = baseSalary;
       if (isFixed) {
         const isDaysUnchanged = currentSlipData && parseFloat(currentSlipData.total_days_x || 0) === daysX;
+        const isStdUnchanged = currentSlipData && parseFloat(currentSlipData.standard_work_days || 0) === stdDays;
         const isBaseUnchanged = currentSlipData && baseSalary === Math.round(parseFloat(currentSlipData.base_salary || currentSlipData.emp_base_salary || 0));
-        if (isDaysUnchanged && isBaseUnchanged && currentSlipData && parseFloat(currentSlipData.salary_by_days) > 0) {
+        if (isDaysUnchanged && isStdUnchanged && isBaseUnchanged && currentSlipData && parseFloat(currentSlipData.salary_by_days) > 0) {
           salaryByDays = Math.round(parseFloat(currentSlipData.salary_by_days));
         } else {
           salaryByDays = (daysX === stdDays) ? baseSalary : Math.round((baseSalary * daysX) / stdDays);
@@ -1418,6 +1533,12 @@
         safeBaseSalary = 0;
       }
 
+      const subDays = (parseInt(currentMonth, 10) === 11 && document.getElementById('row-substitute-days')?.style.display !== 'none')
+        ? (parseFloat(document.getElementById('inp-sub-days')?.value || '0') || 0)
+        : 0;
+      const subPay = (parseInt(currentMonth, 10) === 11 && document.getElementById('row-substitute-pay')?.style.display !== 'none')
+        ? parseMoney(document.getElementById('inp-sub-pay')?.value || '0')
+        : 0;
       const slots = parseFloat(String(document.getElementById('inp-slots').value || '0').replace(',', '.')) || 0;
       const slotRate = parseMoney(document.getElementById('inp-slot-rate')?.value || '0');
       const slotMoney = parseMoney(document.getElementById('inp-slot-money').value);
@@ -1428,9 +1549,12 @@
       const travel = parseMoney(document.getElementById('inp-travel').value);
       const bonus = parseMoney(document.getElementById('inp-bonus')?.value || '0');
       const deduct = parseMoney(document.getElementById('inp-deductions').value);
+      const uniformFee = (parseInt(currentMonth, 10) === 11 && document.getElementById('row-uniform')?.style.display !== 'none')
+        ? parseMoney(document.getElementById('inp-uniform-fee')?.value || '0')
+        : 0;
       const review = document.getElementById('inp-director-review').value.trim();
 
-      const totalIncome = salaryByDays + slotMoney + boardPay + att + eff + lunch + travel + bonus;
+      const totalIncome = salaryByDays + subPay + slotMoney + boardPay + att + eff + lunch + travel + bonus + uniformFee;
       const netSalary = Math.max(0, totalIncome - deduct);
 
       const probationSal = parseFloat(currentSlipData?.probation_salary || emp?.probation_salary || 0);
@@ -1453,6 +1577,8 @@
         daily_salary_rate: dailyRate,
         total_days_x: isFixed ? daysX : 0,
         salary_by_days: salaryByDays,
+        substitute_days: isFixed ? subDays : 0,
+        substitute_pay: isFixed ? subPay : 0,
         total_slots: (emp && emp.salary_type === 'HOURLY') ? slots : 0,
         salary_by_slots: (emp && emp.salary_type === 'HOURLY') ? slotMoney : 0,
         ot_count: (emp && emp.salary_type === 'FIXED') ? slots : 0,
@@ -1465,6 +1591,7 @@
         travel_allowance: travel,
         bonus: bonus,
         deductions: deduct,
+        uniform_fee: uniformFee,
         net_salary: netSalary,
         director_review: review,
         note: review
@@ -1563,15 +1690,25 @@
       ];
 
       if (isFixed) {
+        const expStdDays = parseFloat(document.getElementById('inp-std-days')?.value || '0') || getCurrentSlipStdDays(emp, currentSlipData);
         rowsData.push(['Lương cơ bản', baseSalary, 'currency-plain']);
         if (probSal > 0) {
           rowsData.push(['Thử việc & Chính thức', `TV: ${formatMoney(probSal)} đ | CT: ${formatMoney(offSal)} đ`, 'text']);
         }
         rowsData.push(
+          ['Ngày công chuẩn', expStdDays, 'number'],
           ['Lương theo ngày', dailyRate, 'currency'],
-          ['Số ngày', daysX, 'number'],
-          ['Số ca', slots, 'number']
+          ['Số ngày', daysX, 'number']
         );
+        const expSubDays = parseFloat(document.getElementById('inp-sub-days')?.value || '0') || 0;
+        const expSubPay = parseMoney(document.getElementById('inp-sub-pay')?.value || '0');
+        if (parseInt(currentMonth, 10) === 11 && (document.getElementById('row-substitute-days')?.style.display !== 'none' || expSubDays > 0 || expSubPay > 0)) {
+          rowsData.push(
+            ['Số ngày dạy thế (×2)', expSubDays, 'number'],
+            ['Tiền dạy thế (+1×)', expSubPay, 'currency']
+          );
+        }
+        rowsData.push(['Số ca', slots, 'number']);
         if (slots > 0) {
           rowsData.push(['Đơn giá 1 ca', slotRate, 'currency']);
         }
@@ -1627,6 +1764,11 @@
       if (bonus > 0) {
         const bonusLabel = document.getElementById('lbl-bonus')?.textContent || 'Thưởng khác';
         rowsData.push([bonusLabel, bonus, 'currency']);
+      }
+
+      const expUniformFee = parseMoney(document.getElementById('inp-uniform-fee')?.value || '0');
+      if (parseInt(currentMonth, 10) === 11 && (document.getElementById('row-uniform')?.style.display !== 'none' || expUniformFee > 0)) {
+        rowsData.push(['Tiền áo (Trung tâm hoàn)', expUniformFee, 'currency']);
       }
 
       rowsData.push(

@@ -156,7 +156,11 @@ function filterAndRender(searchTerm = '') {
       ? `<span class="badge badge-success">Lương cứng</span>` 
       : `<span class="badge badge-warning">Lương theo giờ</span>`;
     
-    const stdDays = isFixed ? parseFloat(emp.standard_work_days || 26) : 0;
+    const nowRef = new Date();
+    const curM = nowRef.getMonth() + 1;
+    const curY = nowRef.getFullYear();
+    const stdMode = utils.inferStdDaysMode(emp);
+    const stdDays = isFixed ? utils.calcStandardWorkDays(emp, curM, curY, 26) : 0;
     const baseSal = isFixed ? parseFloat(emp.base_salary || 0) : 0;
     const dailyRate = (isFixed && stdDays > 0) ? Math.round(baseSal / stdDays) : 0;
 
@@ -177,8 +181,14 @@ function filterAndRender(searchTerm = '') {
       `;
     }
 
+    const stdModeShort = stdMode === 'FIXED'
+      ? 'Cố định'
+      : (stdMode === 'AUTO_OFF_SAT_SUN' ? `Tự động T${curM} (T2-T6)` : (stdMode === 'AUTO_HALF_SAT' ? `Tự động T${curM} (Nửa T7)` : `Tự động T${curM} (Nghỉ CN)`));
     const stdDaysDisplay = isFixed 
-      ? `<span class="badge badge-info" style="font-weight: 600;">${stdDays} ngày</span>` 
+      ? `<div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
+           <span class="badge badge-info" style="font-weight: 600;">${stdDays} ngày</span>
+           <span style="font-size: 10.5px; color: var(--color-text-secondary);">${stdModeShort}</span>
+         </div>` 
       : `-`;
 
     const dailyDisplay = isFixed 
@@ -282,6 +292,31 @@ window.toggleResignedDateField = function() {
   }
 };
 
+window.onStdDaysModeChange = function() {
+  const modeEl = document.getElementById('emp-form-std-mode');
+  const daysEl = document.getElementById('emp-form-std-days');
+  const hintEl = document.getElementById('emp-form-std-days-hint');
+  if (!modeEl || !daysEl) return;
+
+  const mode = modeEl.value || 'AUTO_OFF_SUN';
+  const now = new Date();
+  const m = now.getMonth() + 1;
+  const y = now.getFullYear();
+
+  if (mode === 'FIXED') {
+    daysEl.readOnly = false;
+    daysEl.style.background = '';
+    if (hintEl) hintEl.textContent = 'Nhập cố định theo hợp đồng (VD: 26, 22...)';
+  } else {
+    const autoDays = utils.calcStandardWorkDays(mode, m, y, 26);
+    daysEl.value = autoDays;
+    daysEl.readOnly = true;
+    daysEl.style.background = '#F3F4F6';
+    if (hintEl) hintEl.textContent = `Tháng ${m}/${y}: tự tính ${autoDays} ngày (thay đổi tự động mỗi tháng)`;
+  }
+  calcEmpDailyRateLive();
+};
+
 window.calcEmpDailyRateLive = function() {
   const base = parseFloat(document.getElementById('emp-form-base-salary')?.value) || 0;
   const stdDays = parseFloat(document.getElementById('emp-form-std-days')?.value) || 26.0;
@@ -303,7 +338,10 @@ function openAddModal() {
   
   // Fields lương cứng
   document.getElementById('emp-form-base-salary').value = '';
-  document.getElementById('emp-form-std-days').value = '26.0';
+  if (document.getElementById('emp-form-std-mode')) {
+    document.getElementById('emp-form-std-mode').value = 'AUTO_OFF_SUN';
+  }
+  onStdDaysModeChange();
   document.getElementById('emp-form-att-rate').value = '0';
   document.getElementById('emp-form-travel-rate').value = '';
   document.getElementById('emp-form-has-lunch').value = '1';
@@ -372,7 +410,12 @@ window.openEditModal = function(id) {
     if (document.getElementById('emp-form-probation-salary')) document.getElementById('emp-form-probation-salary').value = emp.probation_salary || '';
     if (document.getElementById('emp-form-official-salary')) document.getElementById('emp-form-official-salary').value = emp.official_salary || '';
     if (document.getElementById('emp-form-efficiency-bonus')) document.getElementById('emp-form-efficiency-bonus').value = emp.efficiency_bonus || '';
-    document.getElementById('emp-form-std-days').value = emp.standard_work_days || '27.0';
+    const empStdMode = utils.inferStdDaysMode(emp);
+    if (document.getElementById('emp-form-std-mode')) {
+      document.getElementById('emp-form-std-mode').value = empStdMode;
+    }
+    document.getElementById('emp-form-std-days').value = emp.standard_work_days || '26.0';
+    onStdDaysModeChange();
     document.getElementById('emp-form-att-rate').value = '0';
     document.getElementById('emp-form-travel-rate').value = emp.travel_allowance || '';
     document.getElementById('emp-form-has-lunch').value = (emp.has_lunch_allowance !== undefined && emp.has_lunch_allowance !== null) ? String(emp.has_lunch_allowance) : '1';
@@ -466,6 +509,7 @@ async function saveEmployee() {
     payload.attendance_allowance = parseFloat(document.getElementById('emp-form-hourly-att-rate')?.value) || 0;
     payload.base_salary = 0;
     payload.standard_work_days = 26.0;
+    payload.std_days_mode = 'FIXED';
     payload.has_lunch_allowance = 0;
     payload.overtime_rate = 150000;
   } else {
@@ -473,7 +517,8 @@ async function saveEmployee() {
     payload.probation_salary = parseFloat(document.getElementById('emp-form-probation-salary')?.value) || 0;
     payload.official_salary = parseFloat(document.getElementById('emp-form-official-salary')?.value) || (payload.base_salary || 0);
     payload.efficiency_bonus = parseFloat(document.getElementById('emp-form-efficiency-bonus')?.value) || 0;
-    payload.standard_work_days = parseFloat(document.getElementById('emp-form-std-days').value) || 27.0;
+    payload.std_days_mode = document.getElementById('emp-form-std-mode')?.value || 'AUTO_OFF_SUN';
+    payload.standard_work_days = parseFloat(document.getElementById('emp-form-std-days').value) || 26.0;
     payload.attendance_allowance = parseFloat(document.getElementById('emp-form-att-rate').value) || 0;
     payload.travel_allowance = parseFloat(document.getElementById('emp-form-travel-rate').value) || 0;
     const selectedBranchId = parseInt(document.getElementById('emp-form-branch')?.value || '1');

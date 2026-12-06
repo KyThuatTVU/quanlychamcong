@@ -368,6 +368,7 @@ function renderDailyFixedTable(employees) {
         <td>
           <select class="cell-select" id="sel-sym-${emp.id}" style="font-weight: 700; color: var(--color-accent);" onchange="onFixedStatusChange(${emp.id})">
             <option value="X" ${workSymbol === 'X' ? 'selected' : ''}>X (Bán trú đủ ngày)</option>
+            <option value="L" ${workSymbol === 'L' ? 'selected' : ''}>L (Nghỉ lễ - Hưởng lương)</option>
             <option value="X + CT" ${(workSymbol === 'X + CT' || workSymbol === 'X + TC') ? 'selected' : ''}>X + CT (Bán trú + Ca tối)</option>
             <option value="CT" ${(workSymbol === 'CT' || workSymbol === 'TC') ? 'selected' : ''}>CT (Chỉ dạy ca tối, nghỉ bán trú)</option>
             <option value="P + CT" ${(workSymbol === 'P + CT' || workSymbol === 'P + TC') ? 'selected' : ''}>P + CT (Nghỉ phép + Dạy ca tối)</option>
@@ -1148,7 +1149,10 @@ function renderMatrixTable(data) {
           if (sym === 'X') {
             cellClass = 'cell-x';
             rowXCount += 1;
-          } else if (['X + CT', 'X+CT', 'X + TC', 'X+TC'].includes(sym)) {
+          } else if (['L', 'NL', 'LE', 'LỄ'].includes(sym.toUpperCase())) {
+            cellClass = 'cell-x';
+            rowXCount += 1;
+          } else if (['X + CT', 'X+CT', 'X + TC', 'X+TC', 'L + CT', 'L+CT', 'L + TC', 'L+TC'].includes(sym.toUpperCase())) {
             cellClass = 'cell-tc';
             rowXCount += 1;
             let otH = parseFloat(att.ot_salary_hours || att.ot_hours || 0);

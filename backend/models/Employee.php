@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../helpers/work_days.php';
 
 class Employee {
     private PDO $db;
@@ -21,6 +22,22 @@ class Employee {
             $cols = $this->db->query("SHOW COLUMNS FROM employees")->fetchAll(PDO::FETCH_COLUMN);
             if (!in_array('standard_work_days', $cols)) {
                 $this->db->exec("ALTER TABLE employees ADD COLUMN standard_work_days DECIMAL(4,1) DEFAULT 26.0 COMMENT 'Ngày công chuẩn riêng' AFTER standard_hours");
+            }
+            if (!in_array('std_days_mode', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN std_days_mode VARCHAR(30) DEFAULT 'AUTO_OFF_SUN' COMMENT 'Chế độ tính ngày chuẩn: AUTO_OFF_SUN, AUTO_OFF_SAT_SUN, AUTO_HALF_SAT, FIXED' AFTER standard_work_days");
+                // Tự động phân loại chế độ phù hợp cho hồ sơ cũ 1 lần duy nhất
+                $this->db->exec("
+                    UPDATE employees SET std_days_mode = CASE
+                        WHEN LOWER(COALESCE(work_schedule, '')) LIKE '%thứ 6%'
+                          OR LOWER(COALESCE(work_schedule, '')) LIKE '%t6%'
+                          OR LOWER(COALESCE(notes, '')) LIKE '%thứ 2 đến thứ 6%'
+                          OR (standard_work_days >= 20.0 AND standard_work_days <= 23.0)
+                            THEN 'AUTO_OFF_SAT_SUN'
+                        WHEN standard_work_days > 0 AND (standard_work_days < 20.0 OR standard_work_days > 28.0)
+                            THEN 'FIXED'
+                        ELSE 'AUTO_OFF_SUN'
+                    END
+                ");
             }
             if (!in_array('travel_allowance', $cols)) {
                 $this->db->exec("ALTER TABLE employees ADD COLUMN travel_allowance DECIMAL(12,2) DEFAULT 0 COMMENT 'Thưởng đi lại / Phụ cấp xăng xe' AFTER boarding_allowance");
@@ -301,17 +318,24 @@ class Employee {
     }
 
     public function create(array $data): int {
+        $stdDaysMode = isset($data['std_days_mode']) && in_array($data['std_days_mode'], WorkDaysHelper::validModes(), true)
+            ? $data['std_days_mode']
+            : WorkDaysHelper::inferMode($data);
+        $defaultSchedule = $stdDaysMode === WorkDaysHelper::MODE_AUTO_OFF_SAT_SUN
+            ? 'Thứ 2 - Thứ 6'
+            : ($stdDaysMode === WorkDaysHelper::MODE_AUTO_HALF_SAT ? 'Thứ 2 - Sáng Thứ 7' : 'Thứ 2 - Thứ 7');
+
         $sql = "INSERT INTO employees (
             branch_id, employee_code, full_name, position, phone, salary_type,
             base_salary, probation_salary, official_salary, hourly_rate, overtime_rate,
             attendance_allowance, efficiency_bonus, boarding_allowance,
-            travel_allowance, has_lunch_allowance, other_allowance, time_frame, standard_hours, standard_work_days,
+            travel_allowance, has_lunch_allowance, other_allowance, time_frame, standard_hours, standard_work_days, std_days_mode,
             default_time_in, default_time_out, work_schedule, start_date, status, resigned_date, notes
         ) VALUES (
             :branch_id, :employee_code, :full_name, :position, :phone, :salary_type,
             :base_salary, :probation_salary, :official_salary, :hourly_rate, :overtime_rate,
             :attendance_allowance, :efficiency_bonus, :boarding_allowance,
-            :travel_allowance, :has_lunch_allowance, :other_allowance, :time_frame, :standard_hours, :standard_work_days,
+            :travel_allowance, :has_lunch_allowance, :other_allowance, :time_frame, :standard_hours, :standard_work_days, :std_days_mode,
             :default_time_in, :default_time_out, :work_schedule, :start_date, :status, :resigned_date, :notes
         )";
 
@@ -337,9 +361,10 @@ class Employee {
             ':time_frame' => $data['time_frame'] ?? '',
             ':standard_hours' => $data['standard_hours'] ?? 8.0,
             ':standard_work_days' => $data['standard_work_days'] ?? 26.0,
+            ':std_days_mode' => $stdDaysMode,
             ':default_time_in' => !empty($data['default_time_in']) ? $data['default_time_in'] : null,
             ':default_time_out' => !empty($data['default_time_out']) ? $data['default_time_out'] : null,
-            ':work_schedule' => $data['work_schedule'] ?? 'Thứ 2 - Thứ 7',
+            ':work_schedule' => !empty($data['work_schedule']) ? $data['work_schedule'] : $defaultSchedule,
             ':start_date' => !empty($data['start_date']) ? $data['start_date'] : null,
             ':status' => $data['status'] ?? 'ACTIVE',
             ':resigned_date' => !empty($data['resigned_date']) ? $data['resigned_date'] : null,
@@ -364,6 +389,13 @@ class Employee {
     }
 
     public function update(int $id, array $data): bool {
+        $stdDaysMode = isset($data['std_days_mode']) && in_array($data['std_days_mode'], WorkDaysHelper::validModes(), true)
+            ? $data['std_days_mode']
+            : WorkDaysHelper::inferMode($data);
+        $defaultSchedule = $stdDaysMode === WorkDaysHelper::MODE_AUTO_OFF_SAT_SUN
+            ? 'Thứ 2 - Thứ 6'
+            : ($stdDaysMode === WorkDaysHelper::MODE_AUTO_HALF_SAT ? 'Thứ 2 - Sáng Thứ 7' : 'Thứ 2 - Thứ 7');
+
         $sql = "UPDATE employees SET 
             branch_id = :branch_id,
             employee_code = :employee_code,
@@ -385,6 +417,7 @@ class Employee {
             time_frame = :time_frame,
             standard_hours = :standard_hours,
             standard_work_days = :standard_work_days,
+            std_days_mode = :std_days_mode,
             default_time_in = :default_time_in,
             default_time_out = :default_time_out,
             work_schedule = :work_schedule,
@@ -416,9 +449,10 @@ class Employee {
             ':time_frame' => $data['time_frame'] ?? '',
             ':standard_hours' => $data['standard_hours'] ?? 8.0,
             ':standard_work_days' => $data['standard_work_days'] ?? 26.0,
+            ':std_days_mode' => $stdDaysMode,
             ':default_time_in' => !empty($data['default_time_in']) ? $data['default_time_in'] : null,
             ':default_time_out' => !empty($data['default_time_out']) ? $data['default_time_out'] : null,
-            ':work_schedule' => $data['work_schedule'] ?? 'Thứ 2 - Thứ 7',
+            ':work_schedule' => !empty($data['work_schedule']) ? $data['work_schedule'] : $defaultSchedule,
             ':start_date' => !empty($data['start_date']) ? $data['start_date'] : null,
             ':status' => $data['status'] ?? 'ACTIVE',
             ':resigned_date' => !empty($data['resigned_date']) ? $data['resigned_date'] : null,

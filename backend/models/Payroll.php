@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../helpers/work_days.php';
 require_once __DIR__ . '/Employee.php';
 
 class Payroll {
@@ -14,6 +15,9 @@ class Payroll {
         static $checked = false;
         if ($checked) return;
         $checked = true;
+
+        // Đảm bảo schema bảng employees (bao gồm cột std_days_mode) đã được cập nhật trước khi JOIN
+        new Employee();
 
         try {
             $cols = $this->db->query("SHOW COLUMNS FROM monthly_payroll")->fetchAll(PDO::FETCH_COLUMN);
@@ -37,6 +41,18 @@ class Payroll {
             }
             if (!in_array('official_salary', $cols)) {
                 $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN official_salary DECIMAL(12,2) DEFAULT 0 COMMENT 'Lương chính thức' AFTER probation_salary");
+            }
+            if (!in_array('uniform_fee', $cols)) {
+                $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN uniform_fee DECIMAL(12,2) DEFAULT 0 COMMENT 'Tiền áo (khấu trừ tháng 11 cho Ý, Thư)' AFTER deductions");
+            }
+            if (!in_array('substitute_days', $cols)) {
+                $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN substitute_days DECIMAL(4,1) DEFAULT 0 COMMENT 'Số ngày dạy thế (tháng 11 cho Linh, +1x để thành x2)' AFTER total_days_x");
+            }
+            if (!in_array('substitute_pay', $cols)) {
+                $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN substitute_pay DECIMAL(12,2) DEFAULT 0 COMMENT 'Tiền cộng thêm dạy thế (tháng 11 cho Linh)' AFTER salary_by_days");
+            }
+            if (!in_array('std_days_manual', $cols)) {
+                $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN std_days_manual TINYINT(1) DEFAULT 0 COMMENT '1 = chỉnh tay ngày chuẩn tháng này, 0 = tự động theo lịch' AFTER standard_work_days");
             }
             // Đảm bảo số ca và tăng ca hỗ trợ 2 số thập phân (ví dụ 0.67 ca, 1.33 ca)
             $this->db->exec("ALTER TABLE monthly_payroll MODIFY COLUMN ot_count DECIMAL(5,2) DEFAULT 0 COMMENT 'Số ca tăng ca'");
@@ -89,13 +105,15 @@ class Payroll {
             ]);
             $attendanceList = $attStmt->fetchAll();
 
-            // Lấy thông tin điều chỉnh lương (thưởng / khấu trừ / nhận xét / chuyên cần / hiệu quả) nếu đã lưu trước đó
-            $prevStmt = $this->db->prepare("SELECT bonus, deductions, note, director_review, attendance_allowance, efficiency_bonus FROM monthly_payroll WHERE employee_id = :emp_id AND month = :m AND year = :y");
+            // Lấy thông tin điều chỉnh lương (thưởng / khấu trừ / tiền áo / dạy thế / nhận xét / chuyên cần / hiệu quả) nếu đã lưu trước đó
+            $prevStmt = $this->db->prepare("SELECT bonus, deductions, uniform_fee, substitute_days, substitute_pay, note, director_review, attendance_allowance, efficiency_bonus FROM monthly_payroll WHERE employee_id = :emp_id AND month = :m AND year = :y");
             $prevStmt->execute([':emp_id' => $empId, ':m' => $month, ':y' => $year]);
-            $prevPayroll = $prevStmt->fetch() ?: ['bonus' => 0, 'deductions' => 0, 'note' => '', 'director_review' => '', 'attendance_allowance' => null, 'efficiency_bonus' => null];
+            $prevPayroll = $prevStmt->fetch() ?: ['bonus' => 0, 'deductions' => 0, 'uniform_fee' => 0, 'substitute_days' => 0, 'substitute_pay' => 0, 'note' => '', 'director_review' => '', 'attendance_allowance' => null, 'efficiency_bonus' => null];
 
             $bonus = (float)($prevPayroll['bonus'] ?? 0);
             $deductions = (float)($prevPayroll['deductions'] ?? 0);
+            $uniformFee = ($month === 11) ? (float)($prevPayroll['uniform_fee'] ?? 0) : 0.0;
+            $substituteDays = ($month === 11) ? (float)($prevPayroll['substitute_days'] ?? 0) : 0.0;
             $note = $prevPayroll['note'] ?? '';
             $directorReview = $prevPayroll['director_review'] ?? ($emp['notes'] ?? '');
 
@@ -121,8 +139,8 @@ class Payroll {
                                  || (stripos($emp['notes'] ?? '', 'không chấm') !== false);
 
                 $baseSalary = (float)$emp['base_salary'];
-                // Ngày công chuẩn riêng theo hợp đồng (VD: cô Linh 21 ngày, các cô khác 26 ngày)
-                $empStdDays = !empty($emp['standard_work_days']) ? (float)$emp['standard_work_days'] : $branchStdDays;
+                // Tự động tính ngày công chuẩn theo lịch thực tế tháng/năm & chế độ nghỉ của nhân sự (Cách A: giữ nguyên khi có ngày lễ)
+                $empStdDays = WorkDaysHelper::calculateForEmployee($emp, $month, $year, $branchStdDays);
                 if ($empStdDays <= 0) $empStdDays = 26.0;
 
                 // Lương 1 ngày: (Lương cơ bản / Ngày chuẩn riêng)
@@ -148,17 +166,17 @@ class Payroll {
                         $rawWork = trim($a['work_symbol'] ?? '');
                         $rawSal = trim($a['salary_symbol'] ?? '');
                         $sym = ($rawWork !== '' && $rawWork !== '-') ? $rawWork : ($rawSal ?: '-');
-                        if (in_array($sym, ['X', 'X + TC', 'X+TC', 'X + CT', 'X+CT'])) {
+                        if (WorkDaysHelper::isFullWorkSymbol($sym)) {
                             $totalDaysX += 1.0;
-                        } elseif (in_array($sym, ['0.5', '0.5X', '0.5 + TC', '0.5+TC', '0.5X+TC', '0.5X + TC', '0.5 + CT', '0.5+CT'])) {
+                        } elseif (WorkDaysHelper::isHalfWorkSymbol($sym)) {
                             $totalDaysX += 0.5;
                         }
 
                         // TĂNG CA / CA TỐI:
                         // Hỗ trợ cả trường hợp giáo viên nghỉ bán trú ban ngày nhưng tối vẫn đến dạy 1 ca (ký hiệu: CT, TC, P + CT, P + TC)
                         $otH = (float)($a['ot_salary_hours'] ?: $a['ot_hours']);
-                        $hasOtSymbol = in_array($sym, ['X + TC', 'X+TC', 'TC', 'P + TC', 'P+TC', '0.5 + TC', '0.5+TC', '0.5X+TC', '0.5X + TC', 'X + CT', 'X+CT', 'CT', 'P + CT', 'P+CT', '0.5 + CT', '0.5+CT']);
-                        $isRowOt = $hasOtSymbol || (!empty($a['is_overtime']) && $otH > 0) || (!empty($a['is_overtime']) && !in_array($sym, ['P', 'K', 'Thiếu', '-']));
+                        $hasOtSymbol = WorkDaysHelper::hasOtSymbol($sym);
+                        $isRowOt = $hasOtSymbol || (!empty($a['is_overtime']) && $otH > 0) || (!empty($a['is_overtime']) && !in_array($sym, ['P', 'K', 'Thiếu', '-', 'L']));
 
                         if ($isRowOt) {
                             if ($otH <= 0) {
@@ -194,8 +212,12 @@ class Payroll {
                 $travelAllowance = (float)($emp['travel_allowance'] ?? 0);
                 $boardPay = (float)($emp['boarding_allowance'] ?? 0);
 
-                // Tổng thu = Lương công + Tăng ca + Bán trú + Chuyên cần + Cơm + Thưởng đi lại + Thưởng hiệu quả + Thưởng khác
-                $totalIncome = $salaryByDays + $otPay + $boardPay + $attAllowance + $effBonus + $lunchPay + $travelAllowance + $bonus;
+                // Dạy thế tháng 11 (cô Linh): ngày đó đã có 1x công thường, cộng thêm 1x Lương/ngày để thành x2
+                $substitutePay = ($month === 11 && $substituteDays > 0) ? round($substituteDays * $dailySalaryRate) : 0.0;
+
+                // Tổng thu = Lương công + Dạy thế (+1x) + Tăng ca + Bán trú + Chuyên cần + Cơm + Thưởng đi lại + Thưởng hiệu quả + Thưởng khác + Tiền áo hoàn trả (tháng 11)
+                $totalIncome = $salaryByDays + $substitutePay + $otPay + $boardPay + $attAllowance + $effBonus + $lunchPay + $travelAllowance + $bonus + $uniformFee;
+                // Thực lĩnh = Tổng thu - Khấu trừ
                 $netSalary = max(0, $totalIncome - $deductions);
 
                 // Lưu vào CSDL monthly_payroll
@@ -204,6 +226,7 @@ class Payroll {
                     'month' => $month,
                     'year' => $year,
                     'total_days_x' => $totalDaysX,
+                    'substitute_days' => $substituteDays,
                     'total_ot_hours' => $totalOtHours,
                     'ot_count' => $otCount,
                     'total_slots' => 0,
@@ -211,10 +234,12 @@ class Payroll {
                     'late_count' => $lateCount,
                     'total_late_minutes' => $totalLateMinutes,
                     'standard_work_days' => $empStdDays,
+                    'std_days_manual' => 0,
                     'base_salary' => $baseSalary,
                     'probation_salary' => (float)($emp['probation_salary'] ?? 0),
                     'official_salary' => (float)($emp['official_salary'] ?? $baseSalary),
                     'salary_by_days' => $salaryByDays,
+                    'substitute_pay' => $substitutePay,
                     'daily_salary_rate' => $dailySalaryRate,
                     'salary_by_slots' => 0,
                     'ot_pay' => $otPay,
@@ -226,6 +251,7 @@ class Payroll {
                     'bonus' => $bonus,
                     'total_income' => $totalIncome,
                     'deductions' => $deductions,
+                    'uniform_fee' => $uniformFee,
                     'net_salary' => $netSalary,
                     'note' => $note,
                     'director_review' => $directorReview
@@ -233,6 +259,8 @@ class Payroll {
 
                 $results[] = array_merge($emp, [
                     'total_days_x' => $totalDaysX,
+                    'substitute_days' => $substituteDays,
+                    'substitute_pay' => $substitutePay,
                     'total_ot_hours' => $totalOtHours,
                     'ot_count' => $otCount,
                     'late_count' => $lateCount,
@@ -248,6 +276,8 @@ class Payroll {
                     'bonus' => $bonus,
                     'total_income' => $totalIncome,
                     'deductions' => $deductions,
+                    'uniform_fee' => $uniformFee,
+                    'net_salary' => $netSalary,
                     'net_salary' => $netSalary,
                     'director_review' => $directorReview
                 ]);
@@ -459,19 +489,20 @@ class Payroll {
 
     private function savePayrollRecord(array $d): void {
         $sql = "INSERT INTO monthly_payroll (
-            employee_id, month, year, total_days_x, total_ot_hours, ot_count,
+            employee_id, month, year, total_days_x, substitute_days, total_ot_hours, ot_count,
             total_slots, total_boarding_days, late_count, total_late_minutes,
-            standard_work_days, base_salary, probation_salary, official_salary, probation_hourly_rate, official_hourly_rate,
-            salary_by_days, daily_salary_rate, salary_by_slots, ot_pay, boarding_pay,
-            attendance_allowance, efficiency_bonus, lunch_allowance, travel_allowance, bonus, total_income, deductions, net_salary, note, director_review
+            standard_work_days, std_days_manual, base_salary, probation_salary, official_salary, probation_hourly_rate, official_hourly_rate,
+            salary_by_days, substitute_pay, daily_salary_rate, salary_by_slots, ot_pay, boarding_pay,
+            attendance_allowance, efficiency_bonus, lunch_allowance, travel_allowance, bonus, total_income, deductions, uniform_fee, net_salary, note, director_review
         ) VALUES (
-            :employee_id, :month, :year, :total_days_x, :total_ot_hours, :ot_count,
+            :employee_id, :month, :year, :total_days_x, :substitute_days, :total_ot_hours, :ot_count,
             :total_slots, :total_boarding_days, :late_count, :total_late_minutes,
-            :standard_work_days, :base_salary, :probation_salary, :official_salary, :probation_hourly_rate, :official_hourly_rate,
-            :salary_by_days, :daily_salary_rate, :salary_by_slots, :ot_pay, :boarding_pay,
-            :attendance_allowance, :efficiency_bonus, :lunch_allowance, :travel_allowance, :bonus, :total_income, :deductions, :net_salary, :note, :director_review
+            :standard_work_days, :std_days_manual, :base_salary, :probation_salary, :official_salary, :probation_hourly_rate, :official_hourly_rate,
+            :salary_by_days, :substitute_pay, :daily_salary_rate, :salary_by_slots, :ot_pay, :boarding_pay,
+            :attendance_allowance, :efficiency_bonus, :lunch_allowance, :travel_allowance, :bonus, :total_income, :deductions, :uniform_fee, :net_salary, :note, :director_review
         ) ON DUPLICATE KEY UPDATE
             total_days_x = VALUES(total_days_x),
+            substitute_days = VALUES(substitute_days),
             total_ot_hours = VALUES(total_ot_hours),
             ot_count = VALUES(ot_count),
             total_slots = VALUES(total_slots),
@@ -479,12 +510,14 @@ class Payroll {
             late_count = VALUES(late_count),
             total_late_minutes = VALUES(total_late_minutes),
             standard_work_days = VALUES(standard_work_days),
+            std_days_manual = VALUES(std_days_manual),
             base_salary = VALUES(base_salary),
             probation_salary = VALUES(probation_salary),
             official_salary = VALUES(official_salary),
             probation_hourly_rate = VALUES(probation_hourly_rate),
             official_hourly_rate = VALUES(official_hourly_rate),
             salary_by_days = VALUES(salary_by_days),
+            substitute_pay = VALUES(substitute_pay),
             daily_salary_rate = VALUES(daily_salary_rate),
             salary_by_slots = VALUES(salary_by_slots),
             ot_pay = VALUES(ot_pay),
@@ -496,6 +529,7 @@ class Payroll {
             bonus = VALUES(bonus),
             total_income = VALUES(total_income),
             deductions = VALUES(deductions),
+            uniform_fee = VALUES(uniform_fee),
             net_salary = VALUES(net_salary),
             note = VALUES(note),
             director_review = VALUES(director_review)";
@@ -506,6 +540,7 @@ class Payroll {
             ':month' => $d['month'],
             ':year' => $d['year'],
             ':total_days_x' => $d['total_days_x'],
+            ':substitute_days' => $d['substitute_days'] ?? 0,
             ':total_ot_hours' => $d['total_ot_hours'],
             ':ot_count' => $d['ot_count'],
             ':total_slots' => $d['total_slots'],
@@ -513,12 +548,14 @@ class Payroll {
             ':late_count' => $d['late_count'],
             ':total_late_minutes' => $d['total_late_minutes'],
             ':standard_work_days' => $d['standard_work_days'] ?? 26.0,
+            ':std_days_manual' => !empty($d['std_days_manual']) ? 1 : 0,
             ':base_salary' => $d['base_salary'],
             ':probation_salary' => $d['probation_salary'] ?? 0,
             ':official_salary' => $d['official_salary'] ?? $d['base_salary'],
             ':probation_hourly_rate' => $d['probation_hourly_rate'] ?? 0,
             ':official_hourly_rate' => $d['official_hourly_rate'] ?? 0,
             ':salary_by_days' => $d['salary_by_days'],
+            ':substitute_pay' => $d['substitute_pay'] ?? 0,
             ':daily_salary_rate' => $d['daily_salary_rate'] ?? 0,
             ':salary_by_slots' => $d['salary_by_slots'],
             ':ot_pay' => $d['ot_pay'],
@@ -530,10 +567,137 @@ class Payroll {
             ':bonus' => $d['bonus'],
             ':total_income' => $d['total_income'],
             ':deductions' => $d['deductions'],
+            ':uniform_fee' => $d['uniform_fee'] ?? 0,
             ':net_salary' => $d['net_salary'],
             ':note' => $d['note'] ?? '',
             ':director_review' => $d['director_review'] ?? ''
         ]);
+    }
+
+    /**
+     * Tự động đồng bộ ngày công chuẩn theo lịch thực tế của tháng/năm cho các bản ghi chưa chỉnh tay (std_days_manual = 0).
+     * Giải quyết triệt để dữ liệu cũ đã lưu mặc định 26 ngày (VD Tháng 11/2026 có 5 CN -> tự về 25 ngày cho nghỉ CN, 21 ngày cho T2-T6).
+     */
+    private function syncRowAutoStdDays(array &$r, int $month, int $year): void {
+        if (($r['salary_type'] ?? '') !== 'FIXED') {
+            return;
+        }
+        $isManual = !empty($r['std_days_manual']);
+        $mode = WorkDaysHelper::inferMode($r);
+        $currentStd = (float)($r['standard_work_days'] ?? 0);
+        $targetStd = $currentStd;
+
+        if (!$isManual && $mode !== WorkDaysHelper::MODE_FIXED) {
+            $targetStd = WorkDaysHelper::calculateForEmployee($r, $month, $year, 26.0);
+        } elseif ($targetStd <= 0) {
+            $targetStd = WorkDaysHelper::calculateForEmployee($r, $month, $year, 26.0);
+        }
+
+        $base = (float)($r['base_salary'] ?? 0);
+        if ($targetStd <= 0) $targetStd = 26.0;
+        $dailyRate = ($base > 0) ? round($base / $targetStd, 2) : 0.0;
+
+        if (abs($currentStd - $targetStd) > 0.01) {
+            $r['standard_work_days'] = $targetStd;
+            $r['daily_salary_rate'] = $dailyRate;
+
+            $isOnlineOrExempt = (($r['employee_code'] ?? '') === 'NV001')
+                             || ((int)($r['employee_id'] ?? 0) === 25)
+                             || (stripos($r['full_name'] ?? '', 'Kiều Trân') !== false)
+                             || (stripos($r['position'] ?? '', 'online') !== false)
+                             || (stripos($r['emp_notes'] ?? '', 'online') !== false)
+                             || (stripos($r['emp_notes'] ?? '', 'khoán') !== false)
+                             || (stripos($r['emp_notes'] ?? '', 'không chấm') !== false);
+
+            $daysX = (float)($r['total_days_x'] ?? 0);
+            if ($isOnlineOrExempt) {
+                $daysX = $targetStd;
+                $r['total_days_x'] = $daysX;
+                $r['salary_by_days'] = $base;
+            } elseif ((float)($r['probation_salary'] ?? 0) <= 0) {
+                $r['salary_by_days'] = ($daysX == $targetStd) ? $base : round(($base / $targetStd) * $daysX);
+            }
+
+            $subDays = ($month === 11) ? (float)($r['substitute_days'] ?? 0) : 0.0;
+            $subPay = ($month === 11 && $subDays > 0) ? round($subDays * $dailyRate) : (float)($r['substitute_pay'] ?? 0);
+            if ($month !== 11) $subPay = 0.0;
+            $r['substitute_pay'] = $subPay;
+
+            $uniformFee = ($month === 11) ? (float)($r['uniform_fee'] ?? 0) : 0.0;
+            $totalIncome = (float)$r['salary_by_days']
+                         + $subPay
+                         + (float)($r['ot_pay'] ?? 0)
+                         + (float)($r['boarding_pay'] ?? 0)
+                         + (float)($r['attendance_allowance'] ?? 0)
+                         + (float)($r['efficiency_bonus'] ?? 0)
+                         + (float)($r['lunch_allowance'] ?? 0)
+                         + (float)($r['travel_allowance'] ?? 0)
+                         + (float)($r['bonus'] ?? 0)
+                         + $uniformFee;
+            $netSalary = max(0, $totalIncome - (float)($r['deductions'] ?? 0));
+
+            $r['total_income'] = $totalIncome;
+            $r['net_salary'] = $netSalary;
+
+            // Lưu đồng bộ ngược lại CSDL để lần đọc sau & xuất báo cáo khớp 100%
+            if (!empty($r['employee_id'])) {
+                try {
+                    $upd = $this->db->prepare("
+                        UPDATE monthly_payroll SET
+                            standard_work_days = :std,
+                            daily_salary_rate = :rate,
+                            total_days_x = :days_x,
+                            salary_by_days = :sal_days,
+                            substitute_pay = :sub_pay,
+                            total_income = :total_inc,
+                            net_salary = :net
+                        WHERE employee_id = :emp_id AND month = :m AND year = :y
+                    ");
+                    $upd->execute([
+                        ':std' => $targetStd,
+                        ':rate' => $dailyRate,
+                        ':days_x' => $r['total_days_x'],
+                        ':sal_days' => $r['salary_by_days'],
+                        ':sub_pay' => $subPay,
+                        ':total_inc' => $totalIncome,
+                        ':net' => $netSalary,
+                        ':emp_id' => (int)$r['employee_id'],
+                        ':m' => $month,
+                        ':y' => $year
+                    ]);
+                } catch (Throwable $e) {}
+            }
+        } else {
+            $r['standard_work_days'] = $targetStd;
+            if ($base > 0) {
+                $r['daily_salary_rate'] = $dailyRate;
+            }
+            // Nếu tháng 11 có tiền áo hoàn trả (uniform_fee > 0), đảm bảo total_income & net_salary đã cộng đúng
+            $uFee = ($month === 11) ? (float)($r['uniform_fee'] ?? 0) : 0.0;
+            if ($uFee > 0) {
+                $expTotal = (float)($r['salary_by_days'] ?? 0)
+                          + (float)($r['substitute_pay'] ?? 0)
+                          + (float)($r['ot_pay'] ?? 0)
+                          + (float)($r['boarding_pay'] ?? 0)
+                          + (float)($r['attendance_allowance'] ?? 0)
+                          + (float)($r['efficiency_bonus'] ?? 0)
+                          + (float)($r['lunch_allowance'] ?? 0)
+                          + (float)($r['travel_allowance'] ?? 0)
+                          + (float)($r['bonus'] ?? 0)
+                          + $uFee;
+                $expNet = max(0, $expTotal - (float)($r['deductions'] ?? 0));
+                if (abs((float)($r['total_income'] ?? 0) - $expTotal) > 1 || abs((float)($r['net_salary'] ?? 0) - $expNet) > 1) {
+                    $r['total_income'] = $expTotal;
+                    $r['net_salary'] = $expNet;
+                    if (!empty($r['employee_id'])) {
+                        try {
+                            $this->db->prepare("UPDATE monthly_payroll SET total_income = :ti, net_salary = :ns WHERE employee_id = :eid AND month = :m AND year = :y")
+                                ->execute([':ti' => $expTotal, ':ns' => $expNet, ':eid' => (int)$r['employee_id'], ':m' => $month, ':y' => $year]);
+                        } catch (Throwable $e) {}
+                    }
+                }
+            }
+        }
     }
 
     public function getMonthlyList(int $branchId, string $salaryType, int $month, int $year, bool $forceRecalculate = false): array {
@@ -550,13 +714,14 @@ class Payroll {
                        e.notes AS emp_notes,
                        COALESCE(p.efficiency_bonus, e.efficiency_bonus, 0) AS efficiency_bonus,
                        e.hourly_rate AS hourly_rate,
-                       e.hourly_rate AS hourly_rate,
-                   e.hourly_rate AS emp_hourly_rate,
+                       e.hourly_rate AS emp_hourly_rate,
                        e.attendance_allowance AS emp_att_allowance,
                        e.travel_allowance AS emp_travel_allowance,
                        e.has_lunch_allowance,
+                       e.std_days_mode,
+                       e.work_schedule,
                        e.standard_work_days AS emp_std_days,
-                       e.standard_work_days AS standard_work_days
+                       COALESCE(NULLIF(p.standard_work_days, 0), e.standard_work_days) AS standard_work_days
                 FROM monthly_payroll p
                 JOIN employees e ON p.employee_id = e.id
                 WHERE e.branch_id = :branch_id 
@@ -574,11 +739,7 @@ class Payroll {
         ]);
         $rows = $stmt->fetchAll();
         foreach ($rows as &$r) {
-            $std = (float)($r['standard_work_days'] ?: 26);
-            $base = (float)$r['base_salary'];
-            if ($std > 0 && $base > 0) {
-                $r['daily_salary_rate'] = round($base / $std, 2);
-            }
+            $this->syncRowAutoStdDays($r, $month, $year);
         }
         return $rows;
     }
@@ -609,8 +770,12 @@ class Payroll {
 
         if ($salaryType === 'FIXED') {
             $baseSalary = isset($d['base_salary']) ? (float)$d['base_salary'] : (float)$emp['base_salary'];
-            $empStdDays = isset($d['standard_work_days']) ? (float)$d['standard_work_days'] : (!empty($emp['standard_work_days']) ? (float)$emp['standard_work_days'] : $branchStdDays);
+            $autoStdDays = WorkDaysHelper::calculateForEmployee($emp, $month, $year, $branchStdDays);
+            $empStdDays = (isset($d['standard_work_days']) && (float)$d['standard_work_days'] > 0)
+                ? (float)$d['standard_work_days']
+                : $autoStdDays;
             if ($empStdDays <= 0) $empStdDays = 26.0;
+            $stdDaysManual = (abs($empStdDays - $autoStdDays) > 0.01) ? 1 : 0;
 
             $dailySalaryRate = round($baseSalary / $empStdDays, 2);
             $totalDaysX = isset($d['total_days_x']) ? (float)$d['total_days_x'] : 0.0;
@@ -631,10 +796,15 @@ class Payroll {
 
             $bonus = isset($d['bonus']) ? (float)$d['bonus'] : 0.0;
             $deductions = isset($d['deductions']) ? (float)$d['deductions'] : 0.0;
+            $uniformFee = ($month === 11 && isset($d['uniform_fee'])) ? max(0.0, (float)$d['uniform_fee']) : 0.0;
+            $substituteDays = ($month === 11 && isset($d['substitute_days'])) ? max(0.0, (float)$d['substitute_days']) : 0.0;
+            $substitutePay = ($month === 11)
+                ? (isset($d['substitute_pay']) ? max(0.0, (float)$d['substitute_pay']) : ($substituteDays > 0 ? round($dailySalaryRate * $substituteDays) : 0.0))
+                : 0.0;
             $note = $d['note'] ?? '';
             $directorReview = $d['director_review'] ?? '';
 
-            $totalIncome = $salaryByDays + $otPay + $boardPay + $attAllowance + $effBonus + $lunchPay + $travelAllowance + $bonus;
+            $totalIncome = $salaryByDays + $substitutePay + $otPay + $boardPay + $attAllowance + $effBonus + $lunchPay + $travelAllowance + $bonus + $uniformFee;
             $netSalary = isset($d['net_salary']) ? (float)$d['net_salary'] : max(0, $totalIncome - $deductions);
 
             $this->savePayrollRecord([
@@ -642,6 +812,7 @@ class Payroll {
                 'month' => $month,
                 'year' => $year,
                 'total_days_x' => $totalDaysX,
+                'substitute_days' => $substituteDays,
                 'total_ot_hours' => $otHours,
                 'ot_count' => isset($d['ot_count']) ? (float)$d['ot_count'] : ($otHours > 0 ? round($otHours / 1.5, 1) : 0),
                 'total_slots' => 0,
@@ -649,12 +820,14 @@ class Payroll {
                 'late_count' => isset($d['late_count']) ? (int)$d['late_count'] : 0,
                 'total_late_minutes' => isset($d['total_late_minutes']) ? (int)$d['total_late_minutes'] : 0,
                 'standard_work_days' => $empStdDays,
+                'std_days_manual' => $stdDaysManual,
                 'base_salary' => $baseSalary,
                 'probation_salary' => isset($d['probation_salary']) ? (float)$d['probation_salary'] : (float)($emp['probation_salary'] ?? 0),
                 'official_salary' => isset($d['official_salary']) ? (float)$d['official_salary'] : (float)($emp['official_salary'] ?? $baseSalary),
                 'probation_hourly_rate' => isset($d['probation_hourly_rate']) ? (float)$d['probation_hourly_rate'] : (float)($emp['probation_hourly_rate'] ?? 0),
                 'official_hourly_rate' => isset($d['official_hourly_rate']) ? (float)$d['official_hourly_rate'] : (float)($emp['official_hourly_rate'] ?? 0),
                 'salary_by_days' => $salaryByDays,
+                'substitute_pay' => $substitutePay,
                 'daily_salary_rate' => $dailySalaryRate,
                 'salary_by_slots' => 0,
                 'ot_pay' => $otPay,
@@ -666,6 +839,7 @@ class Payroll {
                 'bonus' => $bonus,
                 'total_income' => $totalIncome,
                 'deductions' => $deductions,
+                'uniform_fee' => $uniformFee,
                 'net_salary' => $netSalary,
                 'note' => $note,
                 'director_review' => $directorReview
@@ -749,8 +923,10 @@ class Payroll {
                    e.notes AS emp_notes,
                    e.hourly_rate AS hourly_rate,
                    e.hourly_rate AS emp_hourly_rate,
+                   e.std_days_mode,
+                   e.work_schedule,
                    e.standard_work_days AS emp_std_days,
-                   e.standard_work_days AS standard_work_days,
+                   COALESCE(NULLIF(p.standard_work_days, 0), e.standard_work_days) AS standard_work_days,
                    e.travel_allowance AS emp_travel_allowance,
                    e.has_lunch_allowance,
                    b.name AS branch_name, b.code AS branch_code
@@ -767,11 +943,7 @@ class Payroll {
         ]);
         $res = $stmt->fetch();
         if ($res) {
-            $std = (float)($res['standard_work_days'] ?: 26);
-            $base = (float)$res['base_salary'];
-            if ($std > 0 && $base > 0) {
-                $res['daily_salary_rate'] = round($base / $std, 2);
-            }
+            $this->syncRowAutoStdDays($res, $month, $year);
 
             if ($res['salary_type'] === 'HOURLY') {
                 $startDate = sprintf('%04d-%02d-01', $year, $month);

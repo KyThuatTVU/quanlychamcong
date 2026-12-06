@@ -219,6 +219,17 @@
 
             <!-- CÁC THÔNG SỐ RIÊNG CHO LƯƠNG CỨNG -->
             <div id="section-salary-fixed">
+              <div class="form-group" style="margin-bottom: 12px;">
+                <label class="form-label">Chế độ tính ngày công chuẩn <span class="required">*</span></label>
+                <select class="form-control" id="emp-form-std-mode" onchange="onStdDaysModeChange()">
+                  <option value="AUTO_OFF_SUN">Tự động theo lịch tháng — Nghỉ Chủ Nhật (Làm T2 – T7)</option>
+                  <option value="AUTO_OFF_SAT_SUN">Tự động theo lịch tháng — Nghỉ Thứ 7 &amp; CN (Làm T2 – T6)</option>
+                  <option value="AUTO_HALF_SAT">Tự động theo lịch tháng — Nghỉ CN &amp; nửa ngày Thứ 7</option>
+                  <option value="FIXED">Cố định theo hợp đồng (không đổi theo tháng)</option>
+                </select>
+                <span class="form-hint" id="emp-form-std-mode-hint">Tự tính theo số ngày thực tế trừ ngày nghỉ cuối tuần từng tháng (ngày lễ vẫn giữ nguyên ngày chuẩn, nghỉ lễ chấm ký hiệu L hưởng nguyên lương).</span>
+              </div>
+
               <div class="grid-3">
                 <div class="form-group">
                   <label class="form-label">Lương cơ bản tháng (VNĐ) <span class="required">*</span></label>
@@ -226,8 +237,8 @@
                 </div>
                 <div class="form-group">
                   <label class="form-label">Ngày công chuẩn (ngày) <span class="required">*</span></label>
-                  <input type="number" step="0.5" class="form-control" id="emp-form-std-days" value="27.0" placeholder="VD: 27 hoặc 22" oninput="calcEmpDailyRateLive()">
-                  <span class="form-hint">27 ngày (chuẩn cơ sở), 22 ngày (cô Linh)</span>
+                  <input type="number" step="0.5" class="form-control" id="emp-form-std-days" value="26.0" placeholder="VD: 26 hoặc 22" oninput="calcEmpDailyRateLive()">
+                  <span class="form-hint" id="emp-form-std-days-hint">Tự động cập nhật theo lịch từng tháng</span>
                 </div>
                 <div class="form-group">
                   <label class="form-label">Lương / ngày (VNĐ)</label>
@@ -422,12 +433,12 @@
   </div>
 
   <script src="../js/api.js"></script>
-  <script src="../js/utils.js"></script>
+  <script src="../js/utils.js?v=20261206"></script>
   <script src="../js/auth.js"></script>
   <!-- Thư viện xuất Excel chuẩn đẹp chuyên nghiệp -->
   <script src="../js/libs/exceljs.min.js"></script>
   <script src="../js/libs/FileSaver.min.js"></script>
-  <script src="../js/excel-export.js"></script>
-  <script src="../js/nhan-su.js"></script>
+  <script src="../js/excel-export.js?v=20261206"></script>
+  <script src="../js/nhan-su.js?v=20261206"></script>
 </body>
 </html>

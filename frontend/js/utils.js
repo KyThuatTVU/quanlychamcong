@@ -97,6 +97,115 @@ const utils = {
       btn.setAttribute('title', isCollapsed ? 'Mở rộng thanh Menu' : 'Thu gọn thanh Menu để xem toàn màn hình');
     });
     this.initIcons();
+  },
+
+  // Thống kê lịch của 1 tháng (số ngày, số Chủ Nhật, số Thứ 7, số ngày công chuẩn theo từng chế độ)
+  getMonthCalendarInfo(month, year) {
+    const now = new Date();
+    const m = parseInt(month, 10) || (now.getMonth() + 1);
+    const y = parseInt(year, 10) || now.getFullYear();
+    const daysInMonth = new Date(y, m, 0).getDate();
+    let sundays = 0;
+    let saturdays = 0;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dow = new Date(y, m - 1, d).getDay(); // 0=CN, 6=T7
+      if (dow === 0) sundays++;
+      else if (dow === 6) saturdays++;
+    }
+    return {
+      month: m,
+      year: y,
+      daysInMonth,
+      sundays,
+      saturdays,
+      offSunDays: daysInMonth - sundays,
+      offSatSunDays: daysInMonth - sundays - saturdays,
+      halfSatDays: daysInMonth - sundays - (saturdays * 0.5)
+    };
+  },
+
+  // Suy luận chế độ ngày công chuẩn từ hồ sơ nhân viên (tương thích ngược dữ liệu cũ)
+  inferStdDaysMode(emp) {
+    if (!emp || typeof emp !== 'object') return 'AUTO_OFF_SUN';
+    const valid = ['AUTO_OFF_SUN', 'AUTO_OFF_SAT_SUN', 'AUTO_HALF_SAT', 'FIXED'];
+    if (emp.std_days_mode && valid.includes(emp.std_days_mode)) {
+      return emp.std_days_mode;
+    }
+    const schedule = String(emp.work_schedule || '').toLowerCase();
+    const notes = String(emp.notes || emp.emp_notes || '').toLowerCase();
+    const saved = parseFloat(emp.standard_work_days || emp.emp_std_days || 0);
+    if (
+      schedule.includes('thứ 6') ||
+      schedule.includes('t6') ||
+      notes.includes('thứ 2 đến thứ 6') ||
+      (saved >= 20 && saved <= 23)
+    ) {
+      return 'AUTO_OFF_SAT_SUN';
+    }
+    if (saved > 0 && (saved < 20 || saved > 28)) {
+      return 'FIXED';
+    }
+    return 'AUTO_OFF_SUN';
+  },
+
+  // Tính ngày công chuẩn cho nhân viên theo tháng/năm (Cách A: ngày lễ vẫn giữ nguyên ngày chuẩn)
+  calcStandardWorkDays(empOrMode, month, year, fallbackDays = 26) {
+    const now = new Date();
+    const m = parseInt(month, 10) || (now.getMonth() + 1);
+    const y = parseInt(year, 10) || now.getFullYear();
+
+    let mode = 'AUTO_OFF_SUN';
+    let fixedVal = parseFloat(fallbackDays) || 26;
+    if (typeof empOrMode === 'string') {
+      mode = empOrMode || 'AUTO_OFF_SUN';
+    } else if (empOrMode && typeof empOrMode === 'object') {
+      mode = this.inferStdDaysMode(empOrMode);
+      const empSaved = parseFloat(empOrMode.standard_work_days || empOrMode.emp_std_days || 0);
+      if (empSaved > 0) fixedVal = empSaved;
+    }
+
+    if (mode === 'FIXED') {
+      return fixedVal > 0 ? fixedVal : 26;
+    }
+
+    const info = this.getMonthCalendarInfo(m, y);
+    if (mode === 'AUTO_OFF_SAT_SUN') return info.offSatSunDays;
+    if (mode === 'AUTO_HALF_SAT') return info.halfSatDays;
+    return info.offSunDays;
+  },
+
+  getStdDaysModeLabel(mode) {
+    switch (mode) {
+      case 'AUTO_OFF_SAT_SUN': return 'Tự động (Nghỉ T7 & CN)';
+      case 'AUTO_HALF_SAT': return 'Tự động (Nghỉ CN & nửa T7)';
+      case 'FIXED': return 'Cố định theo HĐ';
+      case 'AUTO_OFF_SUN':
+      default:
+        return 'Tự động (Nghỉ CN)';
+    }
+  },
+
+  // Lấy tên gọi cuối cùng chuẩn hóa NFC (VD: "TRẦN THỊ NHƯ Ý" -> "ý")
+  getVietnameseGivenName(fullName) {
+    if (!fullName) return '';
+    const parts = String(fullName).normalize('NFC').trim().toLowerCase().split(/\s+/);
+    return parts.length ? parts[parts.length - 1] : '';
+  },
+
+  // Kiểm tra nhân sự thuộc nhóm khấu trừ Tiền áo (chỉ tháng 11: Ý & Thư)
+  isUniformEmployeeNov(emp, month) {
+    if (parseInt(month, 10) !== 11 || !emp) return false;
+    const full = String(emp.full_name || '').normalize('NFC').toLowerCase();
+    const given = this.getVietnameseGivenName(full);
+    return given === 'ý' || given === 'thư' || full.includes('như ý') || full.includes('anh thư');
+  },
+
+  // Kiểm tra nhân sự thuộc nhóm Dạy thế nhân 2 ngày đó (chỉ tháng 11: Linh)
+  isSubstituteEmployeeNov(emp, month) {
+    if (parseInt(month, 10) !== 11 || !emp) return false;
+    const full = String(emp.full_name || '').normalize('NFC').toLowerCase();
+    const given = this.getVietnameseGivenName(full);
+    return given === 'linh' || full.includes('thùy linh') || full.includes('thuỳ linh');
   }
 };
 

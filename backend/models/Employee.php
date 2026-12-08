@@ -54,6 +54,35 @@ class Employee {
             if (!in_array('efficiency_bonus', $cols)) {
                 $this->db->exec("ALTER TABLE employees ADD COLUMN efficiency_bonus DECIMAL(12,2) DEFAULT 0 COMMENT 'Thưởng hiệu quả công việc' AFTER attendance_allowance");
             }
+            if (!in_array('probation_hourly_rate', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN probation_hourly_rate DECIMAL(12,2) DEFAULT 0 COMMENT 'Đơn giá ca thử việc' AFTER official_salary");
+            }
+            if (!in_array('official_hourly_rate', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN official_hourly_rate DECIMAL(12,2) DEFAULT 0 COMMENT 'Đơn giá ca chính thức' AFTER probation_hourly_rate");
+            }
+            if (!in_array('probation_boarding_rate', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN probation_boarding_rate DECIMAL(12,2) DEFAULT 0 COMMENT 'Đơn giá bán trú thử việc' AFTER boarding_allowance");
+            }
+            if (!in_array('official_boarding_rate', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN official_boarding_rate DECIMAL(12,2) DEFAULT 0 COMMENT 'Đơn giá bán trú chính thức' AFTER probation_boarding_rate");
+            }
+            if (!in_array('probation_end_date', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN probation_end_date DATE NULL COMMENT 'Ngày kết thúc thử việc (chính thức từ ngày hôm sau)' AFTER start_date");
+            }
+
+            // Đồng bộ thông số thử việc -> chính thức cho Cô Vui (vào làm 21/10/2026, thử việc đến hết 21/11/2026, chính thức từ 22/11/2026: 150k/ca, 350k/bán trú)
+            $this->db->exec("
+                UPDATE employees
+                SET start_date = COALESCE(start_date, '2026-10-21'),
+                    probation_end_date = COALESCE(probation_end_date, '2026-11-21'),
+                    probation_hourly_rate = CASE WHEN COALESCE(probation_hourly_rate, 0) > 0 THEN probation_hourly_rate ELSE 120000.00 END,
+                    official_hourly_rate = CASE WHEN COALESCE(official_hourly_rate, 0) > 0 THEN official_hourly_rate ELSE 150000.00 END,
+                    probation_boarding_rate = CASE WHEN COALESCE(probation_boarding_rate, 0) > 0 THEN probation_boarding_rate ELSE 270000.00 END,
+                    official_boarding_rate = CASE WHEN COALESCE(official_boarding_rate, 0) > 0 THEN official_boarding_rate ELSE 350000.00 END,
+                    boarding_allowance = CASE WHEN COALESCE(boarding_allowance, 0) > 0 THEN boarding_allowance ELSE 270000.00 END
+                WHERE (id = 22 OR (branch_id = 2 AND employee_code = 'GV007') OR LOWER(full_name) LIKE '%bùi thị vui%')
+                  AND (probation_end_date IS NULL OR COALESCE(official_boarding_rate, 0) = 0 OR COALESCE(probation_boarding_rate, 0) = 0)
+            ");
         } catch (Throwable $e) {
             // Bỏ qua lỗi nếu đã tồn tại
         }
@@ -327,16 +356,16 @@ class Employee {
 
         $sql = "INSERT INTO employees (
             branch_id, employee_code, full_name, position, phone, salary_type,
-            base_salary, probation_salary, official_salary, hourly_rate, overtime_rate,
-            attendance_allowance, efficiency_bonus, boarding_allowance,
+            base_salary, probation_salary, official_salary, probation_hourly_rate, official_hourly_rate, hourly_rate, overtime_rate,
+            attendance_allowance, efficiency_bonus, boarding_allowance, probation_boarding_rate, official_boarding_rate,
             travel_allowance, has_lunch_allowance, other_allowance, time_frame, standard_hours, standard_work_days, std_days_mode,
-            default_time_in, default_time_out, work_schedule, start_date, status, resigned_date, notes
+            default_time_in, default_time_out, work_schedule, start_date, probation_end_date, status, resigned_date, notes
         ) VALUES (
             :branch_id, :employee_code, :full_name, :position, :phone, :salary_type,
-            :base_salary, :probation_salary, :official_salary, :hourly_rate, :overtime_rate,
-            :attendance_allowance, :efficiency_bonus, :boarding_allowance,
+            :base_salary, :probation_salary, :official_salary, :probation_hourly_rate, :official_hourly_rate, :hourly_rate, :overtime_rate,
+            :attendance_allowance, :efficiency_bonus, :boarding_allowance, :probation_boarding_rate, :official_boarding_rate,
             :travel_allowance, :has_lunch_allowance, :other_allowance, :time_frame, :standard_hours, :standard_work_days, :std_days_mode,
-            :default_time_in, :default_time_out, :work_schedule, :start_date, :status, :resigned_date, :notes
+            :default_time_in, :default_time_out, :work_schedule, :start_date, :probation_end_date, :status, :resigned_date, :notes
         )";
 
         $stmt = $this->db->prepare($sql);
@@ -350,11 +379,15 @@ class Employee {
             ':base_salary' => $data['base_salary'] ?? 0,
             ':probation_salary' => $data['probation_salary'] ?? 0,
             ':official_salary' => $data['official_salary'] ?? ($data['base_salary'] ?? 0),
+            ':probation_hourly_rate' => $data['probation_hourly_rate'] ?? 0,
+            ':official_hourly_rate' => $data['official_hourly_rate'] ?? ($data['hourly_rate'] ?? 0),
             ':hourly_rate' => $data['hourly_rate'] ?? 0,
             ':overtime_rate' => $data['overtime_rate'] ?? 150000,
             ':attendance_allowance' => $data['attendance_allowance'] ?? 0,
             ':efficiency_bonus' => $data['efficiency_bonus'] ?? 0,
             ':boarding_allowance' => $data['boarding_allowance'] ?? 0,
+            ':probation_boarding_rate' => $data['probation_boarding_rate'] ?? 0,
+            ':official_boarding_rate' => $data['official_boarding_rate'] ?? 0,
             ':travel_allowance' => $data['travel_allowance'] ?? 0,
             ':has_lunch_allowance' => ((int)($data['branch_id'] ?? 0) === 2) ? 0 : (isset($data['has_lunch_allowance']) ? (int)$data['has_lunch_allowance'] : 1),
             ':other_allowance' => $data['other_allowance'] ?? 0,
@@ -366,6 +399,7 @@ class Employee {
             ':default_time_out' => !empty($data['default_time_out']) ? $data['default_time_out'] : null,
             ':work_schedule' => !empty($data['work_schedule']) ? $data['work_schedule'] : $defaultSchedule,
             ':start_date' => !empty($data['start_date']) ? $data['start_date'] : null,
+            ':probation_end_date' => !empty($data['probation_end_date']) ? $data['probation_end_date'] : null,
             ':status' => $data['status'] ?? 'ACTIVE',
             ':resigned_date' => !empty($data['resigned_date']) ? $data['resigned_date'] : null,
             ':notes' => $data['notes'] ?? ''
@@ -406,11 +440,15 @@ class Employee {
             base_salary = :base_salary,
             probation_salary = :probation_salary,
             official_salary = :official_salary,
+            probation_hourly_rate = :probation_hourly_rate,
+            official_hourly_rate = :official_hourly_rate,
             hourly_rate = :hourly_rate,
             overtime_rate = :overtime_rate,
             attendance_allowance = :attendance_allowance,
             efficiency_bonus = :efficiency_bonus,
             boarding_allowance = :boarding_allowance,
+            probation_boarding_rate = :probation_boarding_rate,
+            official_boarding_rate = :official_boarding_rate,
             travel_allowance = :travel_allowance,
             has_lunch_allowance = :has_lunch_allowance,
             other_allowance = :other_allowance,
@@ -422,6 +460,7 @@ class Employee {
             default_time_out = :default_time_out,
             work_schedule = :work_schedule,
             start_date = :start_date,
+            probation_end_date = :probation_end_date,
             status = :status,
             resigned_date = :resigned_date,
             notes = :notes
@@ -438,11 +477,15 @@ class Employee {
             ':base_salary' => $data['base_salary'] ?? 0,
             ':probation_salary' => $data['probation_salary'] ?? 0,
             ':official_salary' => $data['official_salary'] ?? ($data['base_salary'] ?? 0),
+            ':probation_hourly_rate' => $data['probation_hourly_rate'] ?? 0,
+            ':official_hourly_rate' => $data['official_hourly_rate'] ?? ($data['hourly_rate'] ?? 0),
             ':hourly_rate' => $data['hourly_rate'] ?? 0,
             ':overtime_rate' => $data['overtime_rate'] ?? 150000,
             ':attendance_allowance' => $data['attendance_allowance'] ?? 0,
             ':efficiency_bonus' => $data['efficiency_bonus'] ?? 0,
             ':boarding_allowance' => $data['boarding_allowance'] ?? 0,
+            ':probation_boarding_rate' => $data['probation_boarding_rate'] ?? 0,
+            ':official_boarding_rate' => $data['official_boarding_rate'] ?? 0,
             ':travel_allowance' => $data['travel_allowance'] ?? 0,
             ':has_lunch_allowance' => ((int)($data['branch_id'] ?? 0) === 2) ? 0 : (isset($data['has_lunch_allowance']) ? (int)$data['has_lunch_allowance'] : 1),
             ':other_allowance' => $data['other_allowance'] ?? 0,
@@ -454,6 +497,7 @@ class Employee {
             ':default_time_out' => !empty($data['default_time_out']) ? $data['default_time_out'] : null,
             ':work_schedule' => !empty($data['work_schedule']) ? $data['work_schedule'] : $defaultSchedule,
             ':start_date' => !empty($data['start_date']) ? $data['start_date'] : null,
+            ':probation_end_date' => !empty($data['probation_end_date']) ? $data['probation_end_date'] : null,
             ':status' => $data['status'] ?? 'ACTIVE',
             ':resigned_date' => !empty($data['resigned_date']) ? $data['resigned_date'] : null,
             ':notes' => $data['notes'] ?? '',

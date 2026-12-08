@@ -82,6 +82,36 @@ const excelExporter = {
     }
   },
 
+  // Helper parse danh sách thành phần lương tùy chỉnh (VD: Phát sinh...)
+  parseCustomItems(item) {
+    if (!item) return [];
+    let raw = item.custom_items;
+    if (typeof raw === 'string') {
+      try { raw = JSON.parse(raw); } catch (e) { raw = []; }
+    }
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter(x => x && String(x.name || '').trim() !== '')
+      .map(x => ({
+        name: String(x.name).trim(),
+        type: x.type === 'deduct' ? 'deduct' : 'add',
+        amount: Math.max(0, Math.round(parseFloat(x.amount) || 0))
+      }));
+  },
+
+  collectCustomCols(dataList) {
+    const map = new Map();
+    (dataList || []).forEach(item => {
+      this.parseCustomItems(item).forEach(ci => {
+        const key = ci.name.toLowerCase();
+        if (!map.has(key)) {
+          map.set(key, { key, name: ci.name, type: ci.type });
+        }
+      });
+    });
+    return Array.from(map.values());
+  },
+
   // Xây dựng Sheet Lương Cố Định
   buildFixedPayrollSheet(workbook, dataList, branchName, month, year) {
     const sheet = workbook.addWorksheet('GV Lương Cố Định', {
@@ -90,8 +120,11 @@ const excelExporter = {
 
     const S = this.styles;
     const isNov = parseInt(month, 10) === 11;
+    const customCols = this.collectCustomCols(dataList);
+    const customAddCols = customCols.filter(c => c.type !== 'deduct');
+    const customDeductCols = customCols.filter(c => c.type === 'deduct');
 
-    // Định nghĩa cột động (chỉ tháng 11 mới có thêm cột Dạy Thế (+×2) và Tiền Áo (-))
+    // Định nghĩa cột động (chỉ tháng 11 mới có thêm cột Dạy Thế (+×2) và Tiền Áo (+), cộng thêm các cột thành phần tùy chỉnh)
     const colDefs = [
       { key: 'stt', header: 'STT', width: 6, type: 'center' },
       { key: 'code', header: 'Mã GV', width: 12, type: 'code' },
@@ -112,8 +145,10 @@ const excelExporter = {
       { key: 'travelPay', header: 'Thưởng Đi Lại', width: 14, type: 'currency', sum: true },
       { key: 'bonus', header: 'Thưởng Khác', width: 14, type: 'bonus', sum: true },
       ...(isNov ? [{ key: 'uniformFee', header: 'Tiền Áo (+)', width: 14, type: 'bonus', sum: true }] : []),
+      ...customAddCols.map((c, idx) => ({ key: `cadd_${idx}`, customKey: c.key, header: `${c.name} (+)`, width: 15, type: 'bonus', sum: true, isCustom: true })),
       { key: 'totalIncome', header: 'TỔNG THU', width: 17, type: 'currency', sum: true },
       { key: 'deductions', header: 'Khấu Trừ', width: 14, type: 'deduct', sum: true },
+      ...customDeductCols.map((c, idx) => ({ key: `cded_${idx}`, customKey: c.key, header: `${c.name} (-)`, width: 15, type: 'deduct', sum: true, isCustom: true })),
       { key: 'netSalary', header: 'THỰC LĨNH', width: 19, type: 'net', sum: true },
       { key: 'review', header: 'Nhận Xét của Giám Đốc', width: 34, type: 'review' }
     ];
@@ -173,6 +208,7 @@ const excelExporter = {
       let hdrColor = S.colors.primaryNavy;
       if (col.type === 'net') hdrColor = S.colors.accentGreen;
       else if (col.key === 'uniformFee' || col.key === 'subPay') hdrColor = 'FF047857';
+      else if (col.isCustom) hdrColor = col.type === 'deduct' ? 'FFBE123C' : 'FF5B21B6';
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: hdrColor } };
       cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
       cell.border = this.getThinBorder();
@@ -203,9 +239,12 @@ const excelExporter = {
       const travelPay = parseFloat(item.travel_allowance || 0);
       const bonus = parseFloat(item.bonus || 0);
       const uniformFee = isNov ? parseFloat(item.uniform_fee || 0) : 0;
-      const totalIncome = parseFloat(item.total_income || (salaryByDays + subPay + otPay + boardPay + attPay + effPay + lunchPay + travelPay + bonus + uniformFee));
+      const empCustomItems = this.parseCustomItems(item);
+      const customAddSum = empCustomItems.filter(x => x.type !== 'deduct').reduce((s, x) => s + x.amount, 0);
+      const customDeductSum = empCustomItems.filter(x => x.type === 'deduct').reduce((s, x) => s + x.amount, 0);
+      const totalIncome = parseFloat(item.total_income || (salaryByDays + subPay + otPay + boardPay + attPay + effPay + lunchPay + travelPay + bonus + uniformFee + customAddSum));
       const deductions = parseFloat(item.deductions || 0);
-      const netSalary = parseFloat(item.net_salary || Math.max(0, totalIncome - deductions));
+      const netSalary = parseFloat(item.net_salary || Math.max(0, totalIncome - deductions - customDeductSum));
       let directorReview = item.director_review || item.note || '';
       if (parseFloat(item.probation_salary || 0) > 0 && !directorReview.includes('TV:')) {
         const probNote = `[TV: ${utils.formatCurrency(item.probation_salary)} | CT: ${utils.formatCurrency(item.official_salary || item.base_salary)}]`;
@@ -237,6 +276,14 @@ const excelExporter = {
         netSalary: netSalary,
         review: directorReview
       };
+      customAddCols.forEach((c, cIdx) => {
+        const f = empCustomItems.find(x => x.name.toLowerCase() === c.key && x.type !== 'deduct');
+        rowMap[`cadd_${cIdx}`] = f ? f.amount : 0;
+      });
+      customDeductCols.forEach((c, cIdx) => {
+        const f = empCustomItems.find(x => x.name.toLowerCase() === c.key && x.type === 'deduct');
+        rowMap[`cded_${cIdx}`] = f ? f.amount : 0;
+      });
 
       const isEven = (idx % 2 === 1);
       const bgArgb = isEven ? S.colors.zebraLight : S.colors.white;
@@ -353,30 +400,63 @@ const excelExporter = {
     });
 
     const S = this.styles;
+    const customCols = this.collectCustomCols(dataList);
+    const customAddCols = customCols.filter(c => c.type !== 'deduct');
+    const customDeductCols = customCols.filter(c => c.type === 'deduct');
+    const showHourlyAtt = (dataList || []).some(it => parseFloat(it.attendance_allowance || 0) > 0);
+    const showHourlyEff = (dataList || []).some(it => parseFloat(it.efficiency_bonus || 0) > 0);
+
+    const colDefs = [
+      { key: 'stt', header: 'STT', width: 6, type: 'center' },
+      { key: 'code', header: 'Mã GV', width: 12, type: 'code' },
+      { key: 'name', header: 'Họ và Tên', width: 28, type: 'name' },
+      { key: 'slots', header: 'Số Ca Dạy (90p)', width: 16, type: 'slots', sum: true },
+      { key: 'rate', header: 'Đơn Giá / Ca', width: 20, type: 'rate' },
+      { key: 'salarySlots', header: 'Tiền Dạy Ca', width: 18, type: 'currency', sum: true },
+      { key: 'boardPay', header: 'Phụ Cấp Bán Trú', width: 18, type: 'currency', sum: true },
+      ...(showHourlyAtt ? [{ key: 'attPay', header: 'Chuyên Cần', width: 15, type: 'currency', sum: true }] : []),
+      ...(showHourlyEff ? [{ key: 'effPay', header: 'Hiệu Quả CV', width: 15, type: 'currency', sum: true }] : []),
+      { key: 'bonus', header: 'Thưởng', width: 14, type: 'bonus', sum: true },
+      ...customAddCols.map((c, idx) => ({ key: `cadd_${idx}`, customKey: c.key, header: `${c.name} (+)`, width: 15, type: 'bonus', sum: true, isCustom: true })),
+      { key: 'deductions', header: 'Khấu Trừ', width: 14, type: 'deduct', sum: true },
+      ...customDeductCols.map((c, idx) => ({ key: `cded_${idx}`, customKey: c.key, header: `${c.name} (-)`, width: 15, type: 'deduct', sum: true, isCustom: true })),
+      { key: 'netSalary', header: 'THỰC NHẬN', width: 20, type: 'net', sum: true }
+    ];
+
+    const colLetter = (n) => {
+      let s = '';
+      while (n > 0) {
+        const rem = (n - 1) % 26;
+        s = String.fromCharCode(65 + rem) + s;
+        n = Math.floor((n - 1) / 26);
+      }
+      return s;
+    };
+    const lastColLetter = colLetter(colDefs.length);
 
     // Tiêu đề
-    sheet.mergeCells('A1:J1');
+    sheet.mergeCells(`A1:${lastColLetter}1`);
     const r1 = sheet.getCell('A1');
     r1.value = 'TRƯỜNG MẦM NON & TRUNG TÂM PHÁT TRIỂN GIÁO DỤC HAPPYKIDS';
     r1.font = { name: S.fontFamily, size: 11, bold: true, color: { argb: S.colors.primaryNavy } };
     r1.alignment = { vertical: 'middle', horizontal: 'left' };
     sheet.getRow(1).height = 20;
 
-    sheet.mergeCells('A2:J2');
+    sheet.mergeCells(`A2:${lastColLetter}2`);
     const r2 = sheet.getCell('A2');
     r2.value = `Cơ sở: ${branchName}`;
     r2.font = { name: S.fontFamily, size: 10, italic: true, color: { argb: S.colors.textMuted } };
     r2.alignment = { vertical: 'middle', horizontal: 'left' };
     sheet.getRow(2).height = 18;
 
-    sheet.mergeCells('A3:J3');
+    sheet.mergeCells(`A3:${lastColLetter}3`);
     const r3 = sheet.getCell('A3');
     r3.value = `BẢNG THANH TOÁN LƯƠNG GIÁO VIÊN THỈNH GIẢNG (THEO GIỜ) — THÁNG ${month}/${year}`;
     r3.font = { name: S.fontFamily, size: 14, bold: true, color: { argb: S.colors.primaryNavy } };
     r3.alignment = { vertical: 'middle', horizontal: 'center' };
     sheet.getRow(3).height = 32;
 
-    sheet.mergeCells('A4:J4');
+    sheet.mergeCells(`A4:${lastColLetter}4`);
     const r4 = sheet.getCell('A4');
     r4.value = `(Đơn vị tính: VNĐ • Chuẩn 90 phút = 1 ca dạy chuyên biệt)`;
     r4.font = { name: S.fontFamily, size: 9.5, italic: true, color: { argb: S.colors.textMuted } };
@@ -386,83 +466,56 @@ const excelExporter = {
     sheet.getRow(5).height = 8;
 
     // Headers
-    const headers = [
-      'STT', 'Mã GV', 'Họ và Tên', 'Số Ca Dạy (90p)', 'Đơn Giá / Ca',
-      'Tiền Dạy Ca', 'Phụ Cấp Bán Trú', 'Thưởng', 'Khấu Trừ', 'THỰC NHẬN'
-    ];
-
     const hRow = sheet.getRow(6);
     hRow.height = 30;
-    headers.forEach((h, i) => {
+    colDefs.forEach((col, i) => {
       const cell = hRow.getCell(i + 1);
-      cell.value = h;
+      cell.value = col.header;
       cell.font = { name: S.fontFamily, size: 10.5, bold: true, color: { argb: S.colors.white } };
-      cell.fill = {
-        type: 'pattern',
-        pattern: 'solid',
-        fgColor: { argb: (i === 9) ? S.colors.accentGreen : S.colors.primaryNavy }
-      };
+      let hdrColor = S.colors.primaryNavy;
+      if (col.type === 'net') hdrColor = S.colors.accentGreen;
+      else if (col.isCustom) hdrColor = col.type === 'deduct' ? 'FFBE123C' : 'FF5B21B6';
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: hdrColor } };
       cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
       cell.border = this.getThinBorder();
     });
 
     let curRowIdx = 7;
-    let sumSlots = 0, sumSalarySlots = 0, sumBoard = 0, sumBonus = 0, sumDeduct = 0, sumNet = 0;
+    const sums = {};
+    colDefs.forEach(c => { if (c.sum) sums[c.key] = 0; });
+    let sttCounter = 0;
 
-    dataList.forEach((item, idx) => {
+    const writeHourlyRow = (rowMap, bgArgb, isSplitSub = false) => {
       const row = sheet.getRow(curRowIdx);
       row.height = 24;
-
-      const slots = parseFloat(item.total_slots || 0);
-      const rate = parseFloat(item.hourly_rate || item.emp_hourly_rate || 120000);
-      const salarySlots = parseFloat(item.salary_by_slots || (slots * rate));
-      const boardPay = parseFloat(item.boarding_pay || 0);
-      const bonus = parseFloat(item.bonus || 0);
-      const deductions = parseFloat(item.deductions || 0);
-      const netSalary = parseFloat(item.net_salary || 0);
-
-      sumSlots += slots;
-      sumSalarySlots += salarySlots;
-      sumBoard += boardPay;
-      sumBonus += bonus;
-      sumDeduct += deductions;
-      sumNet += netSalary;
-
-      const isEven = (idx % 2 === 1);
-      const bgArgb = isEven ? S.colors.zebraLight : S.colors.white;
-
-      const values = [
-        idx + 1,
-        item.employee_code || `NV${String(item.employee_id).padStart(3, '0')}`,
-        item.full_name || '',
-        slots,
-        rate,
-        salarySlots,
-        boardPay,
-        bonus,
-        deductions,
-        netSalary
-      ];
-
-      values.forEach((val, colIdx) => {
+      colDefs.forEach((col, colIdx) => {
+        const val = rowMap[col.key];
         const cell = row.getCell(colIdx + 1);
         cell.value = val;
-        cell.font = { name: S.fontFamily, size: 10, color: { argb: S.colors.textMain } };
+        cell.font = { name: S.fontFamily, size: isSplitSub ? 9.5 : 10, color: { argb: S.colors.textMain } };
         cell.border = this.getThinBorder();
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgArgb } };
 
-        if (colIdx === 0) {
+        if (col.type === 'center') {
           cell.alignment = { vertical: 'middle', horizontal: 'center' };
-        } else if (colIdx === 1) {
+        } else if (col.type === 'code') {
           cell.alignment = { vertical: 'middle', horizontal: 'center' };
           cell.font = { name: S.fontFamily, size: 10, bold: true, color: { argb: S.colors.primaryBlue } };
-        } else if (colIdx === 2) {
+        } else if (col.type === 'name') {
           cell.alignment = { vertical: 'middle', horizontal: 'left' };
-          cell.font = { name: S.fontFamily, size: 10, bold: true };
-        } else if (colIdx === 3) {
+          cell.font = { name: S.fontFamily, size: isSplitSub ? 9.5 : 10, bold: true };
+        } else if (col.type === 'slots') {
           cell.alignment = { vertical: 'middle', horizontal: 'center' };
-          cell.numFmt = '0.0';
-        } else if (colIdx === 9) {
+          cell.numFmt = '0.##';
+        } else if (col.type === 'rate') {
+          if (typeof val === 'string') {
+            cell.alignment = { vertical: 'middle', horizontal: 'center' };
+            cell.font = { name: S.fontFamily, size: 9, bold: true, color: { argb: S.colors.primaryBlue } };
+          } else {
+            cell.alignment = { vertical: 'middle', horizontal: 'right' };
+            cell.numFmt = '#,##0 "₫"';
+          }
+        } else if (col.type === 'net') {
           cell.alignment = { vertical: 'middle', horizontal: 'right' };
           cell.numFmt = '#,##0 "₫"';
           cell.font = { name: S.fontFamily, size: 10.5, bold: true, color: { argb: S.colors.darkGreen } };
@@ -470,10 +523,126 @@ const excelExporter = {
         } else {
           cell.alignment = { vertical: 'middle', horizontal: 'right' };
           cell.numFmt = '#,##0 "₫"';
+          if (col.type === 'bonus' && val > 0) {
+            cell.font = { name: S.fontFamily, size: 9.5, bold: true, color: { argb: S.colors.accentGreen } };
+          } else if (col.type === 'deduct' && val > 0) {
+            cell.font = { name: S.fontFamily, size: 9.5, bold: true, color: { argb: S.colors.dangerRed } };
+          }
         }
       });
-
       curRowIdx++;
+    };
+
+    dataList.forEach((item, idx) => {
+      const empCode = item.employee_code || `NV${String(item.employee_id).padStart(3, '0')}`;
+      const slots = parseFloat(item.total_slots || 0);
+      const rate = parseFloat(item.effective_hourly_rate || item.hourly_rate || item.emp_hourly_rate || 120000);
+      const salarySlots = parseFloat(item.salary_by_slots || (slots * rate));
+      const boardPay = parseFloat(item.boarding_pay || 0);
+      const attPay = parseFloat(item.attendance_allowance || 0);
+      const effPay = parseFloat(item.efficiency_bonus || 0);
+      const bonus = parseFloat(item.bonus || 0);
+      const deductions = parseFloat(item.deductions || 0);
+      const netSalary = parseFloat(item.net_salary || 0);
+      const empCustomItems = this.parseCustomItems(item);
+
+      sums.slots += slots;
+      sums.salarySlots += salarySlots;
+      sums.boardPay += boardPay;
+      if (showHourlyAtt) sums.attPay += attPay;
+      if (showHourlyEff) sums.effPay += effPay;
+      sums.bonus += bonus;
+      sums.deductions += deductions;
+      sums.netSalary += netSalary;
+
+      const customMap = {};
+      customAddCols.forEach((c, cIdx) => {
+        const f = empCustomItems.find(x => x.name.toLowerCase() === c.key && x.type !== 'deduct');
+        const amt = f ? f.amount : 0;
+        customMap[`cadd_${cIdx}`] = amt;
+        sums[`cadd_${cIdx}`] += amt;
+      });
+      customDeductCols.forEach((c, cIdx) => {
+        const f = empCustomItems.find(x => x.name.toLowerCase() === c.key && x.type === 'deduct');
+        const amt = f ? f.amount : 0;
+        customMap[`cded_${cIdx}`] = amt;
+        sums[`cded_${cIdx}`] += amt;
+      });
+
+      if (item.has_probation_split) {
+        const pSlots = parseFloat(item.probation_slots || 0);
+        const oSlots = parseFloat(item.official_slots || 0);
+        const pRate = parseFloat(item.probation_hourly_rate || 120000);
+        const oRate = parseFloat(item.official_hourly_rate || 150000);
+        const pSlotPay = parseFloat(item.probation_slot_pay !== undefined ? item.probation_slot_pay : Math.round(pSlots * pRate));
+        const oSlotPay = parseFloat(item.official_slot_pay !== undefined ? item.official_slot_pay : Math.round(oSlots * oRate));
+        const pBoardPay = parseFloat(item.probation_boarding_pay || 0);
+        const oBoardPay = parseFloat(item.official_boarding_pay || 0);
+        const pSub = parseFloat(item.probation_subtotal !== undefined ? item.probation_subtotal : (pSlotPay + pBoardPay));
+        const oNet = Math.max(0, netSalary - pSub);
+        const pLabel = item.probation_period_label || 'Thử việc';
+        const oLabel = item.official_period_label || 'Chính thức';
+
+        const zeroCustomMap = {};
+        customAddCols.forEach((_, cIdx) => { zeroCustomMap[`cadd_${cIdx}`] = 0; });
+        customDeductCols.forEach((_, cIdx) => { zeroCustomMap[`cded_${cIdx}`] = 0; });
+
+        sttCounter++;
+        writeHourlyRow({
+          stt: `${sttCounter}.1`,
+          code: empCode,
+          name: `${item.full_name || ''} — Bảng 1: Thử việc (${pLabel})`,
+          slots: pSlots,
+          rate: pRate,
+          salarySlots: pSlotPay,
+          boardPay: pBoardPay,
+          attPay: 0,
+          effPay: 0,
+          bonus: 0,
+          ...zeroCustomMap,
+          deductions: 0,
+          netSalary: pSub
+        }, 'FFFFFBEB', true);
+
+        writeHourlyRow({
+          stt: `${sttCounter}.2`,
+          code: empCode,
+          name: `${item.full_name || ''} — Bảng 2: Chính thức (${oLabel})`,
+          slots: oSlots,
+          rate: oRate,
+          salarySlots: oSlotPay,
+          boardPay: oBoardPay,
+          attPay: attPay,
+          effPay: effPay,
+          bonus: bonus,
+          ...customMap,
+          deductions: deductions,
+          netSalary: oNet
+        }, 'FFECFDF5', true);
+      } else {
+        sttCounter++;
+        const isEven = (idx % 2 === 1);
+        const bgArgb = isEven ? S.colors.zebraLight : S.colors.white;
+        const rateDisplay = item.has_diff_rates
+          ? `Sáng ${Math.round(parseFloat(item.morning_rate || 120000) / 1000)}k | Tối ${Math.round(parseFloat(item.evening_rate || 100000) / 1000)}k`
+          : rate;
+
+        writeHourlyRow({
+          stt: sttCounter,
+          code: empCode,
+          name: item.full_name || '',
+          slots: slots,
+          rate: rateDisplay,
+          salarySlots: salarySlots,
+          boardPay: boardPay,
+          attPay: attPay,
+          effPay: effPay,
+          bonus: bonus,
+          ...customMap,
+          deductions: deductions,
+          netSalary: netSalary
+        }, bgArgb, false);
+      }
     });
 
     // Dòng tổng cộng
@@ -485,8 +654,8 @@ const excelExporter = {
     totLabel.alignment = { vertical: 'middle', horizontal: 'center' };
     totLabel.font = { name: S.fontFamily, size: 11, bold: true, color: { argb: S.colors.primaryNavy } };
 
-    for (let c = 1; c <= 10; c++) {
-      const cell = totRow.getCell(c);
+    colDefs.forEach((col, i) => {
+      const cell = totRow.getCell(i + 1);
       cell.border = {
         top: { style: 'thin', color: { argb: S.colors.borderMedium } },
         bottom: { style: 'double', color: { argb: S.colors.primaryNavy } },
@@ -494,38 +663,25 @@ const excelExporter = {
         right: { style: 'thin', color: { argb: S.colors.borderLight } }
       };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0F2FE' } };
-    }
 
-    totRow.getCell(4).value = sumSlots;
-    totRow.getCell(4).numFmt = '0.0';
-    totRow.getCell(4).alignment = { vertical: 'middle', horizontal: 'center' };
-    totRow.getCell(4).font = { name: S.fontFamily, size: 11, bold: true };
+      if (col.sum) {
+        const val = sums[col.key] || 0;
+        cell.value = val;
+        if (col.type === 'slots') {
+          cell.numFmt = '0.##';
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+          cell.font = { name: S.fontFamily, size: 11, bold: true };
+        } else {
+          cell.numFmt = '#,##0 "₫"';
+          cell.alignment = { vertical: 'middle', horizontal: 'right' };
+          const totColor = col.type === 'net' ? S.colors.darkGreen : (col.type === 'deduct' ? S.colors.dangerRed : S.colors.primaryNavy);
+          cell.font = { name: S.fontFamily, size: col.type === 'net' ? 11.5 : 10.5, bold: true, color: { argb: totColor } };
+        }
+      }
+    });
 
-    totRow.getCell(6).value = sumSalarySlots;
-    totRow.getCell(6).numFmt = '#,##0 "₫"';
-    totRow.getCell(6).alignment = { vertical: 'middle', horizontal: 'right' };
-    totRow.getCell(6).font = { name: S.fontFamily, size: 11, bold: true };
-
-    totRow.getCell(7).value = sumBoard;
-    totRow.getCell(7).numFmt = '#,##0 "₫"';
-    totRow.getCell(7).alignment = { vertical: 'middle', horizontal: 'right' };
-
-    totRow.getCell(8).value = sumBonus;
-    totRow.getCell(8).numFmt = '#,##0 "₫"';
-    totRow.getCell(8).alignment = { vertical: 'middle', horizontal: 'right' };
-
-    totRow.getCell(9).value = sumDeduct;
-    totRow.getCell(9).numFmt = '#,##0 "₫"';
-    totRow.getCell(9).alignment = { vertical: 'middle', horizontal: 'right' };
-
-    totRow.getCell(10).value = sumNet;
-    totRow.getCell(10).numFmt = '#,##0 "₫"';
-    totRow.getCell(10).alignment = { vertical: 'middle', horizontal: 'right' };
-    totRow.getCell(10).font = { name: S.fontFamily, size: 11.5, bold: true, color: { argb: S.colors.darkGreen } };
-
-    const colWidths = [6, 12, 28, 16, 16, 18, 18, 14, 14, 20];
-    colWidths.forEach((w, i) => {
-      sheet.getColumn(i + 1).width = w;
+    colDefs.forEach((col, i) => {
+      sheet.getColumn(i + 1).width = col.width;
     });
   },
 

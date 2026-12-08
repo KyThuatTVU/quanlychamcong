@@ -61,47 +61,42 @@ switch ($method) {
         $month = (int)($data['month'] ?? date('n'));
         $year = (int)($data['year'] ?? date('Y'));
 
-        if ($employeeId <= 0) {
+        if ($action !== 'batch_custom_item' && $employeeId <= 0) {
             jsonResponse('error', null, 'Thiếu employee_id', 400);
         }
 
         try {
             if ($action === 'adjust') {
-                // Điều chỉnh nhanh thưởng / chuyên cần / hiệu quả công việc cuối tháng / khấu trừ
-                $db = Database::getConnection();
-                $att = isset($data['attendance_allowance']) ? (float)$data['attendance_allowance'] : null;
-                $eff = isset($data['efficiency_bonus']) ? (float)$data['efficiency_bonus'] : null;
-                $bonus = (float)($data['bonus'] ?? 0);
-                $deductions = (float)($data['deductions'] ?? 0);
-                $note = $data['note'] ?? '';
-
-                $setParts = ["bonus = :bonus", "deductions = :deductions", "note = :note"];
-                $params = [
-                    ':bonus' => $bonus,
-                    ':deductions' => $deductions,
-                    ':note' => $note,
-                    ':emp_id' => $employeeId,
-                    ':m' => $month,
-                    ':y' => $year
-                ];
-
-                if ($att !== null) {
-                    $setParts[] = "attendance_allowance = :att";
-                    $params[':att'] = $att;
-                }
-                if ($eff !== null) {
-                    $setParts[] = "efficiency_bonus = :eff";
-                    $params[':eff'] = $eff;
-                }
-
-                $sql = "UPDATE monthly_payroll SET " . implode(', ', $setParts) . ",
-                        total_income = (COALESCE(salary_by_days,0) + COALESCE(substitute_pay,0) + COALESCE(salary_by_slots,0) + COALESCE(ot_pay,0) + COALESCE(boarding_pay,0) + COALESCE(attendance_allowance,0) + COALESCE(efficiency_bonus,0) + COALESCE(lunch_allowance,0) + COALESCE(travel_allowance,0) + COALESCE(uniform_fee,0) + :bonus),
-                        net_salary = GREATEST(0, (COALESCE(salary_by_days,0) + COALESCE(substitute_pay,0) + COALESCE(salary_by_slots,0) + COALESCE(ot_pay,0) + COALESCE(boarding_pay,0) + COALESCE(attendance_allowance,0) + COALESCE(efficiency_bonus,0) + COALESCE(lunch_allowance,0) + COALESCE(travel_allowance,0) + COALESCE(uniform_fee,0) + :bonus) - :deductions)
-                        WHERE employee_id = :emp_id AND month = :m AND year = :y";
-
-                $stmt = $db->prepare($sql);
-                $stmt->execute($params);
+                // Điều chỉnh nhanh thưởng / chuyên cần / hiệu quả công việc cuối tháng / khấu trừ / thành phần tùy chỉnh
+                $payrollModel->adjustPayroll($data);
                 jsonResponse('success', null, 'Đã cập nhật điều chỉnh lương thành công');
+            } elseif ($action === 'upsert_custom_item') {
+                // Thêm/cập nhật nhanh 1 thành phần lương tùy chỉnh (VD: Phát sinh) cho 1 giáo viên
+                $itemName = trim((string)($data['name'] ?? ''));
+                $itemType = (($data['type'] ?? 'add') === 'deduct') ? 'deduct' : 'add';
+                $itemAmount = (float)($data['amount'] ?? 0);
+                $removeIfZero = !empty($data['remove_if_zero']);
+                $items = $payrollModel->upsertCustomItem($employeeId, $month, $year, $itemName, $itemType, $itemAmount, $removeIfZero);
+                jsonResponse('success', ['custom_items' => $items], 'Đã cập nhật thành phần lương thành công');
+            } elseif ($action === 'batch_custom_item') {
+                // Thêm/cập nhật nhanh 1 cột thành phần tùy chỉnh (VD: Phát sinh) cho nhiều giáo viên trong tháng
+                $itemName = trim((string)($data['name'] ?? ''));
+                $itemType = (($data['type'] ?? 'add') === 'deduct') ? 'deduct' : 'add';
+                $entries = is_array($data['entries'] ?? null) ? $data['entries'] : [];
+                if ($itemName === '' || empty($entries)) {
+                    jsonResponse('error', null, 'Thiếu tên thành phần hoặc danh sách giáo viên', 400);
+                }
+                $count = 0;
+                foreach ($entries as $entry) {
+                    $eid = (int)($entry['employee_id'] ?? 0);
+                    $amt = (float)($entry['amount'] ?? 0);
+                    $rmZero = !empty($entry['remove_if_zero']);
+                    if ($eid > 0) {
+                        $payrollModel->upsertCustomItem($eid, $month, $year, $itemName, $itemType, $amt, $rmZero);
+                        $count++;
+                    }
+                }
+                jsonResponse('success', ['updated' => $count], "Đã cập nhật thành phần \"$itemName\" cho $count giáo viên");
             } else {
                 // Thêm dòng tính lương thủ công
                 $saved = $payrollModel->saveManualPayroll($data);
@@ -119,7 +114,7 @@ switch ($method) {
         $month = (int)($data['month'] ?? date('n'));
         $year = (int)($data['year'] ?? date('Y'));
 
-        if ($employeeId <= 0) {
+        if ($action !== 'batch_custom_item' && $employeeId <= 0) {
             jsonResponse('error', null, 'Thiếu employee_id', 400);
         }
 

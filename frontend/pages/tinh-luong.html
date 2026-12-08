@@ -29,6 +29,62 @@
     .action-btn-group .btn {
       padding: 5px 8px;
     }
+    .editable-cell {
+      cursor: pointer;
+      transition: background 0.15s ease;
+      position: relative;
+    }
+    .editable-cell:hover {
+      background: #EFF6FF !important;
+    }
+    .editable-val {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border-bottom: 1px dashed #60A5FA;
+      padding-bottom: 1px;
+    }
+    .editable-hint-icon {
+      font-size: 10.5px;
+      opacity: 0.7;
+    }
+    .editable-cell:hover .editable-hint-icon {
+      opacity: 1;
+    }
+    .custom-item-row {
+      display: grid;
+      grid-template-columns: 1.4fr 115px 1fr 34px;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 6px;
+      padding: 8px;
+    }
+    .custom-chip-btn {
+      font-size: 11.5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px dashed #93C5FD;
+      background: #EFF6FF;
+      color: #1D4ED8;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.12s;
+    }
+    .custom-chip-btn:hover {
+      background: #DBEAFE;
+      border-style: solid;
+    }
+    .custom-chip-btn.deduct {
+      border-color: #FDA4AF;
+      background: #FFF1F2;
+      color: #BE123C;
+    }
+    .custom-chip-btn.deduct:hover {
+      background: #FFE4E6;
+    }
   </style>
 </head>
 <body>
@@ -111,6 +167,11 @@
         </div>
       </div>
       <div class="header-actions">
+        <!-- Nút Thêm Cột / Thành Phần Phát Sinh -->
+        <button class="btn btn-secondary" id="btn-add-custom-col" title="Thêm cột thành phần lương tùy chỉnh (VD: Phát sinh, Chuyên cần, Phụ cấp thêm...) cho bảng lương tháng" style="color: #6D28D9; border-color: #DDD6FE; background: #F5F3FF;">
+          <i data-lucide="columns-3" style="color: #7C3AED;"></i>
+          <span>Thêm Cột Phát Sinh</span>
+        </button>
         <!-- Nút Cấu Hình Chuyên Cần Tháng -->
         <button class="btn btn-secondary" id="btn-batch-attendance" title="Cấu hình tiền Chuyên cần cho tất cả giáo viên trong tháng 1 lần nhanh chóng" style="color: #1D4ED8; border-color: #BFDBFE; background: #EFF6FF;">
           <i data-lucide="award" style="color: #2563EB;"></i>
@@ -300,7 +361,7 @@
 
             <div class="form-section">
               <div class="form-section-title">
-                <i data-lucide="gift"></i> 3. Đãi Ngộ & Đánh Giá Chuyên Cần Cuối Tháng
+                <i data-lucide="gift"></i> 3. Đãi Ngộ & Đánh Giá Cuối Tháng
               </div>
               <div class="grid-2">
                 <div class="form-group">
@@ -309,15 +370,19 @@
                   <span class="form-hint">Dữ liệu phát sinh: Giám đốc đánh giá đạt chuyên cần mới nhập mức thưởng</span>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Thưởng đi lại (VNĐ)</label>
-                  <input type="number" class="form-control" id="edit-f-travel-pay" step="10000" oninput="calcEditLiveNet()">
-                  <span class="form-hint">Theo thỏa thuận hợp đồng cố định</span>
+                  <label class="form-label" style="color: #047857;">Thưởng Hiệu Quả Công Việc (VNĐ)</label>
+                  <input type="number" class="form-control" id="edit-f-efficiency" step="50000" placeholder="0" oninput="calcEditLiveNet()">
+                  <span class="form-hint">Thưởng đánh giá hiệu quả công việc tháng</span>
                 </div>
               </div>
-              <div class="grid-2">
+              <div class="grid-3">
                 <div class="form-group">
-                  <label class="form-label">Tiền cơm (VNĐ) <span style="color:#059669; font-weight:normal;">(= Ngày công X × 25.000đ)</span></label>
+                  <label class="form-label">Tiền cơm (VNĐ) <span style="color:#059669; font-weight:normal;">(= X × 25k)</span></label>
                   <input type="number" class="form-control" id="edit-f-lunch-pay" step="1000" oninput="calcEditLiveNet()">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Thưởng đi lại (VNĐ)</label>
+                  <input type="number" class="form-control" id="edit-f-travel-pay" step="10000" oninput="calcEditLiveNet()">
                 </div>
                 <div class="form-group">
                   <label class="form-label">Phụ cấp Bán trú (VNĐ)</label>
@@ -330,10 +395,61 @@
           <!-- CÁC Ô NHẬP LƯƠNG THEO GIỜ -->
           <div id="edit-section-hourly" style="display: none;">
             <div class="form-section">
-              <div class="form-section-title">
-                <i data-lucide="clock"></i> 1. Số Ca Dạy & Đơn Giá
+              <div class="form-section-title" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                <span><i data-lucide="clock"></i> 1. Số Ca Dạy & Đơn Giá Tháng Này</span>
+                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #1D4ED8; cursor: pointer; background: #EFF6FF; padding: 3px 10px; border-radius: 999px; border: 1px solid #BFDBFE;">
+                  <input type="checkbox" id="edit-h-diff-rates-toggle" onchange="toggleEditDiffRatesBox(this.checked)" style="cursor: pointer; accent-color: #2563EB;">
+                  <span>Chia ca Sáng / Chiều & Tối (VD: Cô Ngọc)</span>
+                </label>
               </div>
-              <div class="grid-2">
+
+              <!-- HỘP CHỈNH SỬA CA SÁNG / CHIỀU & TỐI THEO TỪNG THÁNG (CÔ NGỌC & GV CÓ 2 MỨC GIÁ CA) -->
+              <div id="edit-h-diff-rates-box" style="display: none; margin-bottom: 14px; padding: 12px; border-radius: var(--radius-sm); background: #F0F9FF; border: 1.5px solid #7DD3FC;">
+                <div style="font-size: 12.5px; font-weight: 700; color: #0369A1; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;">
+                  <span>☀️🌙 Chỉnh Sửa Chi Tiết Ca Sáng & Ca Chiều/Tối Từng Tháng</span>
+                  <span style="font-size: 11px; font-weight: 600; color: #0284C7;">Tự động cộng vào Tổng ca & Tiền ca</span>
+                </div>
+                <div class="grid-2" style="gap: 12px;">
+                  <!-- Ca Sáng -->
+                  <div style="background: #FFFBEB; border: 1px solid #FCD34D; border-radius: 6px; padding: 10px;">
+                    <div style="font-size: 12px; font-weight: 700; color: #92400E; margin-bottom: 8px;">☀️ Ca Sáng</div>
+                    <div class="grid-2" style="gap: 8px;">
+                      <div class="form-group" style="margin-bottom: 6px;">
+                        <label class="form-label" style="font-size: 11.5px; color: #78350F;">Số ca sáng</label>
+                        <input type="number" class="form-control" id="edit-h-morning-slots" step="any" min="0" placeholder="0" oninput="calcEditDiffRatesLive()">
+                      </div>
+                      <div class="form-group" style="margin-bottom: 6px;">
+                        <label class="form-label" style="font-size: 11.5px; color: #78350F;">Đơn giá sáng (VNĐ)</label>
+                        <input type="number" class="form-control" id="edit-h-morning-rate" step="5000" min="0" placeholder="120000" oninput="calcEditDiffRatesLive()">
+                      </div>
+                    </div>
+                    <div style="font-size: 12px; font-weight: 700; color: #92400E; display: flex; justify-content: space-between; border-top: 1px dashed #F59E0B; padding-top: 6px;">
+                      <span>Thành tiền sáng:</span>
+                      <span id="edit-h-morning-pay-disp">0 ₫</span>
+                    </div>
+                  </div>
+                  <!-- Ca Chiều & Tối -->
+                  <div style="background: #EEF2FF; border: 1px solid #A5B4FC; border-radius: 6px; padding: 10px;">
+                    <div style="font-size: 12px; font-weight: 700; color: #3730A3; margin-bottom: 8px;">🌙 Ca Chiều & Tối</div>
+                    <div class="grid-2" style="gap: 8px;">
+                      <div class="form-group" style="margin-bottom: 6px;">
+                        <label class="form-label" style="font-size: 11.5px; color: #312E81;">Số ca chiều/tối</label>
+                        <input type="number" class="form-control" id="edit-h-evening-slots" step="any" min="0" placeholder="0" oninput="calcEditDiffRatesLive()">
+                      </div>
+                      <div class="form-group" style="margin-bottom: 6px;">
+                        <label class="form-label" style="font-size: 11.5px; color: #312E81;">Đơn giá chiều/tối (VNĐ)</label>
+                        <input type="number" class="form-control" id="edit-h-evening-rate" step="5000" min="0" placeholder="100000" oninput="calcEditDiffRatesLive()">
+                      </div>
+                    </div>
+                    <div style="font-size: 12px; font-weight: 700; color: #3730A3; display: flex; justify-content: space-between; border-top: 1px dashed #818CF8; padding-top: 6px;">
+                      <span>Thành tiền chiều/tối:</span>
+                      <span id="edit-h-evening-pay-disp">0 ₫</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid-2" id="edit-h-single-rate-row">
                 <div class="form-group">
                   <label class="form-label">Tổng ca dạy (ca 90p)</label>
                   <input type="number" class="form-control" id="edit-h-slots" step="any" oninput="calcEditLive()">
@@ -343,15 +459,74 @@
                   <input type="number" class="form-control" id="edit-h-rate" step="5000" oninput="calcEditLive()">
                 </div>
               </div>
-              <div class="grid-2" style="margin-top: 10px;">
+              <div class="grid-2" id="edit-h-prob-off-rates-row" style="margin-top: 10px;">
                 <div class="form-group">
                   <label class="form-label" style="font-size: 12px; color: #92400E; font-weight: 600;">Đơn giá ca thử việc (VNĐ)</label>
-                  <input type="number" class="form-control" id="edit-h-probation-rate" step="5000" placeholder="100000">
+                  <input type="number" class="form-control" id="edit-h-probation-rate" step="5000" placeholder="120000" oninput="calcEditSplitLive()">
                 </div>
                 <div class="form-group">
                   <label class="form-label" style="font-size: 12px; color: #065F46; font-weight: 600;">Đơn giá ca chính thức (VNĐ)</label>
-                  <input type="number" class="form-control" id="edit-h-official-rate" step="5000" placeholder="120000">
+                  <input type="number" class="form-control" id="edit-h-official-rate" step="5000" placeholder="150000" oninput="calcEditSplitLive()">
                 </div>
+              </div>
+
+              <!-- TÁCH 2 BẢNG LƯƠNG THỬ VIỆC / CHÍNH THỨC (VD: CÔ VUI THÁNG 11) -->
+              <div id="edit-h-split-box" style="display: none; margin-top: 12px; padding: 12px; border-radius: var(--radius-sm); background: #FFFDF5; border: 1px dashed #F59E0B;">
+                <div style="font-size: 12.5px; font-weight: 700; color: #92400E; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                  <i data-lucide="split" style="width: 15px; height: 15px;"></i>
+                  <span>Tách 2 Bảng Lương Trong Tháng (Thử Việc → Chính Thức)</span>
+                </div>
+                <div class="grid-2" style="gap: 12px;">
+                  <!-- Bảng 1: Thử việc -->
+                  <div style="background: #FEF3C7; border: 1px solid #FCD34D; border-radius: 6px; padding: 10px;">
+                    <div style="font-size: 12px; font-weight: 700; color: #92400E; margin-bottom: 8px;">
+                      ⏳ Bảng 1 — Thử việc (<span id="edit-h-prob-period-label">01/11 – 21/11</span>)
+                    </div>
+                    <div class="grid-2" style="gap: 8px;">
+                      <div class="form-group" style="margin-bottom: 6px;">
+                        <label class="form-label" style="font-size: 11.5px; color: #78350F;">Số ca TV</label>
+                        <input type="number" class="form-control" id="edit-h-prob-slots" step="any" placeholder="0" oninput="calcEditSplitLive()">
+                      </div>
+                      <div class="form-group" style="margin-bottom: 6px;">
+                        <label class="form-label" style="font-size: 11.5px; color: #78350F;">Bán trú TV (buổi)</label>
+                        <input type="number" class="form-control" id="edit-h-prob-board-days" step="1" min="0" placeholder="0" oninput="calcEditSplitLive()">
+                      </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 6px;">
+                      <label class="form-label" style="font-size: 11.5px; color: #78350F;">Đơn giá bán trú TV (VNĐ/buổi)</label>
+                      <input type="number" class="form-control" id="edit-h-prob-board-rate" step="10000" placeholder="270000" oninput="calcEditSplitLive()">
+                    </div>
+                    <div style="font-size: 12px; font-weight: 700; color: #92400E; display: flex; justify-content: space-between; border-top: 1px dashed #F59E0B; padding-top: 6px;">
+                      <span>Cộng Thử việc:</span>
+                      <span id="edit-h-prob-subtotal">0 ₫</span>
+                    </div>
+                  </div>
+                  <!-- Bảng 2: Chính thức -->
+                  <div style="background: #ECFDF5; border: 1px solid #6EE7B7; border-radius: 6px; padding: 10px;">
+                    <div style="font-size: 12px; font-weight: 700; color: #065F46; margin-bottom: 8px;">
+                      ✓ Bảng 2 — Chính thức (<span id="edit-h-off-period-label">22/11 – 30/11</span>)
+                    </div>
+                    <div class="grid-2" style="gap: 8px;">
+                      <div class="form-group" style="margin-bottom: 6px;">
+                        <label class="form-label" style="font-size: 11.5px; color: #065F46;">Số ca CT</label>
+                        <input type="number" class="form-control" id="edit-h-off-slots" step="any" placeholder="0" oninput="calcEditSplitLive()">
+                      </div>
+                      <div class="form-group" style="margin-bottom: 6px;">
+                        <label class="form-label" style="font-size: 11.5px; color: #065F46;">Bán trú CT (buổi)</label>
+                        <input type="number" class="form-control" id="edit-h-off-board-days" step="1" min="0" placeholder="0" oninput="calcEditSplitLive()">
+                      </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 6px;">
+                      <label class="form-label" style="font-size: 11.5px; color: #065F46;">Đơn giá bán trú CT (VNĐ/buổi)</label>
+                      <input type="number" class="form-control" id="edit-h-off-board-rate" step="10000" placeholder="350000" oninput="calcEditSplitLive()">
+                    </div>
+                    <div style="font-size: 12px; font-weight: 700; color: #065F46; display: flex; justify-content: space-between; border-top: 1px dashed #34D399; padding-top: 6px;">
+                      <span>Cộng Chính thức:</span>
+                      <span id="edit-h-off-subtotal">0 ₫</span>
+                    </div>
+                  </div>
+                </div>
+                <input type="hidden" id="edit-h-prob-end-date">
               </div>
             </div>
 
@@ -398,6 +573,27 @@
                 <input type="number" class="form-control" id="edit-uniform-fee" step="10000" min="0" placeholder="0" oninput="calcEditLiveNet()">
                 <span class="form-hint">Khoản trung tâm hoàn lại riêng tháng 11 cho cô Ý và cô Thư (cộng trực tiếp vào Tổng thu)</span>
               </div>
+            </div>
+          </div>
+
+          <!-- THÀNH PHẦN PHÁT SINH / TÙY CHỈNH THÊM -->
+          <div class="form-section" style="background: #FAFAFF; border: 1px solid #E0E7FF; border-radius: var(--radius-sm); padding: 12px 14px;">
+            <div class="form-section-title" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 6px;">
+              <span style="color: #4F46E5;"><i data-lucide="plus-circle"></i> Thành Phần Tùy Chỉnh Thêm (Phát sinh, Phụ cấp thêm...)</span>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="addEditCustomItemRow('', 'add', 0)" style="color: #4F46E5; border-color: #C7D2FE; background: #EEF2FF;">
+                <i data-lucide="plus" style="width: 13px; height: 13px;"></i> Thêm thành phần
+              </button>
+            </div>
+            <div id="edit-custom-items-list">
+              <!-- Render động bằng JS -->
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center;">
+              <span style="font-size: 11.5px; color: #64748B; font-weight: 600;">Thêm nhanh:</span>
+              <button type="button" class="custom-chip-btn" onclick="addEditCustomItemRow('Phát sinh', 'add', 0)">+ Phát sinh (+)</button>
+              <button type="button" class="custom-chip-btn" id="chip-edit-add-cc" onclick="addEditCustomItemRow('Chuyên cần', 'add', 0)">+ Chuyên cần (+)</button>
+              <button type="button" class="custom-chip-btn" id="chip-edit-add-hq" onclick="addEditCustomItemRow('Hiệu quả CV', 'add', 0)">+ Hiệu quả CV (+)</button>
+              <button type="button" class="custom-chip-btn" onclick="addEditCustomItemRow('Hỗ trợ thêm', 'add', 0)">+ Hỗ trợ thêm (+)</button>
+              <button type="button" class="custom-chip-btn deduct" onclick="addEditCustomItemRow('Khấu trừ phát sinh', 'deduct', 0)">- Khấu trừ phát sinh (-)</button>
             </div>
           </div>
 
@@ -627,12 +823,13 @@
       <div class="modal-body">
         <form id="adjustment-form">
           <input type="hidden" id="adj-emp-id">
-          <div class="form-group">
+          <input type="hidden" id="adj-salary-type">
+          <div class="form-group" id="adj-group-att">
             <label class="form-label">Thưởng Chuyên Cần (VNĐ) <span style="color:#2563EB; font-weight:normal;">— Đánh giá cuối tháng</span></label>
             <input type="number" class="form-control" id="adj-attendance" placeholder="0" step="50000">
             <span class="form-hint">Mức thưởng chuyên cần Giám đốc cho cuối tháng (VD: 200k, 500k, 800k, 1tr...)</span>
           </div>
-          <div class="form-group">
+          <div class="form-group" id="adj-group-eff">
             <label class="form-label">Thưởng Hiệu Quả Công Việc (VNĐ) <span style="color:#059669; font-weight:normal;">— Đánh giá cuối tháng</span></label>
             <input type="number" class="form-control" id="adj-efficiency" placeholder="0" step="50000">
             <span class="form-hint">Thưởng hiệu quả công việc tháng (VD: 100k, 200k, 400k, 500k...)</span>
@@ -647,7 +844,7 @@
           </div>
           <div class="form-group">
             <label class="form-label">Ghi chú điều chỉnh</label>
-            <input type="text" class="form-control" id="adj-note" placeholder="Lý do thưởng chuyên cần, trừ vi phạm...">
+            <input type="text" class="form-control" id="adj-note" placeholder="Lý do thưởng, phát sinh, trừ vi phạm...">
           </div>
         </form>
       </div>
@@ -748,13 +945,117 @@
     </div>
   </div>
 
+  <!-- ========================================================================= -->
+  <!-- MODAL 6: THÊM CỘT / THÀNH PHẦN LƯƠNG TÙY CHỈNH CHO BẢNG LƯƠNG THÁNG -->
+  <!-- ========================================================================= -->
+  <div class="modal-overlay" id="custom-col-modal">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div class="modal-title" id="custom-col-modal-title">Thêm Cột / Thành Phần Lương Tùy Chỉnh</div>
+        <button class="modal-close" onclick="closeCustomColModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="background: #F5F3FF; border: 1px solid #DDD6FE; border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 14px; font-size: 13px; color: #4C1D95;">
+          <i data-lucide="sparkles" style="width: 15px; height: 15px; display: inline-block; vertical-align: -2px;"></i>
+          Tạo thêm cột tính tiền mới (VD: <strong>Phát sinh</strong>, <strong>Chuyên cần</strong>, <strong>Hiệu quả CV</strong>, <strong>Hỗ trợ dạy bù</strong>, <strong>Tạm ứng</strong>...) — hệ thống tự động cộng/trừ vào <strong>THỰC LĨNH</strong> và hiển thị đồng bộ trên Bảng lương, Phiếu lương chi tiết &amp; file Excel.
+        </div>
+
+        <div class="grid-2" style="margin-bottom: 10px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" style="font-weight: 700;">Tên thành phần / tên cột</label>
+            <input type="text" class="form-control" id="custom-col-name" placeholder="VD: Phát sinh, Chuyên cần, Hiệu quả CV..." oninput="onCustomColNameChange()">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" style="font-weight: 700;">Loại tính tiền</label>
+            <select class="form-control" id="custom-col-type">
+              <option value="add">➕ Cộng vào lương (+ Tổng thu)</option>
+              <option value="deduct">➖ Trừ vào lương (- Khấu trừ)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; align-items: center;">
+          <span style="font-size: 12px; color: #64748B; font-weight: 600;">Gợi ý nhanh:</span>
+          <button type="button" class="custom-chip-btn" onclick="selectCustomColPreset('Phát sinh', 'add')">Phát sinh (+)</button>
+          <button type="button" class="custom-chip-btn" onclick="selectCustomColPreset('Chuyên cần', 'add')">Chuyên cần (+)</button>
+          <button type="button" class="custom-chip-btn" onclick="selectCustomColPreset('Hiệu quả CV', 'add')">Hiệu quả CV (+)</button>
+          <button type="button" class="custom-chip-btn" onclick="selectCustomColPreset('Hỗ trợ khác', 'add')">Hỗ trợ khác (+)</button>
+          <button type="button" class="custom-chip-btn deduct" onclick="selectCustomColPreset('Khấu trừ phát sinh', 'deduct')">Khấu trừ phát sinh (-)</button>
+        </div>
+
+        <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
+          <table class="table-clean" style="margin-bottom: 0;">
+            <thead>
+              <tr>
+                <th style="width: 40px; text-align: center;">STT</th>
+                <th>Mã GV</th>
+                <th>Họ và Tên</th>
+                <th style="min-width: 180px;">Số tiền áp dụng (VNĐ)</th>
+              </tr>
+            </thead>
+            <tbody id="custom-col-tbody">
+              <!-- Render động bằng JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeCustomColModal()">Đóng</button>
+        <button type="button" class="btn btn-accent" onclick="saveBatchCustomColumn()">
+          <i data-lucide="check-check"></i> Lưu Cột Thành Phần
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 7: NHẬP NHANH 1 Ô THÀNH PHẦN TÙY CHỈNH (1-CHẠM) -->
+  <!-- ========================================================================= -->
+  <div class="modal-overlay" id="quick-custom-item-modal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title" id="quick-ci-title">Cập Nhật Thành Phần Lương</div>
+        <button class="modal-close" onclick="closeQuickCustomItemModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="quick-ci-emp-id">
+        <input type="hidden" id="quick-ci-name">
+        <div style="background: #F5F3FF; border: 1px solid #DDD6FE; border-radius: var(--radius-sm); padding: 12px; margin-bottom: 14px;">
+          <div style="font-size: 11px; text-transform: uppercase; color: #6D28D9; font-weight: 700;">Giáo Viên &amp; Thành Phần:</div>
+          <div style="font-size: 15px; font-weight: 700; color: #4C1D95;" id="quick-ci-emp-name">--</div>
+          <div style="font-size: 12.5px; color: #6D28D9; margin-top: 2px;" id="quick-ci-col-label">--</div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label" style="font-weight: 700;">Loại tính tiền</label>
+            <select class="form-control" id="quick-ci-type">
+              <option value="add">➕ Cộng vào lương (+)</option>
+              <option value="deduct">➖ Trừ vào lương (-)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-weight: 700;">Số tiền (VNĐ)</label>
+            <input type="number" class="form-control" id="quick-ci-amount" step="10000" min="0" placeholder="0" style="font-size: 16px; font-weight: 700; color: #4C1D95;">
+          </div>
+        </div>
+        <span class="form-hint">* Nhập 0 để xóa khoản này khỏi giáo viên.</span>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeQuickCustomItemModal()">Hủy</button>
+        <button type="button" class="btn btn-accent" onclick="saveQuickCustomItem()">
+          <i data-lucide="check"></i> Lưu Thành Phần
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script src="../js/api.js"></script>
   <script src="../js/utils.js?v=20261206"></script>
   <script src="../js/auth.js"></script>
   <!-- Thư viện xuất Excel chuẩn đẹp chuyên nghiệp -->
   <script src="../js/libs/exceljs.min.js"></script>
   <script src="../js/libs/FileSaver.min.js"></script>
-  <script src="../js/excel-export.js?v=20261206b"></script>
-  <script src="../js/tinh-luong.js?v=20261206b"></script>
+  <script src="../js/excel-export.js?v=20261208"></script>
+  <script src="../js/tinh-luong.js?v=20261208"></script>
 </body>
 </html>

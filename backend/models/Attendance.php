@@ -481,12 +481,21 @@ class Attendance {
                 $attList = $attStmt->fetchAll();
 
                 require_once __DIR__ . '/Payroll.php';
-                $slotBreakdown = Payroll::calculateHourlySlots($attList, $emp, $config);
+                $slotBreakdown = Payroll::calculateHourlySlots($attList, $emp, $config, $month, $year);
                 $totalSlots = $slotBreakdown['total_slots'];
                 $salaryBySlots = $slotBreakdown['salary_by_slots'];
                 $boardingDays = $slotBreakdown['boarding_days'];
+                $boardPay = $slotBreakdown['boarding_pay'];
 
-                if ($slotBreakdown['has_diff_rates'] && $totalSlots > 0) {
+                if ($slotBreakdown['has_probation_split']) {
+                    $splitNote = $slotBreakdown['split_note'];
+                    if (empty($note) || stripos($note, '[2 bảng lương]') !== false || stripos($note, 'thử việc') !== false || stripos($note, '9.67 ca') !== false) {
+                        $note = $splitNote;
+                    }
+                    if (empty($directorReview) || stripos($directorReview, '[2 bảng lương]') !== false || stripos($directorReview, 'thử việc') !== false || stripos($directorReview, '9.67 ca') !== false) {
+                        $directorReview = $splitNote;
+                    }
+                } elseif ($slotBreakdown['has_diff_rates'] && $totalSlots > 0) {
                     $slotNote = "{$slotBreakdown['morning_slots']} ca sáng x " . number_format($slotBreakdown['morning_rate'], 0, ',', '.') . "đ = " . number_format($slotBreakdown['morning_pay'], 0, ',', '.') . "đ. {$slotBreakdown['evening_slots']} ca chiều/tối x " . number_format($slotBreakdown['evening_rate'], 0, ',', '.') . "đ = " . number_format($slotBreakdown['evening_pay'], 0, ',', '.') . "đ. Tổng {$totalSlots} ca: " . number_format($salaryBySlots, 0, ',', '.') . "đ.";
                     if (empty($note) || stripos($note, 'ca sáng') !== false) {
                         $note = $slotNote;
@@ -496,27 +505,37 @@ class Attendance {
                     }
                 }
 
-                $boardRate = (float)($emp['boarding_allowance'] ?? 0);
                 $travelAllowance = (float)($emp['travel_allowance'] ?? 0);
-                $boardPay = round($boardingDays * $boardRate);
-                $totalIncome = $salaryBySlots + $boardPay + $attAllowance + $travelAllowance + $bonus;
+                $totalIncome = $salaryBySlots + $boardPay + $attAllowance + $effBonus + $travelAllowance + $bonus;
                 $netSalary = max(0, $totalIncome - $deductions);
 
                 $saveSql = "INSERT INTO monthly_payroll (
                     employee_id, month, year, total_days_x, total_ot_hours, ot_count,
-                    total_slots, total_boarding_days, late_count, total_late_minutes,
-                    standard_work_days, base_salary, salary_by_days, daily_salary_rate, salary_by_slots, ot_pay, boarding_pay,
-                    attendance_allowance, lunch_allowance, travel_allowance, bonus, total_income, deductions, net_salary, note, director_review
+                    total_slots, probation_slots, official_slots, total_boarding_days, probation_boarding_days, official_boarding_days, late_count, total_late_minutes,
+                    standard_work_days, base_salary, probation_hourly_rate, official_hourly_rate, probation_boarding_rate, official_boarding_rate, probation_end_date,
+                    salary_by_days, daily_salary_rate, salary_by_slots, ot_pay, boarding_pay,
+                    attendance_allowance, efficiency_bonus, lunch_allowance, travel_allowance, bonus, total_income, deductions, net_salary, note, director_review
                 ) VALUES (
                     :employee_id, :month, :year, 0, 0, 0,
-                    :total_slots, :total_boarding_days, 0, 0,
-                    26.0, 0, 0, 0, :salary_by_slots, 0, :boarding_pay,
-                    :attendance_allowance, 0, :travel_allowance, :bonus, :total_income, :deductions, :net_salary, :note, :director_review
+                    :total_slots, :probation_slots, :official_slots, :total_boarding_days, :probation_boarding_days, :official_boarding_days, 0, 0,
+                    26.0, 0, :probation_hourly_rate, :official_hourly_rate, :probation_boarding_rate, :official_boarding_rate, :probation_end_date,
+                    0, 0, :salary_by_slots, 0, :boarding_pay,
+                    :attendance_allowance, :efficiency_bonus, 0, :travel_allowance, :bonus, :total_income, :deductions, :net_salary, :note, :director_review
                 ) ON DUPLICATE KEY UPDATE
                     total_slots = VALUES(total_slots),
+                    probation_slots = VALUES(probation_slots),
+                    official_slots = VALUES(official_slots),
                     total_boarding_days = VALUES(total_boarding_days),
+                    probation_boarding_days = VALUES(probation_boarding_days),
+                    official_boarding_days = VALUES(official_boarding_days),
+                    probation_hourly_rate = VALUES(probation_hourly_rate),
+                    official_hourly_rate = VALUES(official_hourly_rate),
+                    probation_boarding_rate = VALUES(probation_boarding_rate),
+                    official_boarding_rate = VALUES(official_boarding_rate),
+                    probation_end_date = VALUES(probation_end_date),
                     salary_by_slots = VALUES(salary_by_slots),
                     boarding_pay = VALUES(boarding_pay),
+                    efficiency_bonus = VALUES(efficiency_bonus),
                     total_income = VALUES(total_income),
                     net_salary = VALUES(net_salary),
                     note = VALUES(note),
@@ -528,10 +547,20 @@ class Attendance {
                     ':month' => $month,
                     ':year' => $year,
                     ':total_slots' => $totalSlots,
+                    ':probation_slots' => $slotBreakdown['probation_slots'],
+                    ':official_slots' => $slotBreakdown['official_slots'],
                     ':total_boarding_days' => $boardingDays,
+                    ':probation_boarding_days' => $slotBreakdown['probation_boarding_days'],
+                    ':official_boarding_days' => $slotBreakdown['official_boarding_days'],
+                    ':probation_hourly_rate' => $slotBreakdown['probation_hourly_rate'],
+                    ':official_hourly_rate' => $slotBreakdown['official_hourly_rate'],
+                    ':probation_boarding_rate' => $slotBreakdown['probation_boarding_rate'],
+                    ':official_boarding_rate' => $slotBreakdown['official_boarding_rate'],
+                    ':probation_end_date' => $slotBreakdown['probation_end_date'],
                     ':salary_by_slots' => $salaryBySlots,
                     ':boarding_pay' => $boardPay,
                     ':attendance_allowance' => $attAllowance,
+                    ':efficiency_bonus' => $effBonus,
                     ':travel_allowance' => $travelAllowance,
                     ':bonus' => $bonus,
                     ':total_income' => $totalIncome,

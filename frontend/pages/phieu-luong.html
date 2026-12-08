@@ -126,33 +126,130 @@
       padding: 0;
     }
 
-    /* Ô input điền tổng số tiền trên phiếu lương */
+    /* Ô input điền tổng số tiền trên phiếu lương — hiển thị rõ ràng đang cho phép chỉnh sửa */
     .slip-cell-input {
       width: 100%;
-      border: 1px solid transparent;
-      background: transparent;
+      border: 1px dashed #94A3B8;
+      background: #F8FAFC;
       text-align: right;
       font-family: inherit;
       font-size: 13.5px;
       font-weight: 600;
       color: #0F172A;
-      padding: 2px 4px;
-      border-radius: 3px;
+      padding: 3px 6px;
+      border-radius: 4px;
       outline: none;
       transition: all 0.15s ease;
     }
     .slip-cell-input:hover {
-      background: #F8FAFC;
-      border-color: #CBD5E1;
+      background: #FFFFFF;
+      border-color: #3B82F6;
     }
     .slip-cell-input:focus {
       background: #FFFFFF;
-      border-color: #2563EB;
+      border: 1.5px solid #2563EB;
       box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+    .slip-cell-input[readonly] {
+      border-color: transparent;
+      background: transparent;
+      cursor: default;
     }
     .slip-cell-input.highlight-cc {
       color: #1D4ED8;
       font-weight: 700;
+      background: #FFFDF0;
+    }
+    .slip-mini-input {
+      border: 1px solid #93C5FD;
+      background: #FFFFFF;
+      border-radius: 4px;
+      padding: 2px 5px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0F172A;
+      text-align: center;
+      outline: none;
+    }
+    .slip-mini-input:focus {
+      border-color: #2563EB;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+    .slip-custom-name-input {
+      width: 100%;
+      border: 1px dashed #94A3B8;
+      background: #FFFFFF;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #1E293B;
+      padding: 2px 6px;
+      border-radius: 4px;
+      outline: none;
+    }
+    .slip-custom-name-input:focus {
+      border: 1.5px solid #2563EB;
+    }
+    .slip-custom-chip {
+      font-size: 11px;
+      padding: 2px 8px;
+      background: #EEF2FF;
+      color: #4338CA;
+      border: 1px dashed #A5B4FC;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.12s;
+    }
+    .slip-custom-chip:hover {
+      background: #E0E7FF;
+      border-style: solid;
+    }
+    .slip-custom-chip.deduct {
+      background: #FFF1F2;
+      color: #BE123C;
+      border-color: #FDA4AF;
+    }
+    .slip-custom-chip.deduct:hover {
+      background: #FFE4E6;
+    }
+    .slip-row-remove-btn {
+      border: 1px solid #FECDD3;
+      background: #FFF1F2;
+      color: #BE123C;
+      border-radius: 4px;
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 14px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .slip-row-remove-btn:hover {
+      background: #FFE4E6;
+    }
+    .slip-type-toggle {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid #C7D2FE;
+      background: #EEF2FF;
+      color: #4338CA;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .slip-type-toggle.deduct {
+      border-color: #FECDD3;
+      background: #FFF1F2;
+      color: #BE123C;
+    }
+    .print-only-inline {
+      display: none;
     }
 
     /* Hàng Tổng Thu */
@@ -376,6 +473,17 @@
       .review-textarea {
         display: none !important;
       }
+      .slip-cell-input,
+      .slip-mini-input,
+      .slip-custom-name-input {
+        border: none !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+      }
+      .print-only-inline {
+        display: inline !important;
+      }
       .slip-signatures {
         display: grid !important;
         margin-top: 12px !important;
@@ -520,6 +628,14 @@
             <div style="display: flex; gap: 8px; align-items: center; flex: 1;">
               <span style="font-size: 13px; font-weight: 600; color: var(--color-text-secondary); white-space: nowrap;">Kỳ lương:</span>
               <select id="select-month" class="form-control" style="font-size: 13px; font-weight: 700; width: 110px; height: 34px;">
+                <option value="1">Tháng 1</option>
+                <option value="2">Tháng 2</option>
+                <option value="3">Tháng 3</option>
+                <option value="4">Tháng 4</option>
+                <option value="5">Tháng 5</option>
+                <option value="6">Tháng 6</option>
+                <option value="7">Tháng 7</option>
+                <option value="8">Tháng 8</option>
                 <option value="9">Tháng 9</option>
                 <option value="10" selected>Tháng 10</option>
                 <option value="11">Tháng 11</option>
@@ -555,8 +671,21 @@
           </div>
 
           <div style="font-size: 12px; color: #1E40AF; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 4px; padding: 6px 10px;">
-            <i data-lucide="info" style="width: 13px; height: 13px; display: inline-block; vertical-align: -2px;"></i>
-            <strong>Điền tổng trực tiếp:</strong> Nhập vào các ô <em>Chuyên cần, Số ca, Cơm, Đi lại, Khấu trừ, Nhận xét</em>. Dòng <strong>TỔNG THU</strong> & <strong>THỰC LĨNH</strong> tự động nhảy số tức thì!
+            <i data-lucide="edit-3" style="width: 13px; height: 13px; display: inline-block; vertical-align: -2px;"></i>
+            <strong>Chế độ chỉnh sửa trực tiếp:</strong> Các ô có viền nét đứt đều sửa được (bao gồm ca sáng/chiều-tối, đơn giá từng tháng) và có thể bấm <strong>+ Thêm thành phần</strong> (VD: Phát sinh) ngay trên phiếu! Bấm <strong>Lưu Phiếu Lương</strong> (Ctrl+S) để lưu.
+          </div>
+        </div>
+
+        <!-- THANH CHUYỂN ĐỔI 2 BẢNG LƯƠNG (CHỈ HIỆN KHI GV CÓ TÁCH THỬ VIỆC / CHÍNH THỨC TRONG THÁNG, VD CÔ VUI THÁNG 11) -->
+        <div id="split-part-switcher" class="no-print" style="display: none; max-width: 720px; margin: 0 auto 12px; background: #FFFBEB; border: 1px solid #FCD34D; border-radius: 8px; padding: 10px 14px; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+          <div style="font-size: 12.5px; color: #92400E; font-weight: 700;">
+            <i data-lucide="split" style="width: 15px; height: 15px; display: inline-block; vertical-align: -2px;"></i>
+            Chế độ xem 2 bảng lương:
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-sm" id="btn-split-all" onclick="setSplitPartView('all')">Gộp 2 bảng (Lưu & Tổng)</button>
+            <button type="button" class="btn btn-sm" id="btn-split-probation" onclick="setSplitPartView('probation')">Bảng 1: Thử việc</button>
+            <button type="button" class="btn btn-sm" id="btn-split-official" onclick="setSplitPartView('official')">Bảng 2: Chính thức</button>
           </div>
         </div>
 
@@ -569,7 +698,7 @@
             <thead>
               <tr>
                 <th colspan="2" class="excel-header-cell">
-                  <div class="excel-header-title">PHIẾU LƯƠNG CÁ NHÂN GIÁO VIÊN</div>
+                  <div class="excel-header-title" id="disp-slip-title">PHIẾU LƯƠNG CÁ NHÂN GIÁO VIÊN</div>
                   <div class="excel-header-branch" id="disp-branch-header">TRUNG TÂM HAPPYKIDS TÂN NHỰT</div>
                 </th>
               </tr>
@@ -680,6 +809,76 @@
                   </div>
                 </td>
               </tr>
+              <!-- 7d. CHI TIẾT 2 BẢNG LƯƠNG THỬ VIỆC / CHÍNH THỨC (VD: CÔ VUI THÁNG 11) -->
+              <tr id="row-probation-split-tables" style="display: none; background: #FFFFFF;">
+                <td colspan="2" style="padding: 10px 12px;">
+                  <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <!-- Bảng 1: Thử việc -->
+                    <div style="border: 1px solid #FCD34D; border-radius: 6px; overflow: hidden; background: #FFFDF5;">
+                      <div style="background: #FEF3C7; color: #92400E; font-weight: 700; font-size: 12px; padding: 6px 10px; border-bottom: 1px solid #FCD34D; display: flex; justify-content: space-between;">
+                        <span>⏳ BẢNG 1 — LƯƠNG THỬ VIỆC (<span id="slip-p-period">01/11 – 21/11/2026</span>)</span>
+                        <span id="slip-p-subtotal-hdr">0 đ</span>
+                      </div>
+                      <div style="padding: 8px 10px; font-size: 12.5px; display: flex; flex-direction: column; gap: 6px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
+                          <div style="display: flex; align-items: center; gap: 4px; color: #78350F; flex-wrap: wrap;">
+                            <span>Ca TV:</span>
+                            <input type="number" step="any" min="0" id="inp-split-p-slots" value="0" oninput="onSplitSlipInput()" class="slip-mini-input" style="width: 56px; border-color: #FCD34D; color: #92400E;">
+                            <span>×</span>
+                            <input type="number" step="5000" min="0" id="inp-split-p-rate" value="120000" oninput="onSplitSlipInput()" class="slip-mini-input" style="width: 78px; border-color: #FCD34D; color: #92400E;" title="Đơn giá ca thử việc">
+                          </div>
+                          <strong id="slip-p-slot-pay" style="color: #92400E;">0 đ</strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
+                          <div style="display: flex; align-items: center; gap: 4px; color: #78350F; flex-wrap: wrap;">
+                            <span>Bán trú TV:</span>
+                            <input type="number" step="1" min="0" id="inp-split-p-bdays" value="0" oninput="onSplitSlipInput()" class="slip-mini-input" style="width: 56px; border-color: #FCD34D; color: #92400E;">
+                            <span>×</span>
+                            <input type="number" step="10000" min="0" id="inp-split-p-brate" value="270000" oninput="onSplitSlipInput()" class="slip-mini-input" style="width: 78px; border-color: #FCD34D; color: #92400E;" title="Đơn giá bán trú thử việc">
+                          </div>
+                          <strong id="slip-p-board-pay" style="color: #92400E;">0 đ</strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; border-top: 1px dashed #F59E0B; padding-top: 5px; font-weight: 700; color: #92400E;">
+                          <span>Cộng Bảng 1 (Thử việc):</span>
+                          <span id="slip-p-subtotal">0 đ</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Bảng 2: Chính thức -->
+                    <div style="border: 1px solid #6EE7B7; border-radius: 6px; overflow: hidden; background: #F0FDF4;">
+                      <div style="background: #D1FAE5; color: #065F46; font-weight: 700; font-size: 12px; padding: 6px 10px; border-bottom: 1px solid #6EE7B7; display: flex; justify-content: space-between;">
+                        <span>✓ BẢNG 2 — LƯƠNG CHÍNH THỨC (<span id="slip-o-period">22/11 – 30/11/2026</span>)</span>
+                        <span id="slip-o-subtotal-hdr">0 đ</span>
+                      </div>
+                      <div style="padding: 8px 10px; font-size: 12.5px; display: flex; flex-direction: column; gap: 6px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
+                          <div style="display: flex; align-items: center; gap: 4px; color: #065F46; flex-wrap: wrap;">
+                            <span>Ca CT:</span>
+                            <input type="number" step="any" min="0" id="inp-split-o-slots" value="0" oninput="onSplitSlipInput()" class="slip-mini-input" style="width: 56px; border-color: #6EE7B7; color: #065F46;">
+                            <span>×</span>
+                            <input type="number" step="5000" min="0" id="inp-split-o-rate" value="150000" oninput="onSplitSlipInput()" class="slip-mini-input" style="width: 78px; border-color: #6EE7B7; color: #065F46;" title="Đơn giá ca chính thức">
+                          </div>
+                          <strong id="slip-o-slot-pay" style="color: #065F46;">0 đ</strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
+                          <div style="display: flex; align-items: center; gap: 4px; color: #065F46; flex-wrap: wrap;">
+                            <span>Bán trú CT:</span>
+                            <input type="number" step="1" min="0" id="inp-split-o-bdays" value="0" oninput="onSplitSlipInput()" class="slip-mini-input" style="width: 56px; border-color: #6EE7B7; color: #065F46;">
+                            <span>×</span>
+                            <input type="number" step="10000" min="0" id="inp-split-o-brate" value="350000" oninput="onSplitSlipInput()" class="slip-mini-input" style="width: 78px; border-color: #6EE7B7; color: #065F46;" title="Đơn giá bán trú chính thức">
+                          </div>
+                          <strong id="slip-o-board-pay" style="color: #065F46;">0 đ</strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; border-top: 1px dashed #34D399; padding-top: 5px; font-weight: 700; color: #065F46;">
+                          <span>Cộng Bảng 2 (Chính thức):</span>
+                          <span id="slip-o-subtotal">0 đ</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+              </tr>
               <!-- 8. SỐ TIỀN (TIỀN CA / TĂNG CA) -->
               <tr>
                 <td class="excel-col-label">Số tiền</td>
@@ -694,10 +893,13 @@
                   <input type="text" class="slip-cell-input" id="inp-boarding" value="0 đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();">
                 </td>
               </tr>
-              <!-- 9. CHUYÊN CẦN (ĐIỀN TỔNG THEO THÁNG) -->
-              <tr>
+              <!-- 9. CHUYÊN CẦN (ĐIỀN TỔNG THEO THÁNG — ẨN MẶC ĐỊNH CHO LƯƠNG GIỜ) -->
+              <tr id="row-attendance">
                 <td class="excel-col-label">
-                  <div>Chuyên cần</div>
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px;">
+                    <span>Chuyên cần</span>
+                    <button type="button" id="btn-hide-hourly-att" class="slip-row-remove-btn no-print" style="display: none; width: 20px; height: 20px; font-size: 12px;" onclick="hideOptionalHourlyRow('attendance')" title="Ẩn và đặt Chuyên cần về 0">&times;</button>
+                  </div>
                   <!-- Các nút gợi ý chọn nhanh chuyên cần -->
                   <div class="no-print" style="margin-top: 4px; display: flex; gap: 3px; flex-wrap: wrap;">
                     <span class="quick-att-pill" onclick="quickFillAtt(1000000)">1tr</span>
@@ -714,10 +916,13 @@
                   <input type="text" class="slip-cell-input highlight-cc" id="inp-attendance" value="0 đ" placeholder="0 đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();" title="Tiền chuyên cần là tùy tháng Giám đốc sẽ cho (không để cố định)">
                 </td>
               </tr>
-              <!-- 9b. HIỆU QUẢ CÔNG VIỆC -->
-              <tr>
+              <!-- 9b. HIỆU QUẢ CÔNG VIỆC (ẨN MẶC ĐỊNH CHO LƯƠNG GIỜ) -->
+              <tr id="row-efficiency">
                 <td class="excel-col-label">
-                  <div>Hiệu quả công việc</div>
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px;">
+                    <span>Hiệu quả công việc</span>
+                    <button type="button" id="btn-hide-hourly-eff" class="slip-row-remove-btn no-print" style="display: none; width: 20px; height: 20px; font-size: 12px;" onclick="hideOptionalHourlyRow('efficiency')" title="Ẩn và đặt Hiệu quả CV về 0">&times;</button>
+                  </div>
                   <!-- Các nút gợi ý chọn nhanh hiệu quả -->
                   <div class="no-print" style="margin-top: 4px; display: flex; gap: 3px; flex-wrap: wrap;">
                     <span class="quick-att-pill" onclick="quickFillEff(500000)">500k</span>
@@ -732,14 +937,14 @@
                 </td>
               </tr>
               <!-- 10. TIỀN CƠM -->
-              <tr>
+              <tr id="row-lunch">
                 <td class="excel-col-label">Cơm</td>
                 <td class="excel-col-val">
                   <input type="text" class="slip-cell-input" id="inp-lunch" value="0 đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();">
                 </td>
               </tr>
               <!-- 11. THƯỞNG ĐI LẠI -->
-              <tr>
+              <tr id="row-travel">
                 <td class="excel-col-label">Thưởng đi lại</td>
                 <td class="excel-col-val">
                   <input type="text" class="slip-cell-input" id="inp-travel" value="0 đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();">
@@ -762,8 +967,22 @@
                 </td>
               </tr>
 
+              <!-- 11d. THANH THÊM THÀNH PHẦN LƯƠNG TÙY CHỈNH (VD: PHÁT SINH, CHUYÊN CẦN...) -->
+              <tr id="row-add-custom-component" class="no-print" style="background: #F8FAFF;">
+                <td colspan="2" style="padding: 8px 10px;">
+                  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 5px;">
+                    <span style="font-size: 11.5px; font-weight: 700; color: #4338CA;">+ Thêm thành phần:</span>
+                    <button type="button" class="slip-custom-chip" onclick="addSlipCustomItem('Phát sinh', 'add', 0)">+ Phát sinh (+)</button>
+                    <button type="button" class="slip-custom-chip" id="chip-slip-add-att" style="display: none;" onclick="addSlipCustomItem('Chuyên cần', 'add', 0)">+ Chuyên cần (+)</button>
+                    <button type="button" class="slip-custom-chip" id="chip-slip-add-eff" style="display: none;" onclick="addSlipCustomItem('Hiệu quả CV', 'add', 0)">+ Hiệu quả CV (+)</button>
+                    <button type="button" class="slip-custom-chip deduct" onclick="addSlipCustomItem('Khấu trừ phát sinh', 'deduct', 0)">- Khấu trừ (-)</button>
+                    <button type="button" class="slip-custom-chip" onclick="addSlipCustomItem('', 'add', 0)" style="background: #FFFFFF; border-style: solid;">+ Tùy chỉnh...</button>
+                  </div>
+                </td>
+              </tr>
+
               <!-- 12. TỔNG THU (IN ĐẬM TỰ ĐỘNG) -->
-              <tr class="row-total-income">
+              <tr class="row-total-income" id="row-total-income">
                 <td class="excel-col-label">TỔNG THU</td>
                 <td class="excel-col-val">
                   <span id="disp-total-income">0 đ</span>
@@ -771,7 +990,7 @@
               </tr>
 
               <!-- 13. KHẤU TRỪ -->
-              <tr>
+              <tr id="row-deductions">
                 <td class="excel-col-label">Khấu trừ</td>
                 <td class="excel-col-val">
                   <input type="text" class="slip-cell-input" id="inp-deductions" value="0 đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();" style="color: #BE123C;">
@@ -779,7 +998,7 @@
               </tr>
 
               <!-- 14. THỰC LĨNH (IN ĐẬM TO, VIỀN XANH LÁ CHUẨN EXCEL) -->
-              <tr class="row-net-salary">
+              <tr class="row-net-salary" id="row-net-salary">
                 <td class="excel-col-label">THỰC LĨNH</td>
                 <td class="excel-col-val">
                   <span id="disp-net-salary">0 đ</span>
@@ -838,6 +1057,7 @@
     let currentEmpId = null;
     let branchEmployees = [];
     let currentSlipData = null;
+    let currentSplitPart = 'all'; // 'all' | 'probation' | 'official'
 
     document.addEventListener('DOMContentLoaded', async () => {
       // Khởi tạo Auth & kiểm tra phiên đăng nhập
@@ -848,6 +1068,10 @@
       if (urlParams.get('month')) currentMonth = parseInt(urlParams.get('month'));
       if (urlParams.get('year')) currentYear = parseInt(urlParams.get('year'));
       if (urlParams.get('employee_id')) currentEmpId = parseInt(urlParams.get('employee_id'));
+      const urlSplitPart = urlParams.get('split_part');
+      if (urlSplitPart === 'probation' || urlSplitPart === 'official') {
+        currentSplitPart = urlSplitPart;
+      }
 
       document.getElementById('sidebar-branch-select').value = currentBranchId;
       document.getElementById('select-month').value = currentMonth;
@@ -1007,6 +1231,206 @@
       return utils.calcStandardWorkDays(emp || slipData, currentMonth, currentYear, 26);
     }
 
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function parseSlipCustomItems(raw) {
+      let arr = raw;
+      if (typeof arr === 'string') {
+        try { arr = JSON.parse(arr); } catch (e) { arr = []; }
+      }
+      if (!Array.isArray(arr)) return [];
+      return arr
+        .filter(x => x && String(x.name || '').trim() !== '')
+        .map(x => ({
+          name: String(x.name).trim(),
+          type: x.type === 'deduct' ? 'deduct' : 'add',
+          amount: Math.max(0, Math.round(parseFloat(x.amount) || 0))
+        }));
+    }
+
+    function clearSlipCustomRows() {
+      document.querySelectorAll('tr.slip-custom-row').forEach(tr => tr.remove());
+    }
+
+    function createSlipCustomRowElement(name = '', type = 'add', amount = 0) {
+      const isDeduct = type === 'deduct';
+      const tr = document.createElement('tr');
+      tr.className = `slip-custom-row ${isDeduct ? 'slip-custom-deduct' : 'slip-custom-add'}`;
+      tr.dataset.type = isDeduct ? 'deduct' : 'add';
+      tr.style.background = isDeduct ? '#FFF5F6' : '#FAF8FF';
+      tr.innerHTML = `
+        <td class="excel-col-label" style="background: ${isDeduct ? '#FFE4E6' : '#EDE9FE'};">
+          <div style="display: flex; align-items: center; gap: 5px;">
+            <input type="text" class="slip-custom-name-input" value="${escapeHtml(name)}" placeholder="Tên thành phần (VD: Phát sinh)" oninput="syncSlipCustomPrintLabel(this)">
+            <button type="button" class="slip-type-toggle ${isDeduct ? 'deduct' : ''} no-print" onclick="toggleSlipCustomItemType(this)" title="Bấm để đổi giữa Cộng (+) và Trừ (-)">
+              ${isDeduct ? 'Trừ (-)' : 'Cộng (+)'}
+            </button>
+          </div>
+        </td>
+        <td class="excel-col-val">
+          <div style="display: flex; align-items: center; gap: 5px;">
+            <input type="text" class="slip-cell-input slip-custom-amount-input" value="${formatMoney(amount)} đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();" style="color: ${isDeduct ? '#BE123C' : '#5B21B6'}; font-weight: 700;">
+            <button type="button" class="slip-row-remove-btn no-print" onclick="removeSlipCustomItem(this)" title="Xóa thành phần này">&times;</button>
+          </div>
+        </td>
+      `;
+      return tr;
+    }
+
+    function syncSlipCustomPrintLabel(inp) {
+      // Nothing extra needed since input itself prints cleanly borderless
+    }
+
+    function renderSlipCustomItems(items) {
+      clearSlipCustomRows();
+      const addAnchor = document.getElementById('row-add-custom-component');
+      const netRow = document.getElementById('row-net-salary');
+      const list = parseSlipCustomItems(items);
+      list.forEach(it => {
+        const tr = createSlipCustomRowElement(it.name, it.type, it.amount);
+        if (it.type === 'deduct' && netRow && netRow.parentNode) {
+          netRow.parentNode.insertBefore(tr, netRow);
+        } else if (addAnchor && addAnchor.parentNode) {
+          addAnchor.parentNode.insertBefore(tr, addAnchor);
+        }
+      });
+    }
+
+    function addSlipCustomItem(name = '', type = 'add', amount = 0) {
+      const addAnchor = document.getElementById('row-add-custom-component');
+      const netRow = document.getElementById('row-net-salary');
+      const tr = createSlipCustomRowElement(name, type, amount);
+      if (type === 'deduct' && netRow && netRow.parentNode) {
+        netRow.parentNode.insertBefore(tr, netRow);
+      } else if (addAnchor && addAnchor.parentNode) {
+        addAnchor.parentNode.insertBefore(tr, addAnchor);
+      }
+      calcSlipLive();
+      const focusTarget = name ? tr.querySelector('.slip-custom-amount-input') : tr.querySelector('.slip-custom-name-input');
+      if (focusTarget) {
+        focusTarget.focus();
+        focusTarget.select();
+      }
+    }
+
+    function toggleSlipCustomItemType(btn) {
+      const tr = btn.closest('tr.slip-custom-row');
+      if (!tr) return;
+      const curName = tr.querySelector('.slip-custom-name-input')?.value || '';
+      const curAmt = parseMoney(tr.querySelector('.slip-custom-amount-input')?.value || '0');
+      const nextType = tr.dataset.type === 'deduct' ? 'add' : 'deduct';
+      tr.remove();
+      addSlipCustomItem(curName, nextType, curAmt);
+    }
+
+    function removeSlipCustomItem(btn) {
+      const tr = btn.closest('tr.slip-custom-row');
+      if (tr) tr.remove();
+      calcSlipLive();
+    }
+
+    function getSlipCustomItemsFromDom() {
+      const items = [];
+      document.querySelectorAll('tr.slip-custom-row').forEach(tr => {
+        const name = (tr.querySelector('.slip-custom-name-input')?.value || '').trim();
+        const type = tr.dataset.type === 'deduct' ? 'deduct' : 'add';
+        const amount = parseMoney(tr.querySelector('.slip-custom-amount-input')?.value || '0');
+        if (name !== '') {
+          items.push({ name, type, amount });
+        }
+      });
+      return items;
+    }
+
+    function hideOptionalHourlyRow(kind) {
+      if (kind === 'attendance') {
+        document.getElementById('inp-attendance').value = '0 đ';
+        const row = document.getElementById('row-attendance');
+        if (row) row.style.display = 'none';
+      } else if (kind === 'efficiency') {
+        if (document.getElementById('inp-efficiency')) {
+          document.getElementById('inp-efficiency').value = '0 đ';
+        }
+        const row = document.getElementById('row-efficiency');
+        if (row) row.style.display = 'none';
+      }
+      calcSlipLive();
+    }
+
+    function renderEditableDiffRateBreakdown(mSlots, eSlots, mRate, eRate) {
+      const boxBreakdown = document.getElementById('disp-slot-breakdown-box');
+      if (!boxBreakdown) return;
+      const mPay = Math.round(mSlots * mRate);
+      const ePay = Math.round(eSlots * eRate);
+      const totalSlots = Math.round((mSlots + eSlots) * 100) / 100;
+      const totalPay = mPay + ePay;
+      boxBreakdown.innerHTML = `
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px; border-bottom: 1px dashed #BBF7D0; padding-bottom: 5px; flex-wrap: wrap;">
+            <span style="display: inline-flex; align-items: center; gap: 4px;">
+              ☀️ <input type="number" step="any" min="0" id="inp-diff-m-slots" value="${mSlots}" oninput="onDiffRateSlipInput()" class="slip-mini-input" style="width: 52px; border-color: #FCD34D; color: #92400E;" title="Số ca sáng">
+              <span>sáng ×</span>
+              <input type="number" step="5000" min="0" id="inp-diff-m-rate" value="${mRate}" oninput="onDiffRateSlipInput()" class="slip-mini-input" style="width: 72px; border-color: #FCD34D; color: #92400E;" title="Đơn giá ca sáng (VNĐ)">
+            </span>
+            <strong id="disp-diff-m-pay" style="color: #047857;">${formatMoney(mPay)} đ</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px; border-bottom: 1px dashed #BBF7D0; padding-bottom: 5px; flex-wrap: wrap;">
+            <span style="display: inline-flex; align-items: center; gap: 4px;">
+              🌙 <input type="number" step="any" min="0" id="inp-diff-e-slots" value="${eSlots}" oninput="onDiffRateSlipInput()" class="slip-mini-input" style="width: 52px; border-color: #A5B4FC; color: #3730A3;" title="Số ca chiều & tối">
+              <span>chiều/tối ×</span>
+              <input type="number" step="5000" min="0" id="inp-diff-e-rate" value="${eRate}" oninput="onDiffRateSlipInput()" class="slip-mini-input" style="width: 72px; border-color: #A5B4FC; color: #3730A3;" title="Đơn giá ca chiều & tối (VNĐ)">
+            </span>
+            <strong id="disp-diff-e-pay" style="color: #047857;">${formatMoney(ePay)} đ</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: #15803D; padding-top: 2px;">
+            <span>👉 Tổng <span id="disp-diff-tot-slots">${totalSlots}</span> ca:</span>
+            <span id="disp-diff-tot-pay" style="font-size: 13px; color: #1E3A8A;">${formatMoney(totalPay)} đ</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function onDiffRateSlipInput() {
+      const mSlots = parseFloat(String(document.getElementById('inp-diff-m-slots')?.value || '0').replace(',', '.')) || 0;
+      const eSlots = parseFloat(String(document.getElementById('inp-diff-e-slots')?.value || '0').replace(',', '.')) || 0;
+      const mRate = parseFloat(document.getElementById('inp-diff-m-rate')?.value || '120000') || 0;
+      const eRate = parseFloat(document.getElementById('inp-diff-e-rate')?.value || '100000') || 0;
+
+      const mPay = Math.round(mSlots * mRate);
+      const ePay = Math.round(eSlots * eRate);
+      const totalSlots = Math.round((mSlots + eSlots) * 100) / 100;
+      const totalPay = mPay + ePay;
+
+      if (document.getElementById('disp-diff-m-pay')) document.getElementById('disp-diff-m-pay').textContent = formatMoney(mPay) + ' đ';
+      if (document.getElementById('disp-diff-e-pay')) document.getElementById('disp-diff-e-pay').textContent = formatMoney(ePay) + ' đ';
+      if (document.getElementById('disp-diff-tot-slots')) document.getElementById('disp-diff-tot-slots').textContent = totalSlots;
+      if (document.getElementById('disp-diff-tot-pay')) document.getElementById('disp-diff-tot-pay').textContent = formatMoney(totalPay) + ' đ';
+
+      document.getElementById('inp-slots').value = totalSlots;
+      document.getElementById('inp-slot-money').value = formatMoney(totalPay) + ' đ';
+      if (document.getElementById('inp-slot-rate')) {
+        document.getElementById('inp-slot-rate').value = `Sáng: ${Math.round(mRate / 1000)}k / Chiều, Tối: ${Math.round(eRate / 1000)}k`;
+      }
+
+      if (!currentSlipData) currentSlipData = {};
+      currentSlipData.has_diff_rates = true;
+      currentSlipData.morning_slots = mSlots;
+      currentSlipData.evening_slots = eSlots;
+      currentSlipData.morning_rate = mRate;
+      currentSlipData.evening_rate = eRate;
+      currentSlipData.total_slots = totalSlots;
+      currentSlipData.salary_by_slots = totalPay;
+
+      calcSlipLive();
+    }
+
     // Điền dữ liệu đã lưu trong Database
     function populateSlipForm(d) {
       document.getElementById('disp-full-name').textContent = d.full_name;
@@ -1015,8 +1439,8 @@
       if (signEmpEl) signEmpEl.textContent = d.full_name || '';
 
       const emp = branchEmployees.find(e => e.id == currentEmpId);
-      // Luôn lấy Lương cơ bản từ hồ sơ; Ngày chuẩn ưu tiên đúng kỳ tháng đang xem (hoặc tự tính theo lịch tháng)
-      const baseSalary = parseFloat(d.emp_base_salary !== undefined && d.emp_base_salary !== null ? d.emp_base_salary : (emp ? emp.base_salary : (d.base_salary || 0)));
+      // Ưu tiên Lương cơ bản đã chỉnh riêng cho kỳ lương tháng này, fallback sang hồ sơ nhân sự
+      const baseSalary = parseFloat((d.base_salary && parseFloat(d.base_salary) > 0) ? d.base_salary : (d.emp_base_salary !== undefined && d.emp_base_salary !== null ? d.emp_base_salary : (emp ? emp.base_salary : 0)));
       const stdDays = getCurrentSlipStdDays(emp, d);
       const dailyRate = stdDays > 0 ? Math.round(baseSalary / stdDays) : 0;
       const daysX = parseFloat(d.total_days_x !== undefined ? d.total_days_x : stdDays);
@@ -1052,82 +1476,141 @@
       document.getElementById('inp-slot-money').value = formatMoney(slotMoney) + ' đ';
 
       // Đơn giá 1 ca & Chi tiết tính ca cho giáo viên
-      const isCoNgoc = (emp && emp.id == 11) || (d && (d.employee_id == 11 || (d.employee_code === 'GV010' && (d.full_name || '').includes('Ngọc'))));
-      const hasDiffRates = isCoNgoc || Boolean(d && d.has_diff_rates);
+      const isCoNgoc = (emp && emp.id == 11) || (d && (d.employee_id == 11 || (d.employee_code === 'GV010' && (d.full_name || '').includes('Ngọc')) || (d.full_name || '').toLowerCase().includes('mỹ ngọc')));
+      const hasDiffRates = !isFixed && (isCoNgoc || Boolean(d && d.has_diff_rates));
+      const hasProbSplit = !isFixed && !hasDiffRates && Boolean(d && d.has_probation_split);
 
       const rowBreakdown = document.getElementById('row-slot-breakdown');
       const boxBreakdown = document.getElementById('disp-slot-breakdown-box');
+      const rowSplitTables = document.getElementById('row-probation-split-tables');
+      const splitSwitcher = document.getElementById('split-part-switcher');
+      const titleEl = document.getElementById('disp-slip-title');
 
-      if (hasDiffRates) {
+      if (!hasProbSplit) {
+        currentSplitPart = 'all';
+        if (splitSwitcher) splitSwitcher.style.display = 'none';
+        if (rowSplitTables) rowSplitTables.style.display = 'none';
+        if (titleEl) titleEl.textContent = 'PHIẾU LƯƠNG CÁ NHÂN GIÁO VIÊN';
+      }
+
+      if (hasProbSplit) {
+        if (rowBreakdown) rowBreakdown.style.display = 'none';
+        if (splitSwitcher) splitSwitcher.style.display = 'flex';
+        updateSplitSwitcherButtons(d);
+
+        const pSlots = parseFloat(d.probation_slots || 0);
+        const oSlots = parseFloat(d.official_slots || 0);
+        const pRate = parseFloat(d.probation_hourly_rate || 120000);
+        const oRate = parseFloat(d.official_hourly_rate || 150000);
+        const pBDays = parseInt(d.probation_boarding_days || 0, 10);
+        const oBDays = parseInt(d.official_boarding_days || 0, 10);
+        const pBRate = parseFloat(d.probation_boarding_rate || 270000);
+        const oBRate = parseFloat(d.official_boarding_rate || 350000);
+        const pSlotPay = Math.round(pSlots * pRate);
+        const oSlotPay = Math.round(oSlots * oRate);
+        const pLabel = d.probation_period_label || '01/11 – 21/11/2026';
+        const oLabel = d.official_period_label || '22/11 – 30/11/2026';
+
+        // Điền khung 2 bảng lương (có thể sửa cả số ca lẫn đơn giá)
+        if (document.getElementById('slip-p-period')) document.getElementById('slip-p-period').textContent = pLabel;
+        if (document.getElementById('slip-o-period')) document.getElementById('slip-o-period').textContent = oLabel;
+        if (document.getElementById('inp-split-p-rate')) document.getElementById('inp-split-p-rate').value = pRate;
+        if (document.getElementById('inp-split-o-rate')) document.getElementById('inp-split-o-rate').value = oRate;
+        if (document.getElementById('inp-split-p-brate')) document.getElementById('inp-split-p-brate').value = pBRate;
+        if (document.getElementById('inp-split-o-brate')) document.getElementById('inp-split-o-brate').value = oBRate;
+        if (document.getElementById('inp-split-p-slots')) document.getElementById('inp-split-p-slots').value = pSlots;
+        if (document.getElementById('inp-split-o-slots')) document.getElementById('inp-split-o-slots').value = oSlots;
+        if (document.getElementById('inp-split-p-bdays')) document.getElementById('inp-split-p-bdays').value = pBDays;
+        if (document.getElementById('inp-split-o-bdays')) document.getElementById('inp-split-o-bdays').value = oBDays;
+        updateSplitTableLabels(pSlots, pRate, pBDays, pBRate, oSlots, oRate, oBDays, oBRate);
+
+        if (currentSplitPart === 'probation') {
+          if (titleEl) titleEl.textContent = `PHIẾU LƯƠNG THỬ VIỆC (${pLabel})`;
+          if (rowSplitTables) rowSplitTables.style.display = 'none';
+          document.getElementById('inp-slots').value = pSlots;
+          document.getElementById('inp-slot-money').value = formatMoney(pSlotPay) + ' đ';
+          if (document.getElementById('inp-slot-rate')) {
+            document.getElementById('inp-slot-rate').readOnly = true;
+            document.getElementById('inp-slot-rate').style.backgroundColor = '#FFFBEB';
+            document.getElementById('inp-slot-rate').style.color = '#92400E';
+            document.getElementById('inp-slot-rate').value = formatMoney(pRate) + ' đ (Thử việc)';
+          }
+        } else if (currentSplitPart === 'official') {
+          if (titleEl) titleEl.textContent = `PHIẾU LƯƠNG CHÍNH THỨC (${oLabel})`;
+          if (rowSplitTables) rowSplitTables.style.display = 'none';
+          document.getElementById('inp-slots').value = oSlots;
+          document.getElementById('inp-slot-money').value = formatMoney(oSlotPay) + ' đ';
+          if (document.getElementById('inp-slot-rate')) {
+            document.getElementById('inp-slot-rate').readOnly = true;
+            document.getElementById('inp-slot-rate').style.backgroundColor = '#ECFDF5';
+            document.getElementById('inp-slot-rate').style.color = '#065F46';
+            document.getElementById('inp-slot-rate').value = formatMoney(oRate) + ' đ (Chính thức)';
+          }
+        } else {
+          if (titleEl) titleEl.textContent = 'PHIẾU LƯƠNG CÁ NHÂN GIÁO VIÊN (2 GIAI ĐOẠN)';
+          if (rowSplitTables) rowSplitTables.style.display = '';
+          if (document.getElementById('inp-slot-rate')) {
+            document.getElementById('inp-slot-rate').readOnly = true;
+            document.getElementById('inp-slot-rate').style.backgroundColor = '#F8FAFC';
+            document.getElementById('inp-slot-rate').style.color = '#1D4ED8';
+            document.getElementById('inp-slot-rate').value = `TV: ${Math.round(pRate / 1000)}k / CT: ${Math.round(oRate / 1000)}k`;
+          }
+        }
+      } else if (hasDiffRates) {
+        let mSlots = parseFloat(d.morning_slots !== undefined && d.morning_slots !== null ? d.morning_slots : 0);
+        let eSlots = parseFloat(d.evening_slots !== undefined && d.evening_slots !== null ? d.evening_slots : 0);
+        const mRate = parseFloat(d.morning_rate || 120000);
+        const eRate = parseFloat(d.evening_rate || 100000);
+
+        // Phục hồi từ note nếu d chưa có trường riêng
+        if (mSlots === 0 && eSlots === 0 && (d.note || d.director_review)) {
+          const noteText = d.note || d.director_review || '';
+          const matchM = noteText.match(/(\d+(?:\.\d+)?)\s*ca sáng/i);
+          const matchE = noteText.match(/(\d+(?:\.\d+)?)\s*ca chiều/i);
+          if (matchM) mSlots = parseFloat(matchM[1]);
+          if (matchE) eSlots = parseFloat(matchE[1]);
+        }
+
+        // Dự phòng giải hệ phương trình: m + e = slots; mRate*m + eRate*e = slotMoney
+        if (mSlots === 0 && eSlots === 0 && slots > 0 && slotMoney > 0 && Math.abs(mRate - eRate) > 1) {
+          const computedM = Math.round(((slotMoney - eRate * slots) / (mRate - eRate)) * 100) / 100;
+          if (computedM >= 0 && computedM <= slots) {
+            mSlots = computedM;
+            eSlots = Math.round((slots - computedM) * 100) / 100;
+          } else {
+            eSlots = slots;
+          }
+        }
+
         if (document.getElementById('inp-slot-rate')) {
-          document.getElementById('inp-slot-rate').value = 'Sáng: 120k / Chiều, Tối: 100k';
-          document.getElementById('inp-slot-rate').title = 'Ca Sáng: 120.000 đ/ca, Ca Chiều & Tối: 100.000 đ/ca';
+          document.getElementById('inp-slot-rate').value = `Sáng: ${Math.round(mRate / 1000)}k / Chiều, Tối: ${Math.round(eRate / 1000)}k`;
+          document.getElementById('inp-slot-rate').title = 'Chỉnh sửa trực tiếp số ca và đơn giá ở khung Chi tiết tính ca bên dưới';
           document.getElementById('inp-slot-rate').readOnly = true;
           document.getElementById('inp-slot-rate').style.backgroundColor = '#F8FAFC';
           document.getElementById('inp-slot-rate').style.color = '#1D4ED8';
         }
 
         if (rowBreakdown && boxBreakdown) {
-          let mSlots = parseFloat(d.morning_slots !== undefined ? d.morning_slots : 0);
-          let eSlots = parseFloat(d.evening_slots !== undefined ? d.evening_slots : 0);
-          const mRate = parseFloat(d.morning_rate || 120000);
-          const eRate = parseFloat(d.evening_rate || 100000);
-
-          // Phục hồi từ note nếu d chưa có trường riêng
-          if (mSlots === 0 && eSlots === 0 && (d.note || d.director_review)) {
-            const noteText = d.note || d.director_review || '';
-            const matchM = noteText.match(/(\d+(?:\.\d+)?)\s*ca sáng/i);
-            const matchE = noteText.match(/(\d+(?:\.\d+)?)\s*ca chiều/i);
-            if (matchM) mSlots = parseFloat(matchM[1]);
-            if (matchE) eSlots = parseFloat(matchE[1]);
-          }
-
-          // Dự phòng giải hệ phương trình: m + e = slots; 120k*m + 100k*e = slotMoney
-          if (mSlots === 0 && eSlots === 0 && slots > 0 && slotMoney > 0) {
-            const computedM = Math.round((slotMoney - eRate * slots) / (mRate - eRate));
-            if (computedM >= 0 && computedM <= slots) {
-              mSlots = computedM;
-              eSlots = Math.round(slots - computedM);
-            }
-          }
-
-          if (slots > 0) {
-            rowBreakdown.style.display = '';
-            const mPay = Math.round(mSlots * mRate);
-            const ePay = Math.round(eSlots * eRate);
-            boxBreakdown.innerHTML = `
-              <div style="display: flex; flex-direction: column; gap: 4px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #BBF7D0; padding-bottom: 4px;">
-                  <span>☀️ <strong>${mSlots} ca sáng</strong> × ${formatMoney(mRate)}đ/ca:</span>
-                  <strong style="color: #047857;">${formatMoney(mPay)} đ</strong>
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #BBF7D0; padding-bottom: 4px;">
-                  <span>🌙 <strong>${eSlots} ca chiều & tối</strong> × ${formatMoney(eRate)}đ/ca:</span>
-                  <strong style="color: #047857;">${formatMoney(ePay)} đ</strong>
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: #15803D; padding-top: 2px;">
-                  <span>👉 Tổng ${slots} ca:</span>
-                  <span style="font-size: 13px; color: #1E3A8A;">${formatMoney(slotMoney)} đ</span>
-                </div>
-              </div>
-            `;
-          } else {
-            rowBreakdown.style.display = 'none';
-          }
+          // Luôn hiển thị khung chỉnh sửa ca sáng / chiều-tối cho Cô Ngọc kể cả khi tháng đó chưa có ca (= 0)
+          rowBreakdown.style.display = '';
+          renderEditableDiffRateBreakdown(mSlots, eSlots, mRate, eRate);
         }
       } else {
         if (rowBreakdown) rowBreakdown.style.display = 'none';
         let slotRate = 120000;
-        if (slots > 0 && slotMoney > 0) {
+        if (!isFixed && parseFloat(d.saved_hourly_rate || 0) > 0) {
+          slotRate = parseFloat(d.saved_hourly_rate);
+        } else if (slots > 0 && slotMoney > 0) {
           slotRate = Math.round(slotMoney / slots);
         } else if (isFixed) {
           slotRate = parseFloat(d.probation_hourly_rate || (emp ? (emp.probation_hourly_rate || emp.overtime_rate || 120000) : 120000));
         } else {
-          slotRate = parseFloat(d.hourly_rate || (emp ? emp.hourly_rate : 120000)) || 120000;
+          slotRate = parseFloat(d.effective_hourly_rate || d.hourly_rate || (emp ? emp.hourly_rate : 120000)) || 120000;
         }
         if (document.getElementById('inp-slot-rate')) {
           document.getElementById('inp-slot-rate').readOnly = false;
           document.getElementById('inp-slot-rate').style.backgroundColor = '';
+          document.getElementById('inp-slot-rate').style.color = '#1D4ED8';
           document.getElementById('inp-slot-rate').value = formatMoney(slotRate) + ' đ';
         }
       }
@@ -1135,19 +1618,28 @@
       // Với giáo viên làm theo giờ (HOURLY)
       if (!isFixed) {
         document.getElementById('inp-base-salary').value = 'Theo ca dạy';
+        document.getElementById('inp-base-salary').readOnly = true;
         document.getElementById('inp-base-salary').style.color = '#1D4ED8';
         document.getElementById('disp-daily-rate').textContent = '-';
         document.getElementById('inp-days-x').value = 0;
+        document.getElementById('inp-days-x').readOnly = true;
       } else {
+        document.getElementById('inp-base-salary').readOnly = false;
         document.getElementById('inp-base-salary').style.color = '#0F172A';
+        document.getElementById('inp-days-x').readOnly = false;
       }
 
       // Tiền bán trú (boarding_pay)
-      const boardPay = parseFloat(d.boarding_pay || 0);
+      let boardPay = parseFloat(d.boarding_pay || 0);
+      if (hasProbSplit && currentSplitPart === 'probation') {
+        boardPay = Math.round(parseInt(d.probation_boarding_days || 0, 10) * parseFloat(d.probation_boarding_rate || 270000));
+      } else if (hasProbSplit && currentSplitPart === 'official') {
+        boardPay = Math.round(parseInt(d.official_boarding_days || 0, 10) * parseFloat(d.official_boarding_rate || 350000));
+      }
       const rowBoarding = document.getElementById('row-boarding');
       const inpBoarding = document.getElementById('inp-boarding');
       if (rowBoarding && inpBoarding) {
-        if (boardPay > 0) {
+        if (boardPay > 0 || hasProbSplit) {
           rowBoarding.style.display = '';
           inpBoarding.value = formatMoney(boardPay) + ' đ';
         } else {
@@ -1156,35 +1648,63 @@
         }
       }
 
-      // Chuyên cần (Dữ liệu phát sinh): ưu tiên giá trị đã lưu, nếu chưa có thì lấy từ hồ sơ giáo viên
-      const att = (d.attendance_allowance !== undefined && d.attendance_allowance !== null)
+      // Chuyên cần & Hiệu quả công việc:
+      // - Lương cứng (FIXED): luôn hiển thị
+      // - Lương giờ (HOURLY): ẨN MẶC ĐỊNH nếu = 0 (nếu muốn người dùng tự thêm qua "+ Thêm thành phần")
+      let att = (d.attendance_allowance !== undefined && d.attendance_allowance !== null)
         ? parseFloat(d.attendance_allowance)
-        : parseFloat(emp ? emp.attendance_allowance : 0);
+        : (isFixed ? parseFloat(emp ? emp.attendance_allowance : 0) : 0);
+      if (hasProbSplit && currentSplitPart === 'probation') att = 0;
       document.getElementById('inp-attendance').value = formatMoney(att) + ' đ';
 
-      // Hiệu quả công việc: ưu tiên giá trị đã lưu, nếu chưa có thì lấy từ hồ sơ giáo viên
-      const eff = (d.efficiency_bonus !== undefined && d.efficiency_bonus !== null)
+      let eff = (d.efficiency_bonus !== undefined && d.efficiency_bonus !== null)
         ? parseFloat(d.efficiency_bonus)
-        : parseFloat(emp ? emp.efficiency_bonus : 0);
+        : (isFixed ? parseFloat(emp ? emp.efficiency_bonus : 0) : 0);
+      if (hasProbSplit && currentSplitPart === 'probation') eff = 0;
       if (document.getElementById('inp-efficiency')) {
         document.getElementById('inp-efficiency').value = formatMoney(eff) + ' đ';
       }
 
+      const rowAtt = document.getElementById('row-attendance');
+      const rowEff = document.getElementById('row-efficiency');
+      const btnHideAtt = document.getElementById('btn-hide-hourly-att');
+      const btnHideEff = document.getElementById('btn-hide-hourly-eff');
+      const chipAddAtt = document.getElementById('chip-slip-add-att');
+      const chipAddEff = document.getElementById('chip-slip-add-eff');
+
+      if (isFixed) {
+        if (rowAtt) rowAtt.style.display = '';
+        if (rowEff) rowEff.style.display = '';
+        if (btnHideAtt) btnHideAtt.style.display = 'none';
+        if (btnHideEff) btnHideEff.style.display = 'none';
+        if (chipAddAtt) chipAddAtt.style.display = 'none';
+        if (chipAddEff) chipAddEff.style.display = 'none';
+      } else {
+        if (rowAtt) rowAtt.style.display = att > 0 ? '' : 'none';
+        if (rowEff) rowEff.style.display = eff > 0 ? '' : 'none';
+        if (btnHideAtt) btnHideAtt.style.display = att > 0 ? 'inline-flex' : 'none';
+        if (btnHideEff) btnHideEff.style.display = eff > 0 ? 'inline-flex' : 'none';
+        if (chipAddAtt) chipAddAtt.style.display = '';
+        if (chipAddEff) chipAddEff.style.display = '';
+      }
+
       // Tiền cơm: nếu bản ghi có lưu tiền cơm > 0 thì dùng; nếu chưa có thì tính daysX * 25k (nếu có hưởng cơm)
-      const hasLunch = emp ? (emp.has_lunch_allowance == 1) : (!d.has_lunch_allowance || d.has_lunch_allowance == 1);
+      const hasLunch = isFixed && (emp ? (emp.has_lunch_allowance == 1) : (!d.has_lunch_allowance || d.has_lunch_allowance == 1));
       const lunch = (d.lunch_allowance !== undefined && parseFloat(d.lunch_allowance) > 0)
         ? parseFloat(d.lunch_allowance)
         : (hasLunch ? Math.round(daysX * 25000) : 0);
       document.getElementById('inp-lunch').value = formatMoney(lunch) + ' đ';
 
       // Thưởng đi lại: ưu tiên đã lưu, nếu 0 thì lấy từ hồ sơ cấu hình cố định
-      const travel = (d.travel_allowance !== undefined && parseFloat(d.travel_allowance) > 0)
+      let travel = (d.travel_allowance !== undefined && parseFloat(d.travel_allowance) > 0)
         ? parseFloat(d.travel_allowance)
         : parseFloat(d.emp_travel_allowance || (emp ? emp.travel_allowance : 0));
+      if (hasProbSplit && currentSplitPart === 'probation') travel = 0;
       document.getElementById('inp-travel').value = formatMoney(travel) + ' đ';
 
       // Thưởng khác / Đi họp / Tiền áo (bonus)
-      const bonus = parseFloat(d.bonus || 0);
+      let bonus = parseFloat(d.bonus || 0);
+      if (hasProbSplit && currentSplitPart === 'probation') bonus = 0;
       const rowBonus = document.getElementById('row-bonus');
       const inpBonus = document.getElementById('inp-bonus');
       const lblBonus = document.getElementById('lbl-bonus');
@@ -1208,10 +1728,11 @@
       }
 
       // Khấu trừ
-      const deduct = parseFloat(d.deductions || 0);
+      let deduct = parseFloat(d.deductions || 0);
+      if (hasProbSplit && currentSplitPart === 'probation') deduct = 0;
       document.getElementById('inp-deductions').value = formatMoney(deduct) + ' đ';
 
-      // Tiền áo (Khấu trừ — Chỉ tháng 11 cho Ý & Thư)
+      // Tiền áo (Trung tâm hoàn trả — Chỉ tháng 11 cho Ý & Thư)
       const uniformFee = (parseInt(currentMonth, 10) === 11) ? parseFloat(d.uniform_fee || 0) : 0;
       const showUniform = parseInt(currentMonth, 10) === 11 && (utils.isUniformEmployeeNov(emp || d, currentMonth) || uniformFee > 0);
       const rowUniform = document.getElementById('row-uniform');
@@ -1220,6 +1741,10 @@
         document.getElementById('inp-uniform-fee').value = formatMoney(showUniform ? uniformFee : 0) + ' đ';
       }
 
+      // Thành phần lương tùy chỉnh thêm (VD: Phát sinh...)
+      const customItemsToRender = (hasProbSplit && currentSplitPart === 'probation') ? [] : parseSlipCustomItems(d.custom_items);
+      renderSlipCustomItems(customItemsToRender);
+
       // Nhận xét
       const reviewVal = d.director_review || d.note || (emp ? emp.notes : '') || '';
       document.getElementById('inp-director-review').value = reviewVal;
@@ -1227,6 +1752,103 @@
 
       // Hiển thị chi tiết lương thử việc & chính thức nếu có
       renderProbationOfficialRow(d, emp);
+
+      calcSlipLive();
+    }
+
+    function updateSplitSwitcherButtons(d) {
+      const pLabel = d?.probation_period_label || '01/11 – 21/11';
+      const oLabel = d?.official_period_label || '22/11 – 30/11';
+      const btnAll = document.getElementById('btn-split-all');
+      const btnProb = document.getElementById('btn-split-probation');
+      const btnOff = document.getElementById('btn-split-official');
+      if (btnProb) btnProb.textContent = `Bảng 1: Thử việc (${pLabel})`;
+      if (btnOff) btnOff.textContent = `Bảng 2: Chính thức (${oLabel})`;
+
+      const setStyle = (el, active, bg, color, border) => {
+        if (!el) return;
+        el.style.background = active ? bg : '#FFFFFF';
+        el.style.color = active ? color : '#334155';
+        el.style.border = `1px solid ${active ? border : '#CBD5E1'}`;
+        el.style.fontWeight = active ? '700' : '500';
+      };
+      setStyle(btnAll, currentSplitPart === 'all', '#1D4ED8', '#FFFFFF', '#1D4ED8');
+      setStyle(btnProb, currentSplitPart === 'probation', '#D97706', '#FFFFFF', '#D97706');
+      setStyle(btnOff, currentSplitPart === 'official', '#059669', '#FFFFFF', '#059669');
+    }
+
+    function setSplitPartView(part) {
+      currentSplitPart = part;
+      if (currentSlipData) {
+        populateSlipForm(currentSlipData);
+      }
+    }
+
+    function updateSplitTableLabels(pSlots, pRate, pBDays, pBRate, oSlots, oRate, oBDays, oBRate) {
+      const pSlotPay = Math.round(pSlots * pRate);
+      const pBoardPay = Math.round(pBDays * pBRate);
+      const pSub = pSlotPay + pBoardPay;
+      const oSlotPay = Math.round(oSlots * oRate);
+      const oBoardPay = Math.round(oBDays * oBRate);
+      const oSub = oSlotPay + oBoardPay;
+
+      if (document.getElementById('slip-p-slot-pay')) document.getElementById('slip-p-slot-pay').textContent = formatMoney(pSlotPay) + ' đ';
+      if (document.getElementById('slip-p-board-pay')) document.getElementById('slip-p-board-pay').textContent = formatMoney(pBoardPay) + ' đ';
+      if (document.getElementById('slip-p-subtotal')) document.getElementById('slip-p-subtotal').textContent = formatMoney(pSub) + ' đ';
+      if (document.getElementById('slip-p-subtotal-hdr')) document.getElementById('slip-p-subtotal-hdr').textContent = formatMoney(pSub) + ' đ';
+
+      if (document.getElementById('slip-o-slot-pay')) document.getElementById('slip-o-slot-pay').textContent = formatMoney(oSlotPay) + ' đ';
+      if (document.getElementById('slip-o-board-pay')) document.getElementById('slip-o-board-pay').textContent = formatMoney(oBoardPay) + ' đ';
+      if (document.getElementById('slip-o-subtotal')) document.getElementById('slip-o-subtotal').textContent = formatMoney(oSub) + ' đ';
+      if (document.getElementById('slip-o-subtotal-hdr')) document.getElementById('slip-o-subtotal-hdr').textContent = formatMoney(oSub) + ' đ';
+
+      return { pSlotPay, pBoardPay, pSub, oSlotPay, oBoardPay, oSub };
+    }
+
+    function onSplitSlipInput() {
+      if (!currentSlipData || !currentSlipData.has_probation_split) return;
+      const pSlots = parseFloat(String(document.getElementById('inp-split-p-slots')?.value || '0').replace(',', '.')) || 0;
+      const oSlots = parseFloat(String(document.getElementById('inp-split-o-slots')?.value || '0').replace(',', '.')) || 0;
+      const pBDays = parseInt(document.getElementById('inp-split-p-bdays')?.value || '0', 10) || 0;
+      const oBDays = parseInt(document.getElementById('inp-split-o-bdays')?.value || '0', 10) || 0;
+      const pRate = parseFloat(document.getElementById('inp-split-p-rate')?.value || currentSlipData.probation_hourly_rate || 120000) || 0;
+      const oRate = parseFloat(document.getElementById('inp-split-o-rate')?.value || currentSlipData.official_hourly_rate || 150000) || 0;
+      const pBRate = parseFloat(document.getElementById('inp-split-p-brate')?.value || currentSlipData.probation_boarding_rate || 270000) || 0;
+      const oBRate = parseFloat(document.getElementById('inp-split-o-brate')?.value || currentSlipData.official_boarding_rate || 350000) || 0;
+
+      const calc = updateSplitTableLabels(pSlots, pRate, pBDays, pBRate, oSlots, oRate, oBDays, oBRate);
+      const totalSlots = Math.round((pSlots + oSlots) * 100) / 100;
+      const totalSlotMoney = calc.pSlotPay + calc.oSlotPay;
+      const totalBoardMoney = calc.pBoardPay + calc.oBoardPay;
+
+      document.getElementById('inp-slots').value = totalSlots;
+      document.getElementById('inp-slot-money').value = formatMoney(totalSlotMoney) + ' đ';
+      if (document.getElementById('inp-slot-rate')) {
+        document.getElementById('inp-slot-rate').value = `TV: ${Math.round(pRate / 1000)}k / CT: ${Math.round(oRate / 1000)}k`;
+      }
+      if (document.getElementById('inp-boarding')) {
+        document.getElementById('inp-boarding').value = formatMoney(totalBoardMoney) + ' đ';
+      }
+
+      // Đồng bộ ngược lại object tạm để chuyển tab không mất số vừa nhập
+      currentSlipData.probation_slots = pSlots;
+      currentSlipData.official_slots = oSlots;
+      currentSlipData.probation_hourly_rate = pRate;
+      currentSlipData.official_hourly_rate = oRate;
+      currentSlipData.probation_boarding_days = pBDays;
+      currentSlipData.official_boarding_days = oBDays;
+      currentSlipData.probation_boarding_rate = pBRate;
+      currentSlipData.official_boarding_rate = oBRate;
+      currentSlipData.total_slots = totalSlots;
+      currentSlipData.total_boarding_days = pBDays + oBDays;
+      currentSlipData.salary_by_slots = totalSlotMoney;
+      currentSlipData.boarding_pay = totalBoardMoney;
+      currentSlipData.probation_slot_pay = calc.pSlotPay;
+      currentSlipData.official_slot_pay = calc.oSlotPay;
+      currentSlipData.probation_boarding_pay = calc.pBoardPay;
+      currentSlipData.official_boarding_pay = calc.oBoardPay;
+      currentSlipData.probation_subtotal = calc.pSub;
+      currentSlipData.official_subtotal = calc.oSub;
 
       calcSlipLive();
     }
@@ -1291,17 +1913,26 @@
             </div>
           `;
         } else if (probH > 0 && probH !== offH) {
+          const probBR = parseFloat(d?.probation_boarding_rate || emp?.probation_boarding_rate || 0);
+          const offBR = parseFloat(d?.official_boarding_rate || emp?.official_boarding_rate || 0);
+          const probEndStr = d?.probation_end_date || emp?.probation_end_date || '';
+          const offStartStr = d?.official_start_date || '';
+          const probEndFmt = probEndStr ? utils.formatDate(probEndStr) : '';
+          const offStartFmt = offStartStr ? utils.formatDate(offStartStr) : '';
+          const boardProbTxt = probBR > 0 ? ` • Bán trú: ${formatMoney(probBR)} đ/buổi` : '';
+          const boardOffTxt = offBR > 0 ? ` • Bán trú: ${formatMoney(offBR)} đ/buổi` : '';
+
           boxProb.innerHTML = `
-            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 4px;">
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 4px;">
               <span style="background: #FEF3C7; color: #92400E; font-size: 11px; padding: 3px 8px; border-radius: 4px; font-weight: 700; border: 1px solid #FCD34D;">
-                <i class="fas fa-user-clock"></i> Ca thử việc: ${formatMoney(probH)} đ/ca
+                <i class="fas fa-user-clock"></i> Thử việc${probEndFmt ? ' (đến ' + probEndFmt + ')' : ''}: ${formatMoney(probH)} đ/ca${boardProbTxt}
               </span>
               <span style="background: #ECFDF5; color: #065F46; font-size: 11px; padding: 3px 8px; border-radius: 4px; font-weight: 700; border: 1px solid #A7F3D0;">
-                <i class="fas fa-check-circle"></i> Ca chính thức: ${formatMoney(offH)} đ/ca
+                <i class="fas fa-check-circle"></i> Chính thức${offStartFmt ? ' (từ ' + offStartFmt + ')' : ''}: ${formatMoney(offH)} đ/ca${boardOffTxt}
               </span>
             </div>
             <div style="font-size: 11px; color: #475569; font-style: italic; line-height: 1.4;">
-              ${noteText || '* Ghi nhận đơn giá ca dạy theo thỏa thuận thử việc và chính thức.'}
+              ${d?.has_probation_split ? '* Tháng chuyển tiếp: tách riêng 2 bảng lương Thử việc và Chính thức theo ngày làm việc.' : (noteText || '* Ghi nhận đơn giá ca dạy theo thỏa thuận thử việc và chính thức.')}
             </div>
           `;
         } else {
@@ -1322,6 +1953,7 @@
     // Điền mặc định từ hồ sơ nhân sự cố định nếu tháng đó chưa từng lưu
     function populateFromEmployeeProfile(emp) {
       if (!emp) return;
+      currentSlipData = null;
       document.getElementById('disp-full-name').textContent = emp.full_name;
       document.getElementById('disp-position').textContent = emp.position || '-';
       const signEmpEl = document.getElementById('disp-sign-emp-name');
@@ -1332,6 +1964,8 @@
       const hasLunch = emp.has_lunch_allowance == 1;
 
       const isFixed = emp.salary_type === 'FIXED';
+      const isCoNgoc = emp.id == 11 || (emp.employee_code === 'GV010' && (emp.full_name || '').includes('Ngọc')) || (emp.full_name || '').toLowerCase().includes('mỹ ngọc');
+
       const rowStdDays = document.getElementById('row-std-days');
       const inpStdDays = document.getElementById('inp-std-days');
       if (rowStdDays) rowStdDays.style.display = isFixed ? '' : 'none';
@@ -1351,19 +1985,44 @@
       if (isFixed) {
         slotRate = parseFloat(emp.overtime_rate || 120000);
         document.getElementById('inp-base-salary').value = formatMoney(baseSalary);
+        document.getElementById('inp-base-salary').readOnly = false;
         document.getElementById('inp-base-salary').style.color = '#0F172A';
         document.getElementById('disp-daily-rate').textContent = formatMoney(dailyRate) + ' đ';
         document.getElementById('inp-days-x').value = stdDays; // Mặc định đủ ngày công
+        document.getElementById('inp-days-x').readOnly = false;
       } else {
         slotRate = parseFloat(emp.hourly_rate || 120000);
         document.getElementById('inp-base-salary').value = 'Theo ca dạy';
+        document.getElementById('inp-base-salary').readOnly = true;
         document.getElementById('inp-base-salary').style.color = '#1D4ED8';
         document.getElementById('disp-daily-rate').textContent = '-';
         document.getElementById('inp-days-x').value = 0;
+        document.getElementById('inp-days-x').readOnly = true;
       }
-      if (document.getElementById('inp-slot-rate')) {
-        document.getElementById('inp-slot-rate').value = formatMoney(slotRate) + ' đ';
+
+      const rowBreakdown = document.getElementById('row-slot-breakdown');
+      if (!isFixed && isCoNgoc) {
+        if (document.getElementById('inp-slot-rate')) {
+          document.getElementById('inp-slot-rate').readOnly = true;
+          document.getElementById('inp-slot-rate').style.backgroundColor = '#F8FAFC';
+          document.getElementById('inp-slot-rate').style.color = '#1D4ED8';
+          document.getElementById('inp-slot-rate').value = 'Sáng: 120k / Chiều, Tối: 100k';
+        }
+        if (rowBreakdown) {
+          rowBreakdown.style.display = '';
+          renderEditableDiffRateBreakdown(0, 0, 120000, 100000);
+        }
+      } else {
+        if (rowBreakdown) rowBreakdown.style.display = 'none';
+        if (document.getElementById('inp-slot-rate')) {
+          document.getElementById('inp-slot-rate').readOnly = false;
+          document.getElementById('inp-slot-rate').style.backgroundColor = '';
+          document.getElementById('inp-slot-rate').value = formatMoney(slotRate) + ' đ';
+        }
       }
+      if (document.getElementById('row-probation-split-tables')) document.getElementById('row-probation-split-tables').style.display = 'none';
+      if (document.getElementById('split-part-switcher')) document.getElementById('split-part-switcher').style.display = 'none';
+
       document.getElementById('inp-slots').value = 0;
       document.getElementById('inp-slot-money').value = '0 đ';
 
@@ -1372,18 +2031,22 @@
       if (rowBoarding) rowBoarding.style.display = 'none';
       if (document.getElementById('inp-boarding')) document.getElementById('inp-boarding').value = '0 đ';
 
-      // Chuyên cần ban đầu: lấy theo hồ sơ giáo viên nếu có, hoặc để sẵn 0 đ
-      const att = parseFloat(emp.attendance_allowance || 0);
+      // Chuyên cần & Hiệu quả: Lương giờ ẩn mặc định (0đ); Lương cứng lấy theo hồ sơ
+      const att = isFixed ? parseFloat(emp.attendance_allowance || 0) : 0;
+      const eff = isFixed ? parseFloat(emp.efficiency_bonus || 0) : 0;
       document.getElementById('inp-attendance').value = formatMoney(att) + ' đ';
-
-      // Hiệu quả công việc ban đầu từ hồ sơ giáo viên (như Phố Mới 200k, 100k...)
-      const eff = parseFloat(emp.efficiency_bonus || 0);
       if (document.getElementById('inp-efficiency')) {
         document.getElementById('inp-efficiency').value = formatMoney(eff) + ' đ';
       }
+      if (document.getElementById('row-attendance')) document.getElementById('row-attendance').style.display = isFixed ? '' : 'none';
+      if (document.getElementById('row-efficiency')) document.getElementById('row-efficiency').style.display = isFixed ? '' : 'none';
+      if (document.getElementById('btn-hide-hourly-att')) document.getElementById('btn-hide-hourly-att').style.display = 'none';
+      if (document.getElementById('btn-hide-hourly-eff')) document.getElementById('btn-hide-hourly-eff').style.display = 'none';
+      if (document.getElementById('chip-slip-add-att')) document.getElementById('chip-slip-add-att').style.display = isFixed ? 'none' : '';
+      if (document.getElementById('chip-slip-add-eff')) document.getElementById('chip-slip-add-eff').style.display = isFixed ? 'none' : '';
 
       // Cơm
-      const lunch = hasLunch ? Math.round(stdDays * 25000) : 0;
+      const lunch = (isFixed && hasLunch) ? Math.round(stdDays * 25000) : 0;
       document.getElementById('inp-lunch').value = formatMoney(lunch) + ' đ';
 
       // Thưởng đi lại theo hợp đồng
@@ -1397,6 +2060,9 @@
 
       // Khấu trừ
       document.getElementById('inp-deductions').value = '0 đ';
+
+      // Xóa thành phần tùy chỉnh cũ
+      renderSlipCustomItems([]);
 
       // Nhận xét mặc định từ ghi chú hồ sơ
       const reviewVal = emp.notes || '';
@@ -1471,8 +2137,12 @@
         : 0;
       const slotMoney = parseMoney(document.getElementById('inp-slot-money').value);
       const boardPay = parseMoney(document.getElementById('inp-boarding')?.value || '0');
-      const att = parseMoney(document.getElementById('inp-attendance').value);
-      const eff = parseMoney(document.getElementById('inp-efficiency')?.value || '0');
+      const att = (document.getElementById('row-attendance')?.style.display !== 'none')
+        ? parseMoney(document.getElementById('inp-attendance').value)
+        : 0;
+      const eff = (document.getElementById('row-efficiency')?.style.display !== 'none')
+        ? parseMoney(document.getElementById('inp-efficiency')?.value || '0')
+        : 0;
       const lunch = parseMoney(document.getElementById('inp-lunch').value);
       const travel = parseMoney(document.getElementById('inp-travel').value);
       const bonus = parseMoney(document.getElementById('inp-bonus')?.value || '0');
@@ -1481,12 +2151,21 @@
         ? parseMoney(document.getElementById('inp-uniform-fee')?.value || '0')
         : 0;
 
-      // TỔNG THU (bao gồm Tiền áo trung tâm hoàn trả tháng 11 nếu có)
-      const totalIncome = salaryByDays + subPay + slotMoney + boardPay + att + eff + lunch + travel + bonus + uniformFee;
+      // Tổng các thành phần tùy chỉnh thêm (Phát sinh, v.v.)
+      const customItems = getSlipCustomItemsFromDom();
+      let customAdd = 0;
+      let customDeduct = 0;
+      customItems.forEach(ci => {
+        if (ci.type === 'deduct') customDeduct += ci.amount;
+        else customAdd += ci.amount;
+      });
+
+      // TỔNG THU (bao gồm thành phần cộng thêm & Tiền áo hoàn trả tháng 11 nếu có)
+      const totalIncome = salaryByDays + subPay + slotMoney + boardPay + att + eff + lunch + travel + bonus + uniformFee + customAdd;
       document.getElementById('disp-total-income').textContent = formatMoney(totalIncome) + ' đ';
 
       // THỰC LĨNH
-      const netSalary = Math.max(0, totalIncome - deduct);
+      const netSalary = Math.max(0, totalIncome - deduct - customDeduct);
       document.getElementById('disp-net-salary').textContent = formatMoney(netSalary) + ' đ';
     }
 
@@ -1508,6 +2187,11 @@
     // 4. Lưu phiếu lương vào Database
     async function saveCurrentPayslip() {
       if (!currentEmpId) return;
+
+      if (currentSlipData && currentSlipData.has_probation_split && currentSplitPart !== 'all') {
+        utils.showToast('Vui lòng chuyển về chế độ "Gộp 2 bảng (Lưu & Tổng)" để lưu đầy đủ dữ liệu cả tháng!', 'warning');
+        return;
+      }
 
       const emp = branchEmployees.find(e => e.id == currentEmpId);
       const baseSalary = parseMoney(document.getElementById('inp-base-salary').value);
@@ -1543,8 +2227,12 @@
       const slotRate = parseMoney(document.getElementById('inp-slot-rate')?.value || '0');
       const slotMoney = parseMoney(document.getElementById('inp-slot-money').value);
       const boardPay = parseMoney(document.getElementById('inp-boarding')?.value || '0');
-      const att = parseMoney(document.getElementById('inp-attendance').value);
-      const eff = parseMoney(document.getElementById('inp-efficiency')?.value || '0');
+      const att = (document.getElementById('row-attendance')?.style.display !== 'none')
+        ? parseMoney(document.getElementById('inp-attendance').value)
+        : 0;
+      const eff = (document.getElementById('row-efficiency')?.style.display !== 'none')
+        ? parseMoney(document.getElementById('inp-efficiency')?.value || '0')
+        : 0;
       const lunch = parseMoney(document.getElementById('inp-lunch').value);
       const travel = parseMoney(document.getElementById('inp-travel').value);
       const bonus = parseMoney(document.getElementById('inp-bonus')?.value || '0');
@@ -1554,13 +2242,34 @@
         : 0;
       const review = document.getElementById('inp-director-review').value.trim();
 
-      const totalIncome = salaryByDays + subPay + slotMoney + boardPay + att + eff + lunch + travel + bonus + uniformFee;
-      const netSalary = Math.max(0, totalIncome - deduct);
+      const customItems = getSlipCustomItemsFromDom();
+      let customAdd = 0;
+      let customDeduct = 0;
+      customItems.forEach(ci => {
+        if (ci.type === 'deduct') customDeduct += ci.amount;
+        else customAdd += ci.amount;
+      });
+
+      const totalIncome = salaryByDays + subPay + slotMoney + boardPay + att + eff + lunch + travel + bonus + uniformFee + customAdd;
+      const netSalary = Math.max(0, totalIncome - deduct - customDeduct);
 
       const probationSal = parseFloat(currentSlipData?.probation_salary || emp?.probation_salary || 0);
       const officialSal = parseFloat(currentSlipData?.official_salary || emp?.official_salary || baseSalary);
-      const probH = parseFloat(currentSlipData?.probation_hourly_rate || emp?.probation_hourly_rate || 0);
-      const offH = parseFloat(currentSlipData?.official_hourly_rate || emp?.official_hourly_rate || (slotRate || 120000));
+
+      const hasProbSplit = !isFixed && Boolean(currentSlipData && currentSlipData.has_probation_split);
+      const splitPSlots = hasProbSplit ? (parseFloat(String(document.getElementById('inp-split-p-slots')?.value || '0').replace(',', '.')) || 0) : 0;
+      const splitOSlots = hasProbSplit ? (parseFloat(String(document.getElementById('inp-split-o-slots')?.value || '0').replace(',', '.')) || 0) : 0;
+      const splitPBDays = hasProbSplit ? (parseInt(document.getElementById('inp-split-p-bdays')?.value || '0', 10) || 0) : 0;
+      const splitOBDays = hasProbSplit ? (parseInt(document.getElementById('inp-split-o-bdays')?.value || '0', 10) || 0) : 0;
+      const probH = hasProbSplit
+        ? (parseFloat(document.getElementById('inp-split-p-rate')?.value || currentSlipData?.probation_hourly_rate || 120000) || 120000)
+        : parseFloat(currentSlipData?.probation_hourly_rate || emp?.probation_hourly_rate || 0);
+      const offH = hasProbSplit
+        ? (parseFloat(document.getElementById('inp-split-o-rate')?.value || currentSlipData?.official_hourly_rate || 150000) || 150000)
+        : parseFloat(currentSlipData?.official_hourly_rate || emp?.official_hourly_rate || (slotRate || 120000));
+      const totalBoardingDays = hasProbSplit ? (splitPBDays + splitOBDays) : parseInt(currentSlipData?.total_boarding_days || 0, 10);
+
+      const hasDiffRatesVisible = !isFixed && document.getElementById('row-slot-breakdown')?.style.display !== 'none' && Boolean(document.getElementById('inp-diff-m-slots'));
 
       const payload = {
         employee_id: currentEmpId,
@@ -1579,11 +2288,12 @@
         salary_by_days: salaryByDays,
         substitute_days: isFixed ? subDays : 0,
         substitute_pay: isFixed ? subPay : 0,
-        total_slots: (emp && emp.salary_type === 'HOURLY') ? slots : 0,
-        salary_by_slots: (emp && emp.salary_type === 'HOURLY') ? slotMoney : 0,
-        ot_count: (emp && emp.salary_type === 'FIXED') ? slots : 0,
-        total_ot_hours: (emp && emp.salary_type === 'FIXED') ? slots * 1.5 : 0,
-        ot_pay: (emp && emp.salary_type === 'FIXED') ? slotMoney : 0,
+        total_slots: !isFixed ? slots : 0,
+        salary_by_slots: !isFixed ? slotMoney : 0,
+        total_boarding_days: !isFixed ? totalBoardingDays : 0,
+        ot_count: isFixed ? slots : 0,
+        total_ot_hours: isFixed ? slots * 1.5 : 0,
+        ot_pay: isFixed ? slotMoney : 0,
         boarding_pay: boardPay,
         attendance_allowance: att,
         efficiency_bonus: eff,
@@ -1592,10 +2302,31 @@
         bonus: bonus,
         deductions: deduct,
         uniform_fee: uniformFee,
+        custom_items: customItems,
         net_salary: netSalary,
         director_review: review,
         note: review
       };
+
+      if (hasDiffRatesVisible) {
+        payload.has_diff_rates = true;
+        payload.morning_slots = parseFloat(String(document.getElementById('inp-diff-m-slots')?.value || '0').replace(',', '.')) || 0;
+        payload.evening_slots = parseFloat(String(document.getElementById('inp-diff-e-slots')?.value || '0').replace(',', '.')) || 0;
+        payload.morning_rate = parseFloat(document.getElementById('inp-diff-m-rate')?.value || '120000') || 120000;
+        payload.evening_rate = parseFloat(document.getElementById('inp-diff-e-rate')?.value || '100000') || 100000;
+        payload.total_slots = Math.round((payload.morning_slots + payload.evening_slots) * 100) / 100;
+        payload.hourly_rate = payload.evening_rate;
+      }
+
+      if (hasProbSplit) {
+        payload.probation_slots = splitPSlots;
+        payload.official_slots = splitOSlots;
+        payload.probation_boarding_days = splitPBDays;
+        payload.official_boarding_days = splitOBDays;
+        payload.probation_boarding_rate = parseFloat(document.getElementById('inp-split-p-brate')?.value || currentSlipData?.probation_boarding_rate || 270000);
+        payload.official_boarding_rate = parseFloat(document.getElementById('inp-split-o-brate')?.value || currentSlipData?.official_boarding_rate || 350000);
+        payload.probation_end_date = currentSlipData?.probation_end_date || '';
+      }
 
       const statusEl = document.getElementById('save-status-indicator');
       statusEl.textContent = 'Đang lưu...';
@@ -1638,8 +2369,9 @@
       sheet.getColumn(2).width = 30;
 
       // Header 2 dòng xanh đậm
+      const slipTitleText = document.getElementById('disp-slip-title')?.textContent || 'PHIẾU LƯƠNG CÁ NHÂN GIÁO VIÊN';
       sheet.mergeCells('A1:B1');
-      sheet.getCell('A1').value = 'PHIẾU LƯƠNG CÁ NHÂN GIÁO VIÊN';
+      sheet.getCell('A1').value = slipTitleText;
       sheet.getCell('A1').font = { name: 'Segoe UI', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
       sheet.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
       sheet.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF174375' } };
@@ -1665,22 +2397,25 @@
       const daysX = parseFloat(document.getElementById('inp-days-x').value) || 0;
       const slots = parseFloat(String(document.getElementById('inp-slots').value || '0').replace(',', '.')) || 0;
       const slotMoney = parseMoney(document.getElementById('inp-slot-money').value);
-      const att = parseMoney(document.getElementById('inp-attendance').value);
-      const eff = parseMoney(document.getElementById('inp-efficiency')?.value || '0');
+      const showAttRow = document.getElementById('row-attendance')?.style.display !== 'none';
+      const showEffRow = document.getElementById('row-efficiency')?.style.display !== 'none';
+      const att = showAttRow ? parseMoney(document.getElementById('inp-attendance').value) : 0;
+      const eff = showEffRow ? parseMoney(document.getElementById('inp-efficiency')?.value || '0') : 0;
       const lunch = parseMoney(document.getElementById('inp-lunch').value);
       const travel = parseMoney(document.getElementById('inp-travel').value);
       const totalIncome = parseMoney(document.getElementById('disp-total-income').textContent);
       const deduct = parseMoney(document.getElementById('inp-deductions').value);
       const netSalary = parseMoney(document.getElementById('disp-net-salary').textContent);
       const review = document.getElementById('inp-director-review').value;
+      const customItems = getSlipCustomItemsFromDom();
 
       const probSal = parseFloat(currentSlipData?.probation_salary || emp?.probation_salary || 0);
       const offSal = parseFloat(currentSlipData?.official_salary || emp?.official_salary || baseSalary);
 
       const isFixed = (emp ? emp.salary_type : currentSlipData?.salary_type) === 'FIXED';
       const slotRate = parseMoney(document.getElementById('inp-slot-rate')?.value || '0');
-      const probH = parseFloat(currentSlipData?.probation_hourly_rate || emp?.probation_hourly_rate || 0);
-      const offH = parseFloat(currentSlipData?.official_hourly_rate || emp?.official_hourly_rate || (emp ? emp.hourly_rate : 120000));
+      const probH = parseFloat(document.getElementById('inp-split-p-rate')?.value || currentSlipData?.probation_hourly_rate || emp?.probation_hourly_rate || 0);
+      const offH = parseFloat(document.getElementById('inp-split-o-rate')?.value || currentSlipData?.official_hourly_rate || emp?.official_hourly_rate || (emp ? emp.hourly_rate : 120000));
 
       const rowsData = [
         ['Họ và tên', emp ? emp.full_name : '', 'text-bold'],
@@ -1714,38 +2449,71 @@
         }
         rowsData.push(['Số tiền', slotMoney, 'currency']);
       } else {
-        const isNgoc = (emp && emp.id == 11) || (currentSlipData && (currentSlipData.employee_id == 11 || (currentSlipData.employee_code === 'GV010' && (currentSlipData.full_name || '').includes('Ngọc'))));
+        const hasDiffRatesExp = document.getElementById('row-slot-breakdown')?.style.display !== 'none' && Boolean(document.getElementById('inp-diff-m-slots'));
+        const hasProbSplit = Boolean(currentSlipData && currentSlipData.has_probation_split);
         rowsData.push(['Lương cơ bản', 'Theo ca dạy', 'text']);
-        if (isNgoc) {
-          rowsData.push(['Chế độ ca', 'Sáng: 120.000 đ/ca | Chiều & Tối: 100.000 đ/ca', 'text']);
+        if (hasDiffRatesExp) {
+          const mR = parseFloat(document.getElementById('inp-diff-m-rate')?.value || '120000') || 120000;
+          const eR = parseFloat(document.getElementById('inp-diff-e-rate')?.value || '100000') || 100000;
+          rowsData.push(['Chế độ ca', `Sáng: ${formatMoney(mR)} đ/ca | Chiều & Tối: ${formatMoney(eR)} đ/ca`, 'text']);
+        } else if (hasProbSplit) {
+          const pBR = parseFloat(document.getElementById('inp-split-p-brate')?.value || currentSlipData?.probation_boarding_rate || 270000);
+          const oBR = parseFloat(document.getElementById('inp-split-o-brate')?.value || currentSlipData?.official_boarding_rate || 350000);
+          rowsData.push(['Chế độ lương', `TV: ${formatMoney(probH)}đ/ca, BT ${formatMoney(pBR)}đ | CT: ${formatMoney(offH)}đ/ca, BT ${formatMoney(oBR)}đ`, 'text']);
         } else if (probH > 0 && probH !== offH) {
           rowsData.push(['Chế độ ca', `Ca TV: ${formatMoney(probH)} đ/ca | Ca CT: ${formatMoney(offH)} đ/ca`, 'text']);
         } else {
           rowsData.push(['Chế độ ca', `Ca chính thức: ${formatMoney(offH)} đ/ca`, 'text']);
         }
-        rowsData.push(
-          ['Lương theo ngày', '-', 'text'],
-          ['Số ngày', 0, 'number'],
-          ['Số ca', slots, 'number']
-        );
-        if (isNgoc) {
-          rowsData.push(['Đơn giá 1 ca', 'Sáng: 120k | Chiều, Tối: 100k', 'text']);
-          let mSlots = parseFloat(currentSlipData?.morning_slots !== undefined ? currentSlipData.morning_slots : 0);
-          let eSlots = parseFloat(currentSlipData?.evening_slots !== undefined ? currentSlipData.evening_slots : 0);
-          if (mSlots === 0 && eSlots === 0 && slots > 0 && slotMoney > 0) {
-            const computedM = Math.round((slotMoney - 100000 * slots) / 20000);
-            if (computedM >= 0 && computedM <= slots) {
-              mSlots = computedM;
-              eSlots = Math.round(slots - computedM);
-            }
-          }
-          if (slots > 0) {
-            rowsData.push(['Chi tiết tính ca', `${mSlots} ca sáng (120k) + ${eSlots} ca tối (100k)`, 'text']);
-          }
+
+        if (hasProbSplit && currentSplitPart === 'all') {
+          const pSlots = parseFloat(String(document.getElementById('inp-split-p-slots')?.value || currentSlipData?.probation_slots || '0').replace(',', '.')) || 0;
+          const oSlots = parseFloat(String(document.getElementById('inp-split-o-slots')?.value || currentSlipData?.official_slots || '0').replace(',', '.')) || 0;
+          const pBDays = parseInt(document.getElementById('inp-split-p-bdays')?.value || currentSlipData?.probation_boarding_days || '0', 10) || 0;
+          const oBDays = parseInt(document.getElementById('inp-split-o-bdays')?.value || currentSlipData?.official_boarding_days || '0', 10) || 0;
+          const pBR = parseFloat(document.getElementById('inp-split-p-brate')?.value || currentSlipData?.probation_boarding_rate || 270000);
+          const oBR = parseFloat(document.getElementById('inp-split-o-brate')?.value || currentSlipData?.official_boarding_rate || 350000);
+          const pSlotPay = Math.round(pSlots * probH);
+          const oSlotPay = Math.round(oSlots * offH);
+          const pBoardPay = Math.round(pBDays * pBR);
+          const oBoardPay = Math.round(oBDays * oBR);
+          const pLabel = currentSlipData?.probation_period_label || '01/11 – 21/11/2026';
+          const oLabel = currentSlipData?.official_period_label || '22/11 – 30/11/2026';
+
+          rowsData.push(
+            ['BẢNG 1 — THỬ VIỆC', pLabel, 'text-bold'],
+            [`Ca thử việc (${pSlots} ca × ${formatMoney(probH)}đ)`, pSlotPay, 'currency'],
+            [`Bán trú thử việc (${pBDays} buổi × ${formatMoney(pBR)}đ)`, pBoardPay, 'currency'],
+            ['Cộng lương Thử việc', pSlotPay + pBoardPay, 'currency-bold'],
+            ['', '', 'spacer'],
+            ['BẢNG 2 — CHÍNH THỨC', oLabel, 'text-bold'],
+            [`Ca chính thức (${oSlots} ca × ${formatMoney(offH)}đ)`, oSlotPay, 'currency'],
+            [`Bán trú chính thức (${oBDays} buổi × ${formatMoney(oBR)}đ)`, oBoardPay, 'currency'],
+            ['Cộng lương Chính thức', oSlotPay + oBoardPay, 'currency-bold'],
+            ['', '', 'spacer'],
+            ['Tổng số ca tháng', slots, 'number'],
+            ['Tổng tiền dạy ca', slotMoney, 'currency']
+          );
         } else {
-          rowsData.push(['Đơn giá 1 ca', slotRate, 'currency']);
+          rowsData.push(
+            ['Lương theo ngày', '-', 'text'],
+            ['Số ngày', 0, 'number'],
+            ['Số ca', slots, 'number']
+          );
+          if (hasDiffRatesExp) {
+            const mS = parseFloat(String(document.getElementById('inp-diff-m-slots')?.value || '0').replace(',', '.')) || 0;
+            const eS = parseFloat(String(document.getElementById('inp-diff-e-slots')?.value || '0').replace(',', '.')) || 0;
+            const mR = parseFloat(document.getElementById('inp-diff-m-rate')?.value || '120000') || 120000;
+            const eR = parseFloat(document.getElementById('inp-diff-e-rate')?.value || '100000') || 100000;
+            rowsData.push(['Đơn giá 1 ca', `Sáng: ${Math.round(mR / 1000)}k | Chiều, Tối: ${Math.round(eR / 1000)}k`, 'text']);
+            if (slots > 0 || mS > 0 || eS > 0) {
+              rowsData.push(['Chi tiết tính ca', `${mS} ca sáng (${Math.round(mR / 1000)}k) + ${eS} ca chiều/tối (${Math.round(eR / 1000)}k)`, 'text']);
+            }
+          } else {
+            rowsData.push(['Đơn giá 1 ca', slotRate, 'currency']);
+          }
+          rowsData.push(['Số tiền', slotMoney, 'currency']);
         }
-        rowsData.push(['Số tiền', slotMoney, 'currency']);
       }
 
       const boardPay = parseMoney(document.getElementById('inp-boarding')?.value || '0');
@@ -1753,9 +2521,13 @@
         rowsData.push(['Bán trú', boardPay, 'currency']);
       }
 
+      if (isFixed || showAttRow) {
+        rowsData.push(['Chuyên cần', att, 'currency']);
+      }
+      if (isFixed || showEffRow) {
+        rowsData.push(['Hiệu quả công việc', eff, 'currency']);
+      }
       rowsData.push(
-        ['Chuyên cần', att, 'currency'],
-        ['Hiệu quả công việc', eff, 'currency'],
         ['Cơm', lunch, 'currency'],
         ['Thưởng đi lại', travel, 'currency']
       );
@@ -1771,9 +2543,22 @@
         rowsData.push(['Tiền áo (Trung tâm hoàn)', expUniformFee, 'currency']);
       }
 
+      // Các thành phần tùy chỉnh CỘNG (+)
+      customItems.filter(ci => ci.type !== 'deduct').forEach(ci => {
+        rowsData.push([ci.name, ci.amount, 'currency']);
+      });
+
       rowsData.push(
         ['TỔNG THU', totalIncome, 'currency-bold'],
-        ['Khấu trừ', deduct, 'currency'],
+        ['Khấu trừ', deduct, 'currency']
+      );
+
+      // Các thành phần tùy chỉnh TRỪ (-)
+      customItems.filter(ci => ci.type === 'deduct').forEach(ci => {
+        rowsData.push([ci.name, ci.amount, 'currency']);
+      });
+
+      rowsData.push(
         ['THỰC LĨNH', netSalary, 'currency-net'],
         ['Nhận xét', review, 'text-review']
       );
@@ -1888,7 +2673,10 @@
       const buffer = await workbook.xlsx.writeBuffer();
       const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       const safeName = (emp ? emp.full_name : 'GiaoVien').replace(/\s+/g, '_');
-      const filename = `Phieu_Luong_${safeName}_T${currentMonth}_${currentYear}.xlsx`;
+      const partSuffix = (currentSlipData && currentSlipData.has_probation_split && currentSplitPart === 'probation')
+        ? '_ThuViec'
+        : ((currentSlipData && currentSlipData.has_probation_split && currentSplitPart === 'official') ? '_ChinhThuc' : '');
+      const filename = `Phieu_Luong_${safeName}${partSuffix}_T${currentMonth}_${currentYear}.xlsx`;
 
       saveAs(blob, filename);
       utils.showToast(`Đã xuất file Excel phiếu lương của ${empName}!`, 'success');

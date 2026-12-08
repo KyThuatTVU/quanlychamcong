@@ -179,6 +179,23 @@ function filterAndRender(searchTerm = '') {
           </span>
         </div>
       `;
+    } else if (!isFixed && (parseFloat(emp.probation_hourly_rate || 0) > 0 || parseFloat(emp.official_boarding_rate || 0) > 0)) {
+      const pHR = parseFloat(emp.probation_hourly_rate || emp.hourly_rate || 0);
+      const oHR = parseFloat(emp.official_hourly_rate || emp.hourly_rate || 0);
+      const pBR = parseFloat(emp.probation_boarding_rate || 0);
+      const oBR = parseFloat(emp.official_boarding_rate || 0);
+      if (pHR !== oHR || pBR !== oBR) {
+        salaryDisplay += `
+          <div style="margin-top: 3px; display: flex; flex-direction: column; gap: 2px;">
+            <span style="background: #FEF3C7; color: #92400E; font-size: 10px; padding: 1px 4px; border-radius: 3px; font-weight: 600; text-align: left; border: 1px solid #FCD34D;">
+              ⏳ TV: ${utils.formatCurrency(pHR)}/ca${pBR > 0 ? ' • BT ' + Math.round(pBR / 1000) + 'k' : ''}
+            </span>
+            <span style="background: #ECFDF5; color: #065F46; font-size: 10px; padding: 1px 4px; border-radius: 3px; font-weight: 600; text-align: left; border: 1px solid #A7F3D0;">
+              ✓ CT: ${utils.formatCurrency(oHR)}/ca${oBR > 0 ? ' • BT ' + Math.round(oBR / 1000) + 'k' : ''}
+            </span>
+          </div>
+        `;
+      }
     }
 
     const stdModeShort = stdMode === 'FIXED'
@@ -350,7 +367,12 @@ function openAddModal() {
 
   // Fields lương theo giờ
   if (document.getElementById('emp-form-hourly-rate')) document.getElementById('emp-form-hourly-rate').value = '120000';
-  if (document.getElementById('emp-form-hourly-board-rate')) document.getElementById('emp-form-hourly-board-rate').value = '30000';
+  if (document.getElementById('emp-form-hourly-board-rate')) document.getElementById('emp-form-hourly-board-rate').value = '0';
+  if (document.getElementById('emp-form-probation-hourly-rate')) document.getElementById('emp-form-probation-hourly-rate').value = '';
+  if (document.getElementById('emp-form-official-hourly-rate')) document.getElementById('emp-form-official-hourly-rate').value = '';
+  if (document.getElementById('emp-form-probation-boarding-rate')) document.getElementById('emp-form-probation-boarding-rate').value = '';
+  if (document.getElementById('emp-form-official-boarding-rate')) document.getElementById('emp-form-official-boarding-rate').value = '';
+  if (document.getElementById('emp-form-probation-end-date')) document.getElementById('emp-form-probation-end-date').value = '';
   if (document.getElementById('emp-form-hourly-travel-rate')) document.getElementById('emp-form-hourly-travel-rate').value = '';
   if (document.getElementById('emp-form-hourly-att-rate')) document.getElementById('emp-form-hourly-att-rate').value = '0';
 
@@ -402,7 +424,12 @@ window.openEditModal = function(id) {
   
   if (emp.salary_type === 'HOURLY') {
     if (document.getElementById('emp-form-hourly-rate')) document.getElementById('emp-form-hourly-rate').value = emp.hourly_rate || 120000;
-    if (document.getElementById('emp-form-hourly-board-rate')) document.getElementById('emp-form-hourly-board-rate').value = emp.boarding_allowance || 30000;
+    if (document.getElementById('emp-form-hourly-board-rate')) document.getElementById('emp-form-hourly-board-rate').value = emp.boarding_allowance || 0;
+    if (document.getElementById('emp-form-probation-hourly-rate')) document.getElementById('emp-form-probation-hourly-rate').value = emp.probation_hourly_rate || '';
+    if (document.getElementById('emp-form-official-hourly-rate')) document.getElementById('emp-form-official-hourly-rate').value = emp.official_hourly_rate || '';
+    if (document.getElementById('emp-form-probation-boarding-rate')) document.getElementById('emp-form-probation-boarding-rate').value = emp.probation_boarding_rate || '';
+    if (document.getElementById('emp-form-official-boarding-rate')) document.getElementById('emp-form-official-boarding-rate').value = emp.official_boarding_rate || '';
+    if (document.getElementById('emp-form-probation-end-date')) document.getElementById('emp-form-probation-end-date').value = emp.probation_end_date || '';
     if (document.getElementById('emp-form-hourly-travel-rate')) document.getElementById('emp-form-hourly-travel-rate').value = emp.travel_allowance || '';
     if (document.getElementById('emp-form-hourly-att-rate')) document.getElementById('emp-form-hourly-att-rate').value = '0';
   } else {
@@ -505,6 +532,11 @@ async function saveEmployee() {
   if (salaryType === 'HOURLY') {
     payload.hourly_rate = parseFloat(document.getElementById('emp-form-hourly-rate')?.value) || 120000;
     payload.boarding_allowance = parseFloat(document.getElementById('emp-form-hourly-board-rate')?.value) || 0;
+    payload.probation_hourly_rate = parseFloat(document.getElementById('emp-form-probation-hourly-rate')?.value) || 0;
+    payload.official_hourly_rate = parseFloat(document.getElementById('emp-form-official-hourly-rate')?.value) || payload.hourly_rate;
+    payload.probation_boarding_rate = parseFloat(document.getElementById('emp-form-probation-boarding-rate')?.value) || 0;
+    payload.official_boarding_rate = parseFloat(document.getElementById('emp-form-official-boarding-rate')?.value) || 0;
+    payload.probation_end_date = document.getElementById('emp-form-probation-end-date')?.value || null;
     payload.travel_allowance = parseFloat(document.getElementById('emp-form-hourly-travel-rate')?.value) || 0;
     payload.attendance_allowance = parseFloat(document.getElementById('emp-form-hourly-att-rate')?.value) || 0;
     payload.base_salary = 0;

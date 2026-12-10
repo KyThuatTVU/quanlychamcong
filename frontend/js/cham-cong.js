@@ -662,6 +662,7 @@ function renderDailyHourlyTable(employees) {
     const confirmStatus = att.confirmation_status || (isEntered ? 'Đã xác nhận' : 'Chưa nhập');
 
     const isNgoc = isCoNgoc(emp);
+    const isDual = emp.salary_type === 'FIXED' && emp.has_hourly_work == 1;
     const workSym = (att.work_symbol || '').toUpperCase();
     const notesText = (att.notes || '').toUpperCase();
     // DẤU TÍCH CHỌN CA CHỈ DÀNH CHO CÔ NGỌC (khi có ký hiệu ca hoặc ghi chú ca, không tự động tích theo giờ)
@@ -673,9 +674,15 @@ function renderDailyHourlyTable(employees) {
       <tr class="${rowClass}" id="hourly-row-${emp.id}">
         <td><strong>${index + 1}</strong></td>
         <td><strong style="color: var(--color-primary);">${emp.employee_code}</strong></td>
-        <td class="text-left"><strong>${emp.full_name}</strong></td>
+        <td class="text-left">
+          <strong>${emp.full_name}</strong>
+          ${isDual ? `<div style="margin-top: 2px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">
+            <span class="badge" style="background: #EEF2FF; color: #3730A3; border: 1px solid #A5B4FC; font-size: 10px; padding: 1px 5px; font-weight: 700;">Lương cứng + Giờ</span>
+            <button type="button" onclick="quickFillEveningShift(${emp.id}, '17:30', '19:00', 1)" title="Điền nhanh 1 ca tối 17:30 - 19:00 (90 phút = 1 ca)" style="border: 1px solid #93C5FD; background: #EFF6FF; color: #1D4ED8; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; cursor: pointer;">⚡ 17:30–19:00 (1 ca)</button>
+          </div>` : ''}
+        </td>
         <td class="text-left" style="font-size: 12px;">${emp.position || '-'}</td>
-        <td style="font-size: 12px; font-weight: 500;">${emp.time_frame || 'Linh động (1 ca)'}</td>
+        <td style="font-size: 12px; font-weight: 500;">${emp.time_frame || (isDual ? '17:30 - 19:00 (1 ca 90p)' : 'Linh động (1 ca)')}</td>
 
         ${hasCoNgoc ? `
         <!-- 👉 BẤM TÍCH CHỌN CA (CHỈ DÀNH CHO CÔ NGỌC VÌ LÀM THEO CA LỘN XỘN) -->
@@ -712,8 +719,8 @@ function renderDailyHourlyTable(employees) {
         <td id="txt-cmins-${emp.id}" style="font-weight: 600;">${cmins > 0 ? cmins : '-'}</td>
 
         <!-- CA TỐI / ĐÊM (24 GIỜ) -->
-        <td><input type="text" class="cell-input-time" id="h-tin-${emp.id}" value="${tin}" placeholder="18:00" maxlength="5" onblur="onTimeBlur(this, ${emp.id}, 'hourly')" onchange="onHourlyInputChange(${emp.id})"></td>
-        <td><input type="text" class="cell-input-time" id="h-tout-${emp.id}" value="${tout}" placeholder="22:00" maxlength="5" onblur="onTimeBlur(this, ${emp.id}, 'hourly')" onchange="onHourlyInputChange(${emp.id})"></td>
+        <td><input type="text" class="cell-input-time" id="h-tin-${emp.id}" value="${tin}" placeholder="${isDual ? '17:30' : '18:00'}" maxlength="5" onblur="onTimeBlur(this, ${emp.id}, 'hourly')" onchange="onHourlyInputChange(${emp.id})"></td>
+        <td><input type="text" class="cell-input-time" id="h-tout-${emp.id}" value="${tout}" placeholder="${isDual ? '19:00' : '22:00'}" maxlength="5" onblur="onTimeBlur(this, ${emp.id}, 'hourly')" onchange="onHourlyInputChange(${emp.id})"></td>
         <td id="txt-tmins-${emp.id}" style="font-weight: 600;">${tmins > 0 ? tmins : '-'}</td>
 
         <!-- TỔNG PHÚT & TỔNG CA -->
@@ -752,6 +759,17 @@ function renderDailyHourlyTable(employees) {
 
   tbody.innerHTML = html;
 }
+
+// Điền nhanh ca tối chuẩn (VD: 17:30 - 19:00 = 90 phút = 1 ca)
+window.quickFillEveningShift = function(empId, tIn = '17:30', tOut = '19:00', slots = 1) {
+  const inEl = document.getElementById(`h-tin-${empId}`);
+  const outEl = document.getElementById(`h-tout-${empId}`);
+  const actEl = document.getElementById(`h-actslots-${empId}`);
+  if (inEl) inEl.value = tIn;
+  if (outEl) outEl.value = tOut;
+  if (actEl) actEl.value = String(slots);
+  onHourlyInputChange(empId);
+};
 
 // Cập nhật ngay Tổng ca khi gõ vào Số ca thực tế
 window.onActualSlotsInput = function(empId) {
@@ -964,6 +982,7 @@ async function saveSingleDailyHourly(empId) {
   const payload = {
     employee_id: empId,
     work_date: currentWorkDate,
+    attendance_mode: 'HOURLY',
     morning_in: sin || null,
     morning_out: sout || null,
     afternoon_in: cin || null,
@@ -1035,6 +1054,7 @@ async function saveAllDailyRecords() {
       batch.push({
         employee_id: emp.id,
         work_date: currentWorkDate,
+        attendance_mode: 'HOURLY',
         morning_in: sin || null,
         morning_out: sout || null,
         afternoon_in: cin || null,

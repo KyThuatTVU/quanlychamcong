@@ -290,6 +290,28 @@
                 </div>
               </div>
 
+              <!-- CHẾ ĐỘ VỪA LƯƠNG CỨNG VỪA LƯƠNG GIỜ (90P/CA) -->
+              <div style="background: #EEF2FF; border: 1.5px dashed #818CF8; border-radius: var(--radius-sm); padding: 11px 13px; margin-bottom: 12px;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 700; color: #3730A3; user-select: none;">
+                  <input type="checkbox" id="emp-form-has-hourly-work" onchange="toggleFixedHourlyRateBox(this.checked)" style="width: 16px; height: 16px; accent-color: #4F46E5; cursor: pointer;">
+                  <span>Kiêm làm thêm theo giờ (Vừa lương cứng vừa lương giờ — 1 ca 90 phút)</span>
+                </label>
+                <div id="emp-fixed-hourly-rate-box" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #A5B4FC;">
+                  <div class="grid-2" style="gap: 10px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" style="color: #3730A3;">Đơn giá 1 ca giờ 90 phút (VNĐ) <span class="required">*</span></label>
+                      <input type="number" class="form-control" id="emp-form-fixed-hourly-rate" value="150000" step="5000" placeholder="VD: 150000">
+                      <span class="form-hint">VD: 150.000đ/ca (90 phút, khung 17:30 – 19:00)</span>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0; display: flex; align-items: center;">
+                      <div style="font-size: 12px; color: #4338CA; line-height: 1.45;">
+                        Khi bật, nhân sự sẽ xuất hiện thêm trong tab <strong>Chấm Công Lương Theo Giờ</strong> để chấm ca 90p và được cộng tự động cả <strong>Lương cứng + Lương giờ</strong> trên cùng 1 bảng lương &amp; phiếu lương.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <!-- Trường Chuyên cần ẩn (vì Chuyên cần phát sinh cuối tháng do GĐ đánh giá trên bảng lương) -->
               <input type="hidden" id="emp-form-att-rate" value="0">
 

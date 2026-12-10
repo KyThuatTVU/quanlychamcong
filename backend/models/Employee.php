@@ -69,6 +69,23 @@ class Employee {
             if (!in_array('probation_end_date', $cols)) {
                 $this->db->exec("ALTER TABLE employees ADD COLUMN probation_end_date DATE NULL COMMENT 'Ngày kết thúc thử việc (chính thức từ ngày hôm sau)' AFTER start_date");
             }
+            if (!in_array('has_hourly_work', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN has_hourly_work TINYINT(1) DEFAULT 0 COMMENT '1 = Vừa làm lương cứng vừa làm lương theo giờ (90p/ca)' AFTER salary_type");
+                // Tự động cấu hình cho Nguyễn Huỳnh Kỹ Thuật (NV001): vừa lương cứng vừa lương giờ (1 ca 90p = 150.000đ, khung 17:30 - 19:00)
+                $this->db->exec("
+                    UPDATE employees
+                    SET has_hourly_work = 1,
+                        hourly_rate = CASE WHEN COALESCE(hourly_rate, 0) > 0 THEN hourly_rate ELSE 150000.00 END,
+                        official_hourly_rate = CASE WHEN COALESCE(official_hourly_rate, 0) > 0 THEN official_hourly_rate ELSE 150000.00 END,
+                        overtime_rate = 150000.00,
+                        time_frame = COALESCE(NULLIF(time_frame, ''), '17:30 - 19:00 (1 ca 90p)'),
+                        default_time_in = COALESCE(default_time_in, '17:30:00'),
+                        default_time_out = COALESCE(default_time_out, '19:00:00')
+                    WHERE id = 24
+                       OR employee_code = 'NV001'
+                       OR LOWER(full_name) LIKE '%nguyễn huỳnh kỹ thuật%'
+                ");
+            }
 
             // Đồng bộ thông số thử việc -> chính thức cho Cô Vui (vào làm 21/10/2026, thử việc đến hết 21/11/2026, chính thức từ 22/11/2026: 150k/ca, 350k/bán trú)
             $this->db->exec("
@@ -355,13 +372,13 @@ class Employee {
             : ($stdDaysMode === WorkDaysHelper::MODE_AUTO_HALF_SAT ? 'Thứ 2 - Sáng Thứ 7' : 'Thứ 2 - Thứ 7');
 
         $sql = "INSERT INTO employees (
-            branch_id, employee_code, full_name, position, phone, salary_type,
+            branch_id, employee_code, full_name, position, phone, salary_type, has_hourly_work,
             base_salary, probation_salary, official_salary, probation_hourly_rate, official_hourly_rate, hourly_rate, overtime_rate,
             attendance_allowance, efficiency_bonus, boarding_allowance, probation_boarding_rate, official_boarding_rate,
             travel_allowance, has_lunch_allowance, other_allowance, time_frame, standard_hours, standard_work_days, std_days_mode,
             default_time_in, default_time_out, work_schedule, start_date, probation_end_date, status, resigned_date, notes
         ) VALUES (
-            :branch_id, :employee_code, :full_name, :position, :phone, :salary_type,
+            :branch_id, :employee_code, :full_name, :position, :phone, :salary_type, :has_hourly_work,
             :base_salary, :probation_salary, :official_salary, :probation_hourly_rate, :official_hourly_rate, :hourly_rate, :overtime_rate,
             :attendance_allowance, :efficiency_bonus, :boarding_allowance, :probation_boarding_rate, :official_boarding_rate,
             :travel_allowance, :has_lunch_allowance, :other_allowance, :time_frame, :standard_hours, :standard_work_days, :std_days_mode,
@@ -376,6 +393,7 @@ class Employee {
             ':position' => $data['position'] ?? '',
             ':phone' => $data['phone'] ?? '',
             ':salary_type' => $data['salary_type'] ?? 'FIXED',
+            ':has_hourly_work' => (($data['salary_type'] ?? 'FIXED') === 'FIXED' && !empty($data['has_hourly_work'])) ? 1 : 0,
             ':base_salary' => $data['base_salary'] ?? 0,
             ':probation_salary' => $data['probation_salary'] ?? 0,
             ':official_salary' => $data['official_salary'] ?? ($data['base_salary'] ?? 0),
@@ -437,6 +455,7 @@ class Employee {
             position = :position,
             phone = :phone,
             salary_type = :salary_type,
+            has_hourly_work = :has_hourly_work,
             base_salary = :base_salary,
             probation_salary = :probation_salary,
             official_salary = :official_salary,
@@ -474,6 +493,7 @@ class Employee {
             ':position' => $data['position'] ?? '',
             ':phone' => $data['phone'] ?? '',
             ':salary_type' => $data['salary_type'] ?? 'FIXED',
+            ':has_hourly_work' => (($data['salary_type'] ?? 'FIXED') === 'FIXED' && !empty($data['has_hourly_work'])) ? 1 : 0,
             ':base_salary' => $data['base_salary'] ?? 0,
             ':probation_salary' => $data['probation_salary'] ?? 0,
             ':official_salary' => $data['official_salary'] ?? ($data['base_salary'] ?? 0),

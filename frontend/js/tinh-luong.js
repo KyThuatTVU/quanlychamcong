@@ -230,7 +230,10 @@ function renderPayrollTable() {
   };
 
   if (currentSalaryType === 'FIXED') {
-    const colSpanFixed = (isNov ? 23 : 21) + customCols.length;
+    const showDualHourlyCols = payrollList.some(it =>
+      it.has_hourly_work == 1 || parseFloat(it.total_slots || 0) > 0 || parseFloat(it.salary_by_slots || 0) > 0
+    );
+    const colSpanFixed = (isNov ? 23 : 21) + (showDualHourlyCols ? 2 : 0) + customCols.length;
     thead.innerHTML = `
       <tr>
         <th style="width: 45px;">STT</th>
@@ -242,6 +245,7 @@ function renderPayrollTable() {
         <th>Lương / Ngày</th>
         <th>Công (X)</th>
         <th>Lương Ngày Công</th>
+        ${showDualHourlyCols ? '<th style="background:#EEF2FF; color:#3730A3;">Ca Giờ (90p)</th><th style="background:#EEF2FF; color:#3730A3;">Lương Giờ</th>' : ''}
         ${isNov ? '<th style="background:#ECFDF5; color:#047857;">Dạy Thế (+×2)</th>' : ''}
         <th>Số Ca TC</th>
         <th>Tiền TC</th>
@@ -292,6 +296,26 @@ function renderPayrollTable() {
       const isLinhNov = isNov && (utils.isSubstituteEmployeeNov(item, currentMonth) || subDays > 0 || subPay > 0);
       const isUniformNov = isNov && (utils.isUniformEmployeeNov(item, currentMonth) || uniformFee > 0);
 
+      const dualSlots = parseFloat(item.total_slots || 0);
+      const dualRate = parseFloat(item.hourly_rate || item.emp_hourly_rate || 150000) || 150000;
+      const dualSlotPay = parseFloat(item.salary_by_slots || 0);
+      const isDualRow = item.has_hourly_work == 1 || dualSlots > 0 || dualSlotPay > 0;
+      const fmtDualSlots = (v) => parseFloat(v || 0).toFixed(2).replace(/\.?0+$/, '');
+
+      const dualHourlyCellsHtml = showDualHourlyCols
+        ? `<td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa số ca lương giờ (90p/ca)" style="${isDualRow ? 'background: #EEF2FF;' : ''}">
+            ${isDualRow
+              ? `<div style="font-weight: 700; color: #3730A3;">${fmtDualSlots(dualSlots)} ca ✏️</div>
+                 <div style="font-size: 10.5px; color: #4338CA;">${Math.round(dualRate / 1000)}k/ca (90p)</div>`
+              : '-'}
+          </td>
+          <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa tiền lương giờ" style="text-align: right; ${isDualRow ? 'background: #EEF2FF;' : ''}">
+            ${dualSlotPay > 0
+              ? `<strong style="color: #3730A3;">${utils.formatCurrency(dualSlotPay)} ✏️</strong>`
+              : (isDualRow ? `<span style="color: #6366F1; font-size: 11.5px;">0 ₫ ✏️</span>` : '-')}
+          </td>`
+        : '';
+
       const subCellHtml = isNov
         ? `<td style="text-align: right; ${isLinhNov ? 'background: #F0FDF4; cursor: pointer;' : ''}" ${isLinhNov ? `onclick="openEditPayrollModal(${empId})" title="Bấm để nhập số ngày dạy thế tháng 11 (nhân 2 ngày đó)"` : ''}>
             ${subPay > 0 || subDays > 0
@@ -314,7 +338,10 @@ function renderPayrollTable() {
         <tr>
           <td>${index + 1}</td>
           <td><strong style="color: var(--color-primary);">${item.employee_code}</strong></td>
-          <td><strong>${item.full_name}</strong></td>
+          <td>
+            <strong>${item.full_name}</strong>
+            ${isDualRow ? `<div style="margin-top: 2px;"><span class="badge" style="background: #EEF2FF; color: #3730A3; border: 1px solid #A5B4FC; font-size: 10px; padding: 1px 6px; font-weight: 700;">Lương cứng + Giờ</span></div>` : ''}
+          </td>
           <td><span style="font-size: 12px; color: var(--color-text-secondary);">${item.position || 'Giáo viên'}</span></td>
           <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa lương tháng này">
             <span class="editable-val"><strong>${utils.formatCurrency(item.base_salary)}</strong> <span class="editable-hint-icon">✏️</span></span>
@@ -333,6 +360,7 @@ function renderPayrollTable() {
           <td>${utils.formatCurrency(dailyRate)}</td>
           <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa ngày công"><span class="editable-val"><strong style="color: var(--color-accent);">${item.total_days_x} ngày</strong> <span class="editable-hint-icon">✏️</span></span></td>
           <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa lương ngày công"><strong class="cell-currency-bold">${utils.formatCurrency(item.salary_by_days)}</strong></td>
+          ${dualHourlyCellsHtml}
           ${subCellHtml}
           <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa số ca tăng ca" style="${otSlots > 0 ? 'font-weight: 700; color: #B45309; background: #FFFBEB;' : ''}">${otSlots > 0 ? otSlots + ' ca' : '-'}</td>
           <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa tiền tăng ca" style="${ot > 0 ? 'font-weight: 700; color: #B45309; background: #FEF3C7;' : ''}">${ot > 0 ? utils.formatCurrency(ot) : '-'}</td>
@@ -733,6 +761,20 @@ window.openEditPayrollModal = function(empId) {
 
     document.getElementById('edit-f-ot-hours').value = item.ot_count || (item.total_ot_hours ? (item.total_ot_hours / 1.5).toFixed(1) : '');
     document.getElementById('edit-f-ot-pay').value = item.ot_pay || 0;
+
+    // Phần Lương Theo Giờ (cho nhân sự vừa lương cứng vừa lương giờ)
+    const dualSlots = parseFloat(item.total_slots || 0);
+    const dualRate = parseFloat(item.hourly_rate || item.emp_hourly_rate || 150000) || 150000;
+    const dualSlotPay = parseFloat(item.salary_by_slots || 0);
+    const isDualEdit = item.has_hourly_work == 1 || dualSlots > 0 || dualSlotPay > 0;
+    const hToggle = document.getElementById('edit-f-hourly-toggle');
+    const hBox = document.getElementById('edit-f-hourly-box');
+    if (hToggle) hToggle.checked = isDualEdit;
+    if (hBox) hBox.style.display = isDualEdit ? 'grid' : 'none';
+    if (document.getElementById('edit-f-hourly-slots')) document.getElementById('edit-f-hourly-slots').value = isDualEdit ? dualSlots : 0;
+    if (document.getElementById('edit-f-hourly-rate')) document.getElementById('edit-f-hourly-rate').value = dualRate;
+    if (document.getElementById('edit-f-salary-by-slots')) document.getElementById('edit-f-salary-by-slots').value = isDualEdit ? dualSlotPay : 0;
+
     document.getElementById('edit-f-boarding-pay').value = item.boarding_pay || 0;
     document.getElementById('edit-f-att-allowance').value = item.attendance_allowance || 0;
     if (document.getElementById('edit-f-efficiency')) {
@@ -908,6 +950,38 @@ window.calcEditSplitLive = function() {
   calcEditLiveNet();
 };
 
+window.toggleEditFixedHourlyBox = function(checked) {
+  const box = document.getElementById('edit-f-hourly-box');
+  if (box) box.style.display = checked ? 'grid' : 'none';
+  if (!checked) {
+    if (document.getElementById('edit-f-hourly-slots')) document.getElementById('edit-f-hourly-slots').value = 0;
+    if (document.getElementById('edit-f-salary-by-slots')) document.getElementById('edit-f-salary-by-slots').value = 0;
+  } else {
+    calcEditFixedHourlyLive();
+  }
+  calcEditLiveNet();
+};
+
+window.calcEditFixedHourlyLive = function() {
+  const rawSlots = String(document.getElementById('edit-f-hourly-slots')?.value || '0').replace(',', '.');
+  const slots = parseFloat(rawSlots) || 0;
+  const rate = parseFloat(document.getElementById('edit-f-hourly-rate')?.value || '150000') || 150000;
+  if (document.getElementById('edit-f-salary-by-slots')) {
+    document.getElementById('edit-f-salary-by-slots').value = Math.round(slots * rate);
+  }
+  calcEditLiveNet();
+};
+
+window.calcAddFixedHourlyLive = function() {
+  const rawSlots = String(document.getElementById('add-f-hourly-slots')?.value || '0').replace(',', '.');
+  const slots = parseFloat(rawSlots) || 0;
+  const rate = parseFloat(document.getElementById('add-f-hourly-rate')?.value || '150000') || 150000;
+  if (document.getElementById('add-f-salary-by-slots')) {
+    document.getElementById('add-f-salary-by-slots').value = Math.round(slots * rate);
+  }
+  calcAddLive();
+};
+
 window.calcEditOtLive = function() {
   const rawOt = String(document.getElementById('edit-f-ot-hours').value || '0').replace(',', '.');
   const otSlots = parseFloat(rawOt) || 0;
@@ -959,13 +1033,15 @@ window.calcEditLiveNet = function() {
     const byDays = parseFloat(document.getElementById('edit-f-salary-by-days').value) || 0;
     const subBox = document.getElementById('edit-nov-substitute-box');
     const subPay = (subBox && subBox.style.display !== 'none') ? (parseFloat(document.getElementById('edit-f-sub-pay')?.value || '0') || 0) : 0;
+    const hToggle = document.getElementById('edit-f-hourly-toggle');
+    const bySlots = (hToggle && hToggle.checked) ? (parseFloat(document.getElementById('edit-f-salary-by-slots')?.value || '0') || 0) : 0;
     const ot = parseFloat(document.getElementById('edit-f-ot-pay').value) || 0;
     const board = parseFloat(document.getElementById('edit-f-boarding-pay').value) || 0;
     const att = parseFloat(document.getElementById('edit-f-att-allowance').value) || 0;
     const eff = parseFloat(document.getElementById('edit-f-efficiency')?.value || '0') || 0;
     const lunch = parseFloat(document.getElementById('edit-f-lunch-pay').value) || 0;
     const travel = parseFloat(document.getElementById('edit-f-travel-pay').value) || 0;
-    totalIncome = byDays + subPay + ot + board + att + eff + lunch + travel;
+    totalIncome = byDays + subPay + bySlots + ot + board + att + eff + lunch + travel;
   } else {
     const bySlots = parseFloat(document.getElementById('edit-h-salary-by-slots').value) || 0;
     const board = parseFloat(document.getElementById('edit-h-boarding-pay').value) || 0;
@@ -1036,6 +1112,17 @@ async function submitEditPayroll() {
     payload.ot_count = parseFloat(rawOt) || 0;
     payload.total_ot_hours = payload.ot_count * 1.5;
     payload.ot_pay = parseFloat(document.getElementById('edit-f-ot-pay').value) || 0;
+    const hToggle = document.getElementById('edit-f-hourly-toggle');
+    if (hToggle && hToggle.checked) {
+      const rawHSlots = String(document.getElementById('edit-f-hourly-slots')?.value || '0').replace(',', '.');
+      payload.total_slots = parseFloat(rawHSlots) || 0;
+      payload.hourly_rate = parseFloat(document.getElementById('edit-f-hourly-rate')?.value || '150000') || 150000;
+      payload.salary_by_slots = parseFloat(document.getElementById('edit-f-salary-by-slots')?.value || '0') || 0;
+    } else {
+      payload.total_slots = 0;
+      payload.hourly_rate = 0;
+      payload.salary_by_slots = 0;
+    }
     payload.boarding_pay = parseFloat(document.getElementById('edit-f-boarding-pay').value) || 0;
     payload.attendance_allowance = parseFloat(document.getElementById('edit-f-att-allowance').value) || 0;
     payload.efficiency_bonus = parseFloat(document.getElementById('edit-f-efficiency')?.value || '0') || 0;
@@ -1169,6 +1256,12 @@ window.onSelectAddEmployee = function(empId) {
     if (document.getElementById('add-nov-substitute-box')) document.getElementById('add-nov-substitute-box').style.display = showAddSub ? 'grid' : 'none';
     if (document.getElementById('add-f-sub-days')) document.getElementById('add-f-sub-days').value = 0;
     if (document.getElementById('add-f-sub-pay')) document.getElementById('add-f-sub-pay').value = 0;
+
+    const showAddDual = emp.has_hourly_work == 1;
+    if (document.getElementById('add-f-hourly-box')) document.getElementById('add-f-hourly-box').style.display = showAddDual ? 'grid' : 'none';
+    if (document.getElementById('add-f-hourly-slots')) document.getElementById('add-f-hourly-slots').value = 0;
+    if (document.getElementById('add-f-hourly-rate')) document.getElementById('add-f-hourly-rate').value = parseFloat(emp.hourly_rate || 0) > 0 ? emp.hourly_rate : 150000;
+    if (document.getElementById('add-f-salary-by-slots')) document.getElementById('add-f-salary-by-slots').value = 0;
   } else {
     document.getElementById('add-fields-fixed').style.display = 'none';
     document.getElementById('add-fields-hourly').style.display = 'block';
@@ -1203,6 +1296,8 @@ window.calcAddLive = function() {
     const byDays = (daysX === stdDays) ? Math.round(base) : Math.round(dailyRate * daysX);
     const addSubBox = document.getElementById('add-nov-substitute-box');
     const subPay = (addSubBox && addSubBox.style.display !== 'none') ? (parseFloat(document.getElementById('add-f-sub-pay')?.value || '0') || 0) : 0;
+    const addDualBox = document.getElementById('add-f-hourly-box');
+    const dualSlotPay = (addDualBox && addDualBox.style.display !== 'none') ? (parseFloat(document.getElementById('add-f-salary-by-slots')?.value || '0') || 0) : 0;
     const ot = parseFloat(document.getElementById('add-f-ot-pay').value) || 0;
     const board = parseFloat(document.getElementById('add-f-boarding-pay').value) || 0;
     const att = parseFloat(document.getElementById('add-f-att-pay').value) || 0;
@@ -1210,7 +1305,7 @@ window.calcAddLive = function() {
     const isTanNhut = parseInt(emp.branch_id) === 2;
     const hasLunch = !isTanNhut && emp.has_lunch_allowance !== 0 && emp.has_lunch_allowance !== '0';
     const lunch = hasLunch ? Math.round(daysX * 25000) : 0;
-    totalIncome = byDays + subPay + ot + board + att + lunch + travel;
+    totalIncome = byDays + subPay + dualSlotPay + ot + board + att + lunch + travel;
   } else {
     const rawSlots = String(document.getElementById('add-h-slots').value || '0').replace(',', '.');
     const slots = parseFloat(rawSlots) || 0;
@@ -1265,6 +1360,13 @@ async function submitAddPayroll() {
     payload.ot_count = parseFloat(rawOt) || 0;
     payload.total_ot_hours = payload.ot_count * 1.5;
     payload.ot_pay = parseFloat(document.getElementById('add-f-ot-pay').value) || 0;
+    const addDualBox = document.getElementById('add-f-hourly-box');
+    if (addDualBox && addDualBox.style.display !== 'none') {
+      const rawAddSlots = String(document.getElementById('add-f-hourly-slots')?.value || '0').replace(',', '.');
+      payload.total_slots = parseFloat(rawAddSlots) || 0;
+      payload.hourly_rate = parseFloat(document.getElementById('add-f-hourly-rate')?.value || '150000') || 150000;
+      payload.salary_by_slots = parseFloat(document.getElementById('add-f-salary-by-slots')?.value || '0') || 0;
+    }
     payload.boarding_pay = parseFloat(document.getElementById('add-f-boarding-pay').value) || 0;
     payload.attendance_allowance = parseFloat(document.getElementById('add-f-att-pay').value) || 0;
     payload.travel_allowance = parseFloat(document.getElementById('add-f-travel-pay').value) || 0;

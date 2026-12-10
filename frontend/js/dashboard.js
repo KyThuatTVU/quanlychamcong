@@ -74,12 +74,17 @@ async function loadDashboardData() {
 
     tbody.innerHTML = employees.map(emp => {
       const isFixed = emp.salary_type === 'FIXED';
-      const salaryDisplay = isFixed 
-        ? `${utils.formatCurrency(emp.base_salary)} / tháng`
-        : `${utils.formatCurrency(emp.hourly_rate)} / ca`;
-      const typeBadge = isFixed
-        ? `<span class="badge badge-success">Lương cứng</span>`
-        : `<span class="badge badge-warning">Lương theo giờ</span>`;
+      const isDual = isFixed && emp.has_hourly_work == 1;
+      const salaryDisplay = isDual
+        ? `${utils.formatCurrency(emp.base_salary)} / tháng + ${utils.formatCurrency(emp.hourly_rate || 150000)} / ca`
+        : (isFixed 
+            ? `${utils.formatCurrency(emp.base_salary)} / tháng`
+            : `${utils.formatCurrency(emp.hourly_rate)} / ca`);
+      const typeBadge = isDual
+        ? `<span class="badge" style="background: #EEF2FF; color: #3730A3; border: 1px solid #A5B4FC; font-weight: 700;">Lương cứng + Giờ</span>`
+        : (isFixed
+            ? `<span class="badge badge-success">Lương cứng</span>`
+            : `<span class="badge badge-warning">Lương theo giờ</span>`);
 
       return `
         <tr>

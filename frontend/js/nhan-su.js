@@ -134,7 +134,11 @@ async function loadEmployees() {
 function filterAndRender(searchTerm = '') {
   let list = allEmployees;
   if (currentSalaryTypeFilter) {
-    list = list.filter(e => e.salary_type === currentSalaryTypeFilter);
+    if (currentSalaryTypeFilter === 'HOURLY') {
+      list = list.filter(e => e.salary_type === 'HOURLY' || e.has_hourly_work == 1);
+    } else {
+      list = list.filter(e => e.salary_type === currentSalaryTypeFilter);
+    }
   }
   if (searchTerm) {
     list = list.filter(e => 
@@ -152,9 +156,12 @@ function filterAndRender(searchTerm = '') {
 
   tbody.innerHTML = list.map((emp, index) => {
     const isFixed = emp.salary_type === 'FIXED';
-    const typeBadge = isFixed 
-      ? `<span class="badge badge-success">Lương cứng</span>` 
-      : `<span class="badge badge-warning">Lương theo giờ</span>`;
+    const isDual = isFixed && emp.has_hourly_work == 1;
+    const typeBadge = isDual
+      ? `<span class="badge" style="background: #EEF2FF; color: #3730A3; border: 1px solid #A5B4FC; font-weight: 700;">Lương cứng + Giờ</span>`
+      : (isFixed 
+          ? `<span class="badge badge-success">Lương cứng</span>` 
+          : `<span class="badge badge-warning">Lương theo giờ</span>`);
     
     const nowRef = new Date();
     const curM = nowRef.getMonth() + 1;
@@ -167,6 +174,17 @@ function filterAndRender(searchTerm = '') {
     let salaryDisplay = isFixed 
       ? `<strong>${utils.formatCurrency(emp.base_salary)}</strong>` 
       : `<strong>${utils.formatCurrency(emp.hourly_rate)}</strong>/ca`;
+
+    if (isDual) {
+      const hRate = parseFloat(emp.hourly_rate || 150000);
+      salaryDisplay += `
+        <div style="margin-top: 3px;">
+          <span style="background: #EEF2FF; color: #3730A3; font-size: 10.5px; padding: 1px 5px; border-radius: 3px; font-weight: 600; border: 1px solid #C7D2FE;">
+            + Giờ: ${utils.formatCurrency(hRate)}/ca (90p)
+          </span>
+        </div>
+      `;
+    }
 
     if (isFixed && parseFloat(emp.probation_salary || 0) > 0) {
       salaryDisplay += `
@@ -293,6 +311,11 @@ function toggleSalaryFields(type) {
   }
 }
 
+window.toggleFixedHourlyRateBox = function(checked) {
+  const box = document.getElementById('emp-fixed-hourly-rate-box');
+  if (box) box.style.display = checked ? 'block' : 'none';
+};
+
 function toggleAccountFields(show) {
   const sec = document.getElementById('section-account-fields');
   if (sec) {
@@ -364,6 +387,9 @@ function openAddModal() {
   document.getElementById('emp-form-has-lunch').value = '1';
   document.getElementById('emp-form-ot-rate').value = '150000';
   document.getElementById('emp-form-board-rate').value = '';
+  if (document.getElementById('emp-form-has-hourly-work')) document.getElementById('emp-form-has-hourly-work').checked = false;
+  if (document.getElementById('emp-form-fixed-hourly-rate')) document.getElementById('emp-form-fixed-hourly-rate').value = '150000';
+  toggleFixedHourlyRateBox(false);
 
   // Fields lương theo giờ
   if (document.getElementById('emp-form-hourly-rate')) document.getElementById('emp-form-hourly-rate').value = '120000';
@@ -448,6 +474,10 @@ window.openEditModal = function(id) {
     document.getElementById('emp-form-has-lunch').value = (emp.has_lunch_allowance !== undefined && emp.has_lunch_allowance !== null) ? String(emp.has_lunch_allowance) : '1';
     document.getElementById('emp-form-ot-rate').value = emp.overtime_rate || '150000';
     document.getElementById('emp-form-board-rate').value = emp.boarding_allowance || '';
+    const hasDualHourly = emp.has_hourly_work == 1;
+    if (document.getElementById('emp-form-has-hourly-work')) document.getElementById('emp-form-has-hourly-work').checked = hasDualHourly;
+    if (document.getElementById('emp-form-fixed-hourly-rate')) document.getElementById('emp-form-fixed-hourly-rate').value = parseFloat(emp.hourly_rate || 0) > 0 ? emp.hourly_rate : 150000;
+    toggleFixedHourlyRateBox(hasDualHourly);
   }
 
   calcEmpDailyRateLive();
@@ -557,7 +587,9 @@ async function saveEmployee() {
     payload.has_lunch_allowance = (selectedBranchId === 2) ? 0 : parseInt(document.getElementById('emp-form-has-lunch').value);
     payload.overtime_rate = parseFloat(document.getElementById('emp-form-ot-rate').value) || 150000;
     payload.boarding_allowance = parseFloat(document.getElementById('emp-form-board-rate').value) || 0;
-    payload.hourly_rate = 0;
+    const hasDualHourly = Boolean(document.getElementById('emp-form-has-hourly-work')?.checked);
+    payload.has_hourly_work = hasDualHourly ? 1 : 0;
+    payload.hourly_rate = hasDualHourly ? (parseFloat(document.getElementById('emp-form-fixed-hourly-rate')?.value) || 150000) : 0;
   }
 
   // Thu thập thông tin cấp tài khoản đăng nhập

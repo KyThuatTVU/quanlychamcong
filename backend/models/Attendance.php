@@ -20,17 +20,29 @@ class Attendance {
         $y = (int)date('Y', $dObj);
         $employees = $empModel->getList($branchId, $salaryType, '', $m, $y);
 
-        // Lọc bỏ nhân sự quản lý / kỹ thuật làm online hoặc lương khoán không cần chấm công hàng ngày
+        // Nếu đang xem tab Lương Theo Giờ: bổ sung các nhân sự Lương Cứng kiêm làm thêm giờ (has_hourly_work = 1, VD: Nguyễn Huỳnh Kỹ Thuật)
+        if ($salaryType === 'HOURLY') {
+            $fixedList = $empModel->getList($branchId, 'FIXED', '', $m, $y);
+            foreach ($fixedList as $fe) {
+                if (!empty($fe['has_hourly_work'])) {
+                    $employees[] = $fe;
+                }
+            }
+        }
+
+        // Lọc bỏ nhân sự quản lý / kỹ thuật làm online hoặc lương khoán không cần chấm công hành chính ban ngày (chỉ áp dụng ở tab FIXED)
         // VÀ lọc bỏ nhân sự đã nghỉ việc trước ngày này hoặc chưa đến ngày bắt đầu làm việc
-        $employees = array_values(array_filter($employees, function($emp) use ($workDate) {
-            $isOnline = ($emp['employee_code'] === 'NV001')
-                     || ((int)$emp['id'] === 25)
-                     || (stripos($emp['full_name'] ?? '', 'Kiều Trân') !== false)
-                     || (stripos($emp['position'] ?? '', 'online') !== false)
-                     || (stripos($emp['notes'] ?? '', 'online') !== false)
-                     || (stripos($emp['notes'] ?? '', 'khoán') !== false)
-                     || (stripos($emp['notes'] ?? '', 'không chấm') !== false);
-            if ($isOnline) return false;
+        $employees = array_values(array_filter($employees, function($emp) use ($workDate, $salaryType) {
+            if ($salaryType === 'FIXED') {
+                $isOnline = ($emp['employee_code'] === 'NV001')
+                         || ((int)$emp['id'] === 25)
+                         || (stripos($emp['full_name'] ?? '', 'Kiều Trân') !== false)
+                         || (stripos($emp['position'] ?? '', 'online') !== false)
+                         || (stripos($emp['notes'] ?? '', 'online') !== false)
+                         || (stripos($emp['notes'] ?? '', 'khoán') !== false)
+                         || (stripos($emp['notes'] ?? '', 'không chấm') !== false);
+                if ($isOnline) return false;
+            }
 
             // Đã có trạng thái nghỉ việc:
             if ($emp['status'] === 'RESIGNED') {
@@ -51,18 +63,32 @@ class Attendance {
             return [];
         }
 
-        $sql = "SELECT a.* 
-                FROM daily_attendance a
-                JOIN employees e ON a.employee_id = e.id
-                WHERE e.branch_id = :branch_id 
-                  AND e.salary_type = :salary_type
-                  AND a.work_date = :work_date";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute([
-            ':branch_id' => $branchId,
-            ':salary_type' => $salaryType,
-            ':work_date' => $workDate
-        ]);
+        if ($salaryType === 'HOURLY') {
+            $sql = "SELECT a.* 
+                    FROM daily_attendance a
+                    JOIN employees e ON a.employee_id = e.id
+                    WHERE e.branch_id = :branch_id 
+                      AND (e.salary_type = 'HOURLY' OR (e.salary_type = 'FIXED' AND e.has_hourly_work = 1))
+                      AND a.work_date = :work_date";
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([
+                ':branch_id' => $branchId,
+                ':work_date' => $workDate
+            ]);
+        } else {
+            $sql = "SELECT a.* 
+                    FROM daily_attendance a
+                    JOIN employees e ON a.employee_id = e.id
+                    WHERE e.branch_id = :branch_id 
+                      AND e.salary_type = :salary_type
+                      AND a.work_date = :work_date";
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([
+                ':branch_id' => $branchId,
+                ':salary_type' => $salaryType,
+                ':work_date' => $workDate
+            ]);
+        }
         $records = $stmt->fetchAll();
 
         // Index by employee_id
@@ -90,21 +116,33 @@ class Attendance {
         $empModel = new Employee();
         $employees = $empModel->getList($branchId, $salaryType, '', $month, $year);
 
+        // Nếu đang xem tab Lương Theo Giờ: bổ sung các nhân sự Lương Cứng kiêm làm thêm giờ (has_hourly_work = 1)
+        if ($salaryType === 'HOURLY') {
+            $fixedList = $empModel->getList($branchId, 'FIXED', '', $month, $year);
+            foreach ($fixedList as $fe) {
+                if (!empty($fe['has_hourly_work'])) {
+                    $employees[] = $fe;
+                }
+            }
+        }
+
         $startDate = sprintf('%04d-%02d-01', $year, $month);
         $daysInMonth = (int)date('t', strtotime($startDate));
         $endDate = sprintf('%04d-%02d-%02d', $year, $month, $daysInMonth);
 
-        // Lọc bỏ nhân sự quản lý / kỹ thuật làm online hoặc lương khoán không cần chấm công hàng ngày
+        // Lọc bỏ nhân sự quản lý / kỹ thuật làm online hoặc lương khoán không cần chấm công hành chính ban ngày (chỉ áp dụng ở tab FIXED)
         // VÀ lọc bỏ nhân sự đã nghỉ việc trước tháng này hoặc chưa đến ngày vào làm
-        $employees = array_values(array_filter($employees, function($emp) use ($startDate, $endDate) {
-            $isOnline = ($emp['employee_code'] === 'NV001')
-                     || ((int)$emp['id'] === 25)
-                     || (stripos($emp['full_name'] ?? '', 'Kiều Trân') !== false)
-                     || (stripos($emp['position'] ?? '', 'online') !== false)
-                     || (stripos($emp['notes'] ?? '', 'online') !== false)
-                     || (stripos($emp['notes'] ?? '', 'khoán') !== false)
-                     || (stripos($emp['notes'] ?? '', 'không chấm') !== false);
-            if ($isOnline) return false;
+        $employees = array_values(array_filter($employees, function($emp) use ($startDate, $endDate, $salaryType) {
+            if ($salaryType === 'FIXED') {
+                $isOnline = ($emp['employee_code'] === 'NV001')
+                         || ((int)$emp['id'] === 25)
+                         || (stripos($emp['full_name'] ?? '', 'Kiều Trân') !== false)
+                         || (stripos($emp['position'] ?? '', 'online') !== false)
+                         || (stripos($emp['notes'] ?? '', 'online') !== false)
+                         || (stripos($emp['notes'] ?? '', 'khoán') !== false)
+                         || (stripos($emp['notes'] ?? '', 'không chấm') !== false);
+                if ($isOnline) return false;
+            }
 
             // Đã có trạng thái nghỉ việc:
             if ($emp['status'] === 'RESIGNED') {
@@ -126,28 +164,35 @@ class Attendance {
             return [];
         }
 
-        if (empty($employees)) {
-            return [];
-        }
-
-        $startDate = sprintf('%04d-%02d-01', $year, $month);
-        $daysInMonth = (int)date('t', strtotime($startDate));
-        $endDate = sprintf('%04d-%02d-%02d', $year, $month, $daysInMonth);
-
         // Lấy toàn bộ record chấm công trong tháng của chi nhánh
-        $sql = "SELECT a.* 
-                FROM daily_attendance a
-                JOIN employees e ON a.employee_id = e.id
-                WHERE e.branch_id = :branch_id 
-                  AND e.salary_type = :salary_type
-                  AND a.work_date BETWEEN :start_date AND :end_date";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute([
-            ':branch_id' => $branchId,
-            ':salary_type' => $salaryType,
-            ':start_date' => $startDate,
-            ':end_date' => $endDate
-        ]);
+        if ($salaryType === 'HOURLY') {
+            $sql = "SELECT a.* 
+                    FROM daily_attendance a
+                    JOIN employees e ON a.employee_id = e.id
+                    WHERE e.branch_id = :branch_id 
+                      AND (e.salary_type = 'HOURLY' OR (e.salary_type = 'FIXED' AND e.has_hourly_work = 1))
+                      AND a.work_date BETWEEN :start_date AND :end_date";
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([
+                ':branch_id' => $branchId,
+                ':start_date' => $startDate,
+                ':end_date' => $endDate
+            ]);
+        } else {
+            $sql = "SELECT a.* 
+                    FROM daily_attendance a
+                    JOIN employees e ON a.employee_id = e.id
+                    WHERE e.branch_id = :branch_id 
+                      AND e.salary_type = :salary_type
+                      AND a.work_date BETWEEN :start_date AND :end_date";
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([
+                ':branch_id' => $branchId,
+                ':salary_type' => $salaryType,
+                ':start_date' => $startDate,
+                ':end_date' => $endDate
+            ]);
+        }
         $records = $stmt->fetchAll();
 
         // Gom nhóm theo employee_id và day
@@ -184,8 +229,17 @@ class Attendance {
         }
 
         $salaryType = $emp['salary_type'];
+        $isDual = ($salaryType === 'FIXED' && !empty($emp['has_hourly_work']));
+        $saveAsHourly = ($salaryType === 'HOURLY')
+            || ($isDual && (
+                strtoupper((string)($data['attendance_mode'] ?? '')) === 'HOURLY'
+                || array_key_exists('evening_in', $data)
+                || array_key_exists('morning_in', $data)
+                || array_key_exists('afternoon_in', $data)
+                || array_key_exists('actual_slots', $data)
+            ));
 
-        if ($salaryType === 'FIXED') {
+        if (!$saveAsHourly) {
             // XỬ LÝ LƯƠNG CỨNG
             $timeIn = !empty($data['time_in']) ? $data['time_in'] : null;
             $timeOut = !empty($data['time_out']) ? $data['time_out'] : null;
@@ -328,10 +382,13 @@ class Attendance {
             $hasBoarding = !empty($data['has_boarding']) ? 1 : 0;
             $notes = $data['notes'] ?? '';
 
-            // Tính phút từng ca
+            // Tính phút từng ca (hỗ trợ qua đêm)
             $calcMins = function($in, $out) {
                 if (!$in || !$out) return 0;
-                $diff = (strtotime("1970-01-01 $out") - strtotime("1970-01-01 $in")) / 60;
+                $secIn = strtotime("1970-01-01 $in");
+                $secOut = strtotime("1970-01-01 $out");
+                if ($secOut < $secIn) $secOut += 86400;
+                $diff = ($secOut - $secIn) / 60;
                 return max(0, (int)round($diff));
             };
 
@@ -357,6 +414,11 @@ class Attendance {
             $workSymbol = !empty($data['work_symbol']) ? trim($data['work_symbol']) : '-';
             $salarySymbol = !empty($data['salary_symbol']) ? trim($data['salary_symbol']) : $workSymbol;
 
+            // Nếu là nhân sự vừa Lương cứng vừa Lương giờ ($isDual), không ghi đè ký hiệu công ngày hành chính (X/P/...) khi lưu chấm công giờ
+            $symbolUpdateSql = $isDual
+                ? ''
+                : "work_symbol = VALUES(work_symbol),\n                salary_symbol = VALUES(salary_symbol),\n                ";
+
             $sql = "INSERT INTO daily_attendance (
                 employee_id, work_date, work_symbol, salary_symbol, morning_in, morning_out, morning_minutes,
                 afternoon_in, afternoon_out, afternoon_minutes, evening_in, evening_out, evening_minutes,
@@ -366,9 +428,7 @@ class Attendance {
                 :afternoon_in, :afternoon_out, :afternoon_minutes, :evening_in, :evening_out, :evening_minutes,
                 :total_minutes, :total_slots, :has_boarding, :actual_slots, :confirmation_status, :notes
             ) ON DUPLICATE KEY UPDATE
-                work_symbol = VALUES(work_symbol),
-                salary_symbol = VALUES(salary_symbol),
-                morning_in = VALUES(morning_in),
+                {$symbolUpdateSql}morning_in = VALUES(morning_in),
                 morning_out = VALUES(morning_out),
                 morning_minutes = VALUES(morning_minutes),
                 afternoon_in = VALUES(afternoon_in),
@@ -458,9 +518,11 @@ class Attendance {
             new Payroll();
 
             // Lấy điều chỉnh nếu đã lưu trước đó trong monthly_payroll
-            $prevStmt = $this->db->prepare("SELECT bonus, deductions, uniform_fee, substitute_days, efficiency_bonus, note, director_review, attendance_allowance FROM monthly_payroll WHERE employee_id = :emp_id AND month = :m AND year = :y");
+            $prevStmt = $this->db->prepare("SELECT bonus, deductions, uniform_fee, substitute_days, efficiency_bonus, note, director_review, attendance_allowance, hourly_rate, custom_items FROM monthly_payroll WHERE employee_id = :emp_id AND month = :m AND year = :y");
             $prevStmt->execute([':emp_id' => $employeeId, ':m' => $month, ':y' => $year]);
-            $prevPayroll = $prevStmt->fetch() ?: ['bonus' => 0, 'deductions' => 0, 'uniform_fee' => 0, 'substitute_days' => 0, 'efficiency_bonus' => null, 'note' => '', 'director_review' => '', 'attendance_allowance' => null];
+            $prevPayroll = $prevStmt->fetch() ?: ['bonus' => 0, 'deductions' => 0, 'uniform_fee' => 0, 'substitute_days' => 0, 'efficiency_bonus' => null, 'note' => '', 'director_review' => '', 'attendance_allowance' => null, 'hourly_rate' => 0, 'custom_items' => '[]'];
+            $customItems = Payroll::parseCustomItems($prevPayroll['custom_items'] ?? '[]');
+            $customSums = Payroll::sumCustomItems($customItems);
 
             $bonus = (float)($prevPayroll['bonus'] ?? 0);
             $deductions = (float)($prevPayroll['deductions'] ?? 0);
@@ -506,8 +568,8 @@ class Attendance {
                 }
 
                 $travelAllowance = (float)($emp['travel_allowance'] ?? 0);
-                $totalIncome = $salaryBySlots + $boardPay + $attAllowance + $effBonus + $travelAllowance + $bonus;
-                $netSalary = max(0, $totalIncome - $deductions);
+                $totalIncome = $salaryBySlots + $boardPay + $attAllowance + $effBonus + $travelAllowance + $bonus + $customSums['add'];
+                $netSalary = max(0, $totalIncome - $deductions - $customSums['deduct']);
 
                 $saveSql = "INSERT INTO monthly_payroll (
                     employee_id, month, year, total_days_x, total_ot_hours, ot_count,
@@ -570,57 +632,96 @@ class Attendance {
                     ':director_review' => $directorReview
                 ]);
             } else {
-                // TÍNH LƯƠNG CỨNG (Tăng ca chỉ tính khi được xác nhận)
+                // TÍNH LƯƠNG CỨNG (Hỗ trợ cả trường hợp vừa Lương cứng vừa Lương giờ 90p/ca như Nguyễn Huỳnh Kỹ Thuật)
                 $attRows = $this->db->prepare("
-                    SELECT work_symbol, salary_symbol, is_overtime, ot_hours, ot_salary_hours, late_minutes
+                    SELECT work_symbol, salary_symbol, is_overtime, ot_hours, ot_salary_hours, late_minutes,
+                           total_minutes, total_slots, actual_slots
                     FROM daily_attendance
                     WHERE employee_id = :emp_id AND work_date BETWEEN :start AND :end
                 ");
                 $attRows->execute([':emp_id' => $employeeId, ':start' => $startDate, ':end' => $endDate]);
                 $list = $attRows->fetchAll();
 
+                $isOnlineOrExempt = ($emp['employee_code'] === 'NV001')
+                                 || ((int)$emp['id'] === 25)
+                                 || (stripos($emp['full_name'] ?? '', 'Kiều Trân') !== false)
+                                 || (stripos($emp['position'] ?? '', 'online') !== false)
+                                 || (stripos($emp['notes'] ?? '', 'online') !== false)
+                                 || (stripos($emp['notes'] ?? '', 'khoán') !== false)
+                                 || (stripos($emp['notes'] ?? '', 'không chấm') !== false);
+                $isDual = !empty($emp['has_hourly_work']);
+
+                $baseSalary = (float)$emp['base_salary'];
+                $empStdDays = WorkDaysHelper::calculateForEmployee($emp, $month, $year, $branchStdDays);
+                if ($empStdDays <= 0) $empStdDays = 26.0;
+                $dailySalaryRate = round($baseSalary / $empStdDays, 2);
+
                 $totalDaysX = 0.0;
                 $totalOtHours = 0.0;
                 $otCount = 0;
                 $lateCount = 0;
                 $totalLateMinutes = 0;
+                $totalSlots = 0.0;
+                $hourlyRate = 0.0;
+                $salaryBySlots = 0.0;
 
-                foreach ($list as $a) {
-                    $rawWork = trim($a['work_symbol'] ?? '');
-                    $rawSal = trim($a['salary_symbol'] ?? '');
-                    $sym = ($rawWork !== '' && $rawWork !== '-') ? $rawWork : ($rawSal ?: '-');
-                    if (WorkDaysHelper::isFullWorkSymbol($sym)) {
-                        $totalDaysX += 1.0;
-                    } elseif (WorkDaysHelper::isHalfWorkSymbol($sym)) {
-                        $totalDaysX += 0.5;
+                if ($isOnlineOrExempt) {
+                    $totalDaysX = $empStdDays;
+                    $salaryByDays = $baseSalary;
+                } else {
+                    foreach ($list as $a) {
+                        $rawWork = trim($a['work_symbol'] ?? '');
+                        $rawSal = trim($a['salary_symbol'] ?? '');
+                        $sym = ($rawWork !== '' && $rawWork !== '-') ? $rawWork : ($rawSal ?: '-');
+                        if (WorkDaysHelper::isFullWorkSymbol($sym)) {
+                            $totalDaysX += 1.0;
+                        } elseif (WorkDaysHelper::isHalfWorkSymbol($sym)) {
+                            $totalDaysX += 0.5;
+                        }
+
+                        // TĂNG CA / CA TỐI:
+                        // Hỗ trợ cả trường hợp giáo viên nghỉ bán trú ban ngày nhưng tối vẫn đến dạy 1 ca (ký hiệu: CT, TC, P + CT, P + TC)
+                        $otH = (float)($a['ot_salary_hours'] ?: $a['ot_hours']);
+                        $hasOtSymbol = WorkDaysHelper::hasOtSymbol($sym);
+                        $isRowOt = $hasOtSymbol || (!empty($a['is_overtime']) && $otH > 0) || (!empty($a['is_overtime']) && !in_array($sym, ['P', 'K', 'Thiếu', '-', 'L']));
+
+                        if ($isRowOt) {
+                            if ($otH <= 0) $otH = 1.50;
+                            $slotsInDay = round($otH / 1.5, 2);
+                            if ($slotsInDay < 0.5) $slotsInDay = 1.0;
+                            $otCount += $slotsInDay;
+                            $totalOtHours += $otH;
+                        }
+                        $lateM = (int)($a['late_minutes'] ?? 0);
+                        if ($lateM > 0) {
+                            $lateCount++;
+                            $totalLateMinutes += $lateM;
+                        }
                     }
 
-                    // TĂNG CA / CA TỐI:
-                    // Hỗ trợ cả trường hợp giáo viên nghỉ bán trú ban ngày nhưng tối vẫn đến dạy 1 ca (ký hiệu: CT, TC, P + CT, P + TC)
-                    $otH = (float)($a['ot_salary_hours'] ?: $a['ot_hours']);
-                    $hasOtSymbol = WorkDaysHelper::hasOtSymbol($sym);
-                    $isRowOt = $hasOtSymbol || (!empty($a['is_overtime']) && $otH > 0) || (!empty($a['is_overtime']) && !in_array($sym, ['P', 'K', 'Thiếu', '-', 'L']));
-
-                    if ($isRowOt) {
-                        if ($otH <= 0) $otH = 1.50;
-                        $slotsInDay = round($otH / 1.5, 2);
-                        if ($slotsInDay < 0.5) $slotsInDay = 1.0;
-                        $otCount += $slotsInDay;
-                        $totalOtHours += $otH;
-                    }
-                    $lateM = (int)($a['late_minutes'] ?? 0);
-                    if ($lateM > 0) {
-                        $lateCount++;
-                        $totalLateMinutes += $lateM;
-                    }
+                    $salaryByDays = ($totalDaysX == $empStdDays) ? $baseSalary : round(($baseSalary / $empStdDays) * $totalDaysX);
                 }
 
-                $baseSalary = (float)$emp['base_salary'];
-                $empStdDays = WorkDaysHelper::calculateForEmployee($emp, $month, $year, $branchStdDays);
-                if ($empStdDays <= 0) $empStdDays = 26.0;
-
-                $dailySalaryRate = round($baseSalary / $empStdDays, 2);
-                $salaryByDays = ($totalDaysX == $empStdDays) ? $baseSalary : round(($baseSalary / $empStdDays) * $totalDaysX);
+                // Nếu nhân sự vừa Lương cứng vừa Lương giờ (has_hourly_work = 1): tổng hợp thêm số ca giờ (90p/ca)
+                if ($isDual) {
+                    foreach ($list as $a) {
+                        $rawAct = ($a['actual_slots'] !== null && $a['actual_slots'] !== '') ? (float)str_replace(',', '.', (string)$a['actual_slots']) : null;
+                        if ($rawAct !== null) {
+                            $slots = round($rawAct, 2);
+                        } elseif (isset($a['total_slots']) && $a['total_slots'] !== null && (float)$a['total_slots'] > 0) {
+                            $slots = (float)$a['total_slots'];
+                        } elseif (!empty($a['total_minutes'])) {
+                            $slots = round(((int)$a['total_minutes']) / 90.0, 2);
+                        } else {
+                            $slots = 0.0;
+                        }
+                        $totalSlots += $slots;
+                    }
+                    $totalSlots = round($totalSlots, 2);
+                    $savedRate = (float)($prevPayroll['hourly_rate'] ?? 0);
+                    $hourlyRate = $savedRate > 0 ? $savedRate : ((float)($emp['hourly_rate'] ?? 0) > 0 ? (float)$emp['hourly_rate'] : 150000.0);
+                    $salaryBySlots = round($totalSlots * $hourlyRate);
+                }
 
                 $otRate = (float)($emp['overtime_rate'] ?: ($config['default_ot_rate'] ?? 120000));
                 $otPay = round($otCount * $otRate);
@@ -633,30 +734,33 @@ class Attendance {
                 $boardPay = (float)($emp['boarding_allowance'] ?? 0);
                 $substitutePay = ($month === 11 && $substituteDays > 0) ? round($substituteDays * $dailySalaryRate) : 0.0;
 
-                $totalIncome = $salaryByDays + $substitutePay + $otPay + $boardPay + $attAllowance + $effBonus + $lunchPay + $travelAllowance + $bonus + $uniformFee;
-                $netSalary = max(0, $totalIncome - $deductions);
+                $totalIncome = $salaryByDays + $substitutePay + $salaryBySlots + $otPay + $boardPay + $attAllowance + $effBonus + $lunchPay + $travelAllowance + $bonus + $uniformFee + $customSums['add'];
+                $netSalary = max(0, $totalIncome - $deductions - $customSums['deduct']);
 
                 $saveSql = "INSERT INTO monthly_payroll (
                     employee_id, month, year, total_days_x, substitute_days, total_ot_hours, ot_count,
                     total_slots, total_boarding_days, late_count, total_late_minutes,
-                    standard_work_days, base_salary, salary_by_days, substitute_pay, daily_salary_rate, salary_by_slots, ot_pay, boarding_pay,
+                    standard_work_days, base_salary, hourly_rate, salary_by_days, substitute_pay, daily_salary_rate, salary_by_slots, ot_pay, boarding_pay,
                     attendance_allowance, efficiency_bonus, lunch_allowance, travel_allowance, bonus, total_income, deductions, uniform_fee, net_salary, note, director_review
                 ) VALUES (
                     :employee_id, :month, :year, :total_days_x, :substitute_days, :total_ot_hours, :ot_count,
-                    0, 0, :late_count, :total_late_minutes,
-                    :standard_work_days, :base_salary, :salary_by_days, :substitute_pay, :daily_salary_rate, 0, :ot_pay, :boarding_pay,
+                    :total_slots, 0, :late_count, :total_late_minutes,
+                    :standard_work_days, :base_salary, :hourly_rate, :salary_by_days, :substitute_pay, :daily_salary_rate, :salary_by_slots, :ot_pay, :boarding_pay,
                     :attendance_allowance, :efficiency_bonus, :lunch_allowance, :travel_allowance, :bonus, :total_income, :deductions, :uniform_fee, :net_salary, :note, :director_review
                 ) ON DUPLICATE KEY UPDATE
                     total_days_x = VALUES(total_days_x),
                     substitute_days = VALUES(substitute_days),
                     total_ot_hours = VALUES(total_ot_hours),
                     ot_count = VALUES(ot_count),
+                    total_slots = VALUES(total_slots),
+                    hourly_rate = VALUES(hourly_rate),
                     late_count = VALUES(late_count),
                     total_late_minutes = VALUES(total_late_minutes),
                     standard_work_days = VALUES(standard_work_days),
                     daily_salary_rate = VALUES(daily_salary_rate),
                     salary_by_days = VALUES(salary_by_days),
                     substitute_pay = VALUES(substitute_pay),
+                    salary_by_slots = VALUES(salary_by_slots),
                     ot_pay = VALUES(ot_pay),
                     lunch_allowance = VALUES(lunch_allowance),
                     total_income = VALUES(total_income),
@@ -671,13 +775,16 @@ class Attendance {
                     ':substitute_days' => $substituteDays,
                     ':total_ot_hours' => $totalOtHours,
                     ':ot_count' => $otCount,
+                    ':total_slots' => $totalSlots,
                     ':late_count' => $lateCount,
                     ':total_late_minutes' => $totalLateMinutes,
                     ':standard_work_days' => $empStdDays,
                     ':base_salary' => $baseSalary,
+                    ':hourly_rate' => $hourlyRate,
                     ':salary_by_days' => $salaryByDays,
                     ':substitute_pay' => $substitutePay,
                     ':daily_salary_rate' => $dailySalaryRate,
+                    ':salary_by_slots' => $salaryBySlots,
                     ':ot_pay' => $otPay,
                     ':boarding_pay' => $boardPay,
                     ':attendance_allowance' => $attAllowance,

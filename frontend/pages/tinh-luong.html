@@ -357,6 +357,29 @@
                   <input type="number" class="form-control" id="edit-f-ot-pay" step="10000" oninput="calcEditLiveNet()">
                 </div>
               </div>
+
+              <!-- PHẦN LƯƠNG GIỜ (90P/CA) CHO NHÂN SỰ VỪA LƯƠNG CỨNG VỪA LƯƠNG GIỜ -->
+              <div style="margin-top: 12px; background: #EEF2FF; border: 1.5px dashed #818CF8; border-radius: var(--radius-sm); padding: 10px 12px;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12.5px; font-weight: 700; color: #3730A3; user-select: none;">
+                  <input type="checkbox" id="edit-f-hourly-toggle" onchange="toggleEditFixedHourlyBox(this.checked)" style="width: 15px; height: 15px; accent-color: #4F46E5; cursor: pointer;">
+                  <span>⏱️ Phần Lương Theo Giờ (Vừa lương cứng vừa lương giờ — 1 ca 90p · 17:30 – 19:00)</span>
+                </label>
+                <div id="edit-f-hourly-box" class="grid-3" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #A5B4FC; gap: 10px;">
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label" style="color: #3730A3;">Số ca giờ (90p/ca)</label>
+                    <input type="number" class="form-control" id="edit-f-hourly-slots" step="any" min="0" placeholder="0" oninput="calcEditFixedHourlyLive()">
+                    <span class="form-hint">1 ca = 90 phút (17:30 – 19:00)</span>
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label" style="color: #3730A3;">Đơn giá / ca giờ (VNĐ)</label>
+                    <input type="number" class="form-control" id="edit-f-hourly-rate" step="5000" min="0" placeholder="150000" oninput="calcEditFixedHourlyLive()">
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label" style="color: #3730A3;">Tiền lương giờ (VNĐ)</label>
+                    <input type="number" class="form-control" id="edit-f-salary-by-slots" step="10000" min="0" placeholder="0" oninput="calcEditLiveNet()" style="font-weight: 700; color: #3730A3;">
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div class="form-section">
@@ -713,6 +736,22 @@
                 <div class="form-group">
                   <label class="form-label">Tiền tăng ca (VNĐ)</label>
                   <input type="number" class="form-control" id="add-f-ot-pay" value="0" oninput="calcAddLive()">
+                </div>
+              </div>
+
+              <!-- PHẦN LƯƠNG GIỜ (CHO NHÂN SỰ VỪA LƯƠNG CỨNG VỪA LƯƠNG GIỜ) -->
+              <div id="add-f-hourly-box" class="grid-3" style="display: none; background: #EEF2FF; border: 1.5px dashed #818CF8; border-radius: var(--radius-sm); padding: 10px 12px; margin-top: 10px; gap: 10px;">
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label class="form-label" style="color: #3730A3;">Số ca giờ (90p/ca)</label>
+                  <input type="number" class="form-control" id="add-f-hourly-slots" step="any" min="0" value="0" oninput="calcAddFixedHourlyLive()">
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label class="form-label" style="color: #3730A3;">Đơn giá / ca giờ (VNĐ)</label>
+                  <input type="number" class="form-control" id="add-f-hourly-rate" step="5000" min="0" value="150000" oninput="calcAddFixedHourlyLive()">
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label class="form-label" style="color: #3730A3;">Tiền lương giờ (VNĐ)</label>
+                  <input type="number" class="form-control" id="add-f-salary-by-slots" step="10000" min="0" value="0" oninput="calcAddLive()" style="font-weight: 700; color: #3730A3;">
                 </div>
               </div>
             </div>

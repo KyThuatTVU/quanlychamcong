@@ -431,15 +431,23 @@ class Payroll {
                 $otCount = 0;
                 $lateCount = 0;
                 $totalLateMinutes = 0;
+                $isDual = !empty($emp['has_hourly_work']);
+                $totalSlots = 0.0;
+                $hourlyRate = 0.0;
+                $salaryBySlots = 0.0;
 
                 if ($isOnlineOrExempt) {
-                    // Nhân sự kỹ thuật / quản lý online hoặc lương khoán trọn tháng: hưởng đủ ngày chuẩn trọn tháng, không cần chấm công
+                    // Nhân sự kỹ thuật / quản lý online hoặc lương khoán trọn tháng: hưởng đủ ngày chuẩn trọn tháng, không cần chấm công hành chính ban ngày
                     $totalDaysX = $empStdDays;
                     $salaryByDays = $baseSalary;
                     if (empty($note)) {
-                        $note = ((int)$emp['id'] === 25 || stripos($emp['full_name'] ?? '', 'Kiều Trân') !== false)
-                            ? 'Lương khoán thỏa thuận trọn tháng (không cần chấm công).'
-                            : 'Nhân sự làm online / khoán trọn tháng (không cần chấm công).';
+                        if ($isDual) {
+                            $note = 'Lương cứng online trọn tháng + Lương giờ (1 ca 90p · 17:30 – 19:00).';
+                        } else {
+                            $note = ((int)$emp['id'] === 25 || stripos($emp['full_name'] ?? '', 'Kiều Trân') !== false)
+                                ? 'Lương khoán thỏa thuận trọn tháng (không cần chấm công).'
+                                : 'Nhân sự làm online / khoán trọn tháng (không cần chấm công).';
+                        }
                     }
                 } else {
                     foreach ($attendanceList as $a) {
@@ -479,6 +487,27 @@ class Payroll {
                     $salaryByDays = ($totalDaysX == $empStdDays) ? $baseSalary : round(($baseSalary / $empStdDays) * $totalDaysX);
                 }
 
+                // PHẦN LƯƠNG GIỜ (90 phút = 1 ca) cho nhân sự vừa làm Lương cứng vừa làm Lương giờ (has_hourly_work = 1)
+                if ($isDual) {
+                    foreach ($attendanceList as $a) {
+                        $rawAct = ($a['actual_slots'] !== null && $a['actual_slots'] !== '') ? (float)str_replace(',', '.', (string)$a['actual_slots']) : null;
+                        if ($rawAct !== null) {
+                            $slots = round($rawAct, 2);
+                        } elseif (isset($a['total_slots']) && $a['total_slots'] !== null && (float)$a['total_slots'] > 0) {
+                            $slots = (float)$a['total_slots'];
+                        } elseif (!empty($a['total_minutes'])) {
+                            $slots = round(((int)$a['total_minutes']) / 90.0, 2);
+                        } else {
+                            $slots = 0.0;
+                        }
+                        $totalSlots += $slots;
+                    }
+                    $totalSlots = round($totalSlots, 2);
+                    $savedRate = (float)($prevPayroll['hourly_rate'] ?? 0);
+                    $hourlyRate = $savedRate > 0 ? $savedRate : ((float)($emp['hourly_rate'] ?? 0) > 0 ? (float)$emp['hourly_rate'] : 150000.0);
+                    $salaryBySlots = round($totalSlots * $hourlyRate);
+                }
+
                 // Tiền tăng ca: Số ca TC * Đơn giá ca (mặc định 120.000đ/ca hoặc cấu hình riêng theo cô, ví dụ cô Hiền 100k/ca = 200k/2 ca)
                 $otRate = (float)($emp['overtime_rate'] ?: ($config['default_ot_rate'] ?? 120000));
                 $otPay = round($otCount * $otRate);
@@ -495,8 +524,8 @@ class Payroll {
                 // Dạy thế tháng 11 (cô Linh): ngày đó đã có 1x công thường, cộng thêm 1x Lương/ngày để thành x2
                 $substitutePay = ($month === 11 && $substituteDays > 0) ? round($substituteDays * $dailySalaryRate) : 0.0;
 
-                // Tổng thu = Lương công + Dạy thế (+1x) + Tăng ca + Bán trú + Chuyên cần + Cơm + Thưởng đi lại + Thưởng hiệu quả + Thưởng khác + Tiền áo hoàn trả (tháng 11) + Thành phần cộng thêm
-                $totalIncome = $salaryByDays + $substitutePay + $otPay + $boardPay + $attAllowance + $effBonus + $lunchPay + $travelAllowance + $bonus + $uniformFee + $customSums['add'];
+                // Tổng thu = Lương công + Dạy thế (+1x) + Lương giờ (nếu kiêm giờ) + Tăng ca + Bán trú + Chuyên cần + Cơm + Thưởng đi lại + Thưởng hiệu quả + Thưởng khác + Tiền áo hoàn trả (tháng 11) + Thành phần cộng thêm
+                $totalIncome = $salaryByDays + $substitutePay + $salaryBySlots + $otPay + $boardPay + $attAllowance + $effBonus + $lunchPay + $travelAllowance + $bonus + $uniformFee + $customSums['add'];
                 // Thực lĩnh = Tổng thu - Khấu trừ - Thành phần khấu trừ thêm
                 $netSalary = max(0, $totalIncome - $deductions - $customSums['deduct']);
 
@@ -509,7 +538,7 @@ class Payroll {
                     'substitute_days' => $substituteDays,
                     'total_ot_hours' => $totalOtHours,
                     'ot_count' => $otCount,
-                    'total_slots' => 0,
+                    'total_slots' => $totalSlots,
                     'total_boarding_days' => 0,
                     'late_count' => $lateCount,
                     'total_late_minutes' => $totalLateMinutes,
@@ -518,10 +547,11 @@ class Payroll {
                     'base_salary' => $baseSalary,
                     'probation_salary' => (float)($emp['probation_salary'] ?? 0),
                     'official_salary' => (float)($emp['official_salary'] ?? $baseSalary),
+                    'hourly_rate' => $hourlyRate,
                     'salary_by_days' => $salaryByDays,
                     'substitute_pay' => $substitutePay,
                     'daily_salary_rate' => $dailySalaryRate,
-                    'salary_by_slots' => 0,
+                    'salary_by_slots' => $salaryBySlots,
                     'ot_pay' => $otPay,
                     'boarding_pay' => $boardPay,
                     'attendance_allowance' => $attAllowance,
@@ -544,6 +574,9 @@ class Payroll {
                     'substitute_pay' => $substitutePay,
                     'total_ot_hours' => $totalOtHours,
                     'ot_count' => $otCount,
+                    'total_slots' => $totalSlots,
+                    'hourly_rate' => $hourlyRate,
+                    'salary_by_slots' => $salaryBySlots,
                     'late_count' => $lateCount,
                     'total_late_minutes' => $totalLateMinutes,
                     'standard_work_days' => $empStdDays,
@@ -1121,6 +1154,7 @@ class Payroll {
             $uniformFee = ($month === 11) ? (float)($r['uniform_fee'] ?? 0) : 0.0;
             $totalIncome = (float)$r['salary_by_days']
                          + $subPay
+                         + (float)($r['salary_by_slots'] ?? 0)
                          + (float)($r['ot_pay'] ?? 0)
                          + (float)($r['boarding_pay'] ?? 0)
                          + (float)($r['attendance_allowance'] ?? 0)
@@ -1173,6 +1207,7 @@ class Payroll {
             if ($uFee > 0) {
                 $expTotal = (float)($r['salary_by_days'] ?? 0)
                           + (float)($r['substitute_pay'] ?? 0)
+                          + (float)($r['salary_by_slots'] ?? 0)
                           + (float)($r['ot_pay'] ?? 0)
                           + (float)($r['boarding_pay'] ?? 0)
                           + (float)($r['attendance_allowance'] ?? 0)
@@ -1430,6 +1465,7 @@ class Payroll {
             return $this->calculateMonth($branchId, $salaryType, $month, $year);
         }
         $sql = "SELECT p.*, e.branch_id, e.employee_code, e.full_name, e.position, e.salary_type,
+                       e.has_hourly_work,
                        e.start_date,
                        p.probation_end_date AS saved_probation_end_date,
                        COALESCE(p.probation_end_date, e.probation_end_date) AS probation_end_date,
@@ -1552,7 +1588,25 @@ class Payroll {
             $note = $d['note'] ?? '';
             $directorReview = $d['director_review'] ?? '';
 
-            $totalIncome = $salaryByDays + $substitutePay + $otPay + $boardPay + $attAllowance + $effBonus + $lunchPay + $travelAllowance + $bonus + $uniformFee + $customSums['add'];
+            // Phần Lương Giờ (90p/ca) cho nhân sự vừa Lương cứng vừa Lương giờ
+            $isDual = !empty($emp['has_hourly_work'])
+                   || (isset($d['total_slots']) && (float)str_replace(',', '.', (string)$d['total_slots']) > 0)
+                   || (isset($d['salary_by_slots']) && (float)$d['salary_by_slots'] > 0);
+            $totalSlots = 0.0;
+            $hourlyRate = 0.0;
+            $salaryBySlots = 0.0;
+            if ($isDual) {
+                $rawSlots = isset($d['total_slots']) ? str_replace(',', '.', (string)$d['total_slots']) : '0';
+                $totalSlots = max(0.0, round((float)$rawSlots, 2));
+                $hourlyRate = (isset($d['hourly_rate']) && (float)$d['hourly_rate'] > 0)
+                    ? (float)$d['hourly_rate']
+                    : ((float)($emp['hourly_rate'] ?? 0) > 0 ? (float)$emp['hourly_rate'] : 150000.0);
+                $salaryBySlots = isset($d['salary_by_slots'])
+                    ? max(0.0, (float)$d['salary_by_slots'])
+                    : round($totalSlots * $hourlyRate);
+            }
+
+            $totalIncome = $salaryByDays + $substitutePay + $salaryBySlots + $otPay + $boardPay + $attAllowance + $effBonus + $lunchPay + $travelAllowance + $bonus + $uniformFee + $customSums['add'];
             $netSalary = max(0, $totalIncome - $deductions - $customSums['deduct']);
 
             $this->savePayrollRecord([
@@ -1563,7 +1617,7 @@ class Payroll {
                 'substitute_days' => $substituteDays,
                 'total_ot_hours' => $otHours,
                 'ot_count' => isset($d['ot_count']) ? (float)$d['ot_count'] : ($otHours > 0 ? round($otHours / 1.5, 1) : 0),
-                'total_slots' => 0,
+                'total_slots' => $totalSlots,
                 'total_boarding_days' => 0,
                 'late_count' => isset($d['late_count']) ? (int)$d['late_count'] : 0,
                 'total_late_minutes' => isset($d['total_late_minutes']) ? (int)$d['total_late_minutes'] : 0,
@@ -1574,10 +1628,11 @@ class Payroll {
                 'official_salary' => isset($d['official_salary']) ? (float)$d['official_salary'] : (float)($emp['official_salary'] ?? $baseSalary),
                 'probation_hourly_rate' => isset($d['probation_hourly_rate']) ? (float)$d['probation_hourly_rate'] : (float)($emp['probation_hourly_rate'] ?? 0),
                 'official_hourly_rate' => isset($d['official_hourly_rate']) ? (float)$d['official_hourly_rate'] : (float)($emp['official_hourly_rate'] ?? 0),
+                'hourly_rate' => $hourlyRate,
                 'salary_by_days' => $salaryByDays,
                 'substitute_pay' => $substitutePay,
                 'daily_salary_rate' => $dailySalaryRate,
-                'salary_by_slots' => 0,
+                'salary_by_slots' => $salaryBySlots,
                 'ot_pay' => $otPay,
                 'boarding_pay' => $boardPay,
                 'attendance_allowance' => $attAllowance,
@@ -1887,7 +1942,7 @@ class Payroll {
     public function getPayslip(int $empId, int $month, int $year): ?array {
         $stmt = $this->db->prepare("
             SELECT p.*, 
-                   e.branch_id, e.employee_code, e.full_name, e.position, e.salary_type, e.phone, e.time_frame,
+                   e.branch_id, e.employee_code, e.full_name, e.position, e.salary_type, e.has_hourly_work, e.phone, e.time_frame,
                    e.start_date,
                    p.probation_end_date AS saved_probation_end_date,
                    COALESCE(p.probation_end_date, e.probation_end_date) AS probation_end_date,

@@ -120,11 +120,14 @@ const excelExporter = {
 
     const S = this.styles;
     const isNov = parseInt(month, 10) === 11;
+    const showDualHourly = (dataList || []).some(it =>
+      it.has_hourly_work == 1 || parseFloat(it.total_slots || 0) > 0 || parseFloat(it.salary_by_slots || 0) > 0
+    );
     const customCols = this.collectCustomCols(dataList);
     const customAddCols = customCols.filter(c => c.type !== 'deduct');
     const customDeductCols = customCols.filter(c => c.type === 'deduct');
 
-    // Định nghĩa cột động (chỉ tháng 11 mới có thêm cột Dạy Thế (+×2) và Tiền Áo (+), cộng thêm các cột thành phần tùy chỉnh)
+    // Định nghĩa cột động (chỉ tháng 11 mới có thêm cột Dạy Thế (+×2) và Tiền Áo (+), cộng thêm cột Lương Giờ nếu có nhân sự làm kết hợp và các cột thành phần tùy chỉnh)
     const colDefs = [
       { key: 'stt', header: 'STT', width: 6, type: 'center' },
       { key: 'code', header: 'Mã GV', width: 12, type: 'code' },
@@ -135,6 +138,10 @@ const excelExporter = {
       { key: 'dailyRate', header: 'Lương / Ngày', width: 14, type: 'currency' },
       { key: 'daysX', header: 'Ngày Công (X)', width: 13, type: 'days' },
       { key: 'salaryDays', header: 'Lương Theo Công', width: 16, type: 'currency', sum: true },
+      ...(showDualHourly ? [
+        { key: 'dualSlots', header: 'Ca Giờ (90p)', width: 13, type: 'ot', sum: true, isDual: true },
+        { key: 'dualSlotPay', header: 'Lương Theo Giờ', width: 16, type: 'currency', sum: true, isDual: true }
+      ] : []),
       ...(isNov ? [{ key: 'subPay', header: 'Dạy Thế (+×2)', width: 15, type: 'bonus', sum: true }] : []),
       { key: 'otSlots', header: 'Số Ca TC', width: 11, type: 'ot', sum: true },
       { key: 'otPay', header: 'Tiền Tăng Ca', width: 14, type: 'currency', sum: true },
@@ -207,6 +214,7 @@ const excelExporter = {
       cell.font = { name: S.fontFamily, size: 10, bold: true, color: { argb: S.colors.white } };
       let hdrColor = S.colors.primaryNavy;
       if (col.type === 'net') hdrColor = S.colors.accentGreen;
+      else if (col.isDual) hdrColor = 'FF4338CA';
       else if (col.key === 'uniformFee' || col.key === 'subPay') hdrColor = 'FF047857';
       else if (col.isCustom) hdrColor = col.type === 'deduct' ? 'FFBE123C' : 'FF5B21B6';
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: hdrColor } };
@@ -228,6 +236,8 @@ const excelExporter = {
       const dailyRate = parseFloat(item.daily_salary_rate || 0) || (stdDays > 0 ? Math.round(baseSalary / stdDays) : 0);
       const daysX = parseFloat(item.total_days_x || 0);
       const salaryByDays = parseFloat(item.salary_by_days || 0);
+      const dualSlots = parseFloat(item.total_slots || 0);
+      const dualSlotPay = parseFloat(item.salary_by_slots || 0);
       const subPay = isNov ? parseFloat(item.substitute_pay || 0) : 0;
       const otHours = parseFloat(item.total_ot_hours || 0);
       const otSlots = parseFloat(item.ot_count || (otHours > 0 ? (otHours / 1.5) : 0));
@@ -242,7 +252,7 @@ const excelExporter = {
       const empCustomItems = this.parseCustomItems(item);
       const customAddSum = empCustomItems.filter(x => x.type !== 'deduct').reduce((s, x) => s + x.amount, 0);
       const customDeductSum = empCustomItems.filter(x => x.type === 'deduct').reduce((s, x) => s + x.amount, 0);
-      const totalIncome = parseFloat(item.total_income || (salaryByDays + subPay + otPay + boardPay + attPay + effPay + lunchPay + travelPay + bonus + uniformFee + customAddSum));
+      const totalIncome = parseFloat(item.total_income || (salaryByDays + dualSlotPay + subPay + otPay + boardPay + attPay + effPay + lunchPay + travelPay + bonus + uniformFee + customAddSum));
       const deductions = parseFloat(item.deductions || 0);
       const netSalary = parseFloat(item.net_salary || Math.max(0, totalIncome - deductions - customDeductSum));
       let directorReview = item.director_review || item.note || '';
@@ -261,6 +271,8 @@ const excelExporter = {
         dailyRate: dailyRate,
         daysX: daysX,
         salaryDays: salaryByDays,
+        dualSlots: dualSlots > 0 ? dualSlots : 0,
+        dualSlotPay: dualSlotPay,
         subPay: subPay,
         otSlots: otSlots > 0 ? otSlots : 0,
         otPay: otPay,

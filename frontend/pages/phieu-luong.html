@@ -785,14 +785,14 @@
               </tr>
               <!-- 7. SỐ CA -->
               <tr>
-                <td class="excel-col-label">Số ca</td>
+                <td class="excel-col-label" id="lbl-slip-slots">Số ca</td>
                 <td class="excel-col-val">
                   <input type="number" step="any" class="slip-cell-input" id="inp-slots" value="0" onfocus="this.select()" oninput="onSlipSlotsInput();">
                 </td>
               </tr>
               <!-- 7b. ĐƠN GIÁ 1 CA -->
               <tr id="row-slot-rate">
-                <td class="excel-col-label">Đơn giá 1 ca</td>
+                <td class="excel-col-label" id="lbl-slip-slot-rate">Đơn giá 1 ca</td>
                 <td class="excel-col-val">
                   <input type="text" class="slip-cell-input" id="inp-slot-rate" value="0 đ" onfocus="onSlipSlotRateFocus(this)" onblur="onSlipSlotRateBlur(this)" oninput="onSlipSlotRateInput();" style="color: #1D4ED8; font-weight: 600;">
                 </td>
@@ -879,9 +879,9 @@
                   </div>
                 </td>
               </tr>
-              <!-- 8. SỐ TIỀN (TIỀN CA / TĂNG CA) -->
+              <!-- 8. SỐ TIỀN (TIỀN CA / TĂNG CA / LƯƠNG GIỜ) -->
               <tr>
-                <td class="excel-col-label">Số tiền</td>
+                <td class="excel-col-label" id="lbl-slip-slot-money">Số tiền</td>
                 <td class="excel-col-val">
                   <input type="text" class="slip-cell-input" id="inp-slot-money" value="0 đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();">
                 </td>
@@ -1224,6 +1224,30 @@
       }
     }
 
+    // Nhận diện nhân sự làm kết hợp vừa Lương cứng vừa Lương giờ (has_hourly_work = 1)
+    function isDualFixedHourly(emp, d) {
+      const st = emp ? emp.salary_type : d?.salary_type;
+      if (st !== 'FIXED') return false;
+      return Boolean(
+        (emp && emp.has_hourly_work == 1) ||
+        (d && d.has_hourly_work == 1) ||
+        (d && (parseFloat(d.total_slots || 0) > 0 || parseFloat(d.salary_by_slots || 0) > 0))
+      );
+    }
+
+    function updateSlipSlotLabels(isDual) {
+      const lblSlots = document.getElementById('lbl-slip-slots');
+      const lblRate = document.getElementById('lbl-slip-slot-rate');
+      const lblMoney = document.getElementById('lbl-slip-slot-money');
+      if (lblSlots) {
+        lblSlots.innerHTML = isDual
+          ? '<div>Số ca giờ (90p)</div><div style="font-size:10.5px; color:#4338CA; font-weight:normal;">17:30 – 19:00 • 90p/ca</div>'
+          : 'Số ca';
+      }
+      if (lblRate) lblRate.textContent = isDual ? 'Đơn giá 1 ca giờ' : 'Đơn giá 1 ca';
+      if (lblMoney) lblMoney.textContent = isDual ? 'Tiền lương giờ' : 'Số tiền';
+    }
+
     // Xác định Ngày công chuẩn của đúng tháng/năm đang xem (ưu tiên số đã lưu trong monthly_payroll của tháng đó, nếu chưa có thì tự tính theo lịch tháng)
     function getCurrentSlipStdDays(emp, slipData) {
       const savedMonthly = slipData ? parseFloat(slipData.standard_work_days || 0) : 0;
@@ -1446,6 +1470,8 @@
       const daysX = parseFloat(d.total_days_x !== undefined ? d.total_days_x : stdDays);
 
       const isFixed = (emp ? emp.salary_type : d.salary_type) === 'FIXED';
+      const isDual = isDualFixedHourly(emp, d);
+      updateSlipSlotLabels(isDual);
       document.getElementById('inp-base-salary').value = formatMoney(baseSalary);
       const rowStdDays = document.getElementById('row-std-days');
       const inpStdDays = document.getElementById('inp-std-days');
@@ -1468,10 +1494,10 @@
       if (document.getElementById('inp-sub-days')) document.getElementById('inp-sub-days').value = showSub ? subDays : 0;
       if (document.getElementById('inp-sub-pay')) document.getElementById('inp-sub-pay').value = formatMoney(showSub ? subPay : 0) + ' đ';
 
-      const slots = isFixed 
+      const slots = (isFixed && !isDual)
         ? parseFloat(d.ot_count || (d.total_ot_hours > 0 ? (d.total_ot_hours / 1.5) : 0)) 
         : parseFloat(d.total_slots || 0);
-      const slotMoney = parseFloat(isFixed ? (d.ot_pay || 0) : (d.salary_by_slots || 0));
+      const slotMoney = parseFloat((isFixed && !isDual) ? (d.ot_pay || 0) : (d.salary_by_slots || 0));
       document.getElementById('inp-slots').value = slots;
       document.getElementById('inp-slot-money').value = formatMoney(slotMoney) + ' đ';
 
@@ -1598,7 +1624,12 @@
       } else {
         if (rowBreakdown) rowBreakdown.style.display = 'none';
         let slotRate = 120000;
-        if (!isFixed && parseFloat(d.saved_hourly_rate || 0) > 0) {
+        if (isDual) {
+          slotRate = parseFloat(d.saved_hourly_rate || 0)
+            || parseFloat(d.hourly_rate || 0)
+            || parseFloat(emp ? emp.hourly_rate : 0)
+            || 150000;
+        } else if (!isFixed && parseFloat(d.saved_hourly_rate || 0) > 0) {
           slotRate = parseFloat(d.saved_hourly_rate);
         } else if (slots > 0 && slotMoney > 0) {
           slotRate = Math.round(slotMoney / slots);
@@ -1861,12 +1892,30 @@
       if (!rowProb || !boxProb) return;
 
       if (isFixed) {
+        const isDual = isDualFixedHourly(emp, d);
         const probSal = parseFloat(d?.probation_salary || emp?.probation_salary || 0);
         const offSal = parseFloat(d?.official_salary || emp?.official_salary || (d?.base_salary || emp?.base_salary || 0));
         const probH = parseFloat(d?.probation_hourly_rate || emp?.probation_hourly_rate || 0);
         const offH = parseFloat(d?.official_hourly_rate || emp?.official_hourly_rate || 0);
 
-        if (probSal > 0) {
+        if (isDual) {
+          const dualRate = parseFloat(d?.saved_hourly_rate || d?.hourly_rate || emp?.hourly_rate || 150000) || 150000;
+          const baseSalDisp = parseFloat(d?.base_salary || emp?.base_salary || 0);
+          rowProb.style.display = '';
+          boxProb.innerHTML = `
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 4px;">
+              <span style="background: #ECFDF5; color: #065F46; font-size: 11px; padding: 3px 8px; border-radius: 4px; font-weight: 700; border: 1px solid #A7F3D0;">
+                ✓ Lương cứng: ${formatMoney(baseSalDisp)} đ/tháng
+              </span>
+              <span style="background: #EEF2FF; color: #3730A3; font-size: 11px; padding: 3px 8px; border-radius: 4px; font-weight: 700; border: 1px solid #A5B4FC;">
+                ⏱️ Lương giờ: ${formatMoney(dualRate)} đ/ca (90p · 17:30 – 19:00)
+              </span>
+            </div>
+            <div style="font-size: 11px; color: #475569; font-style: italic; line-height: 1.4;">
+              * Phiếu lương gộp đồng thời cả Lương cứng tháng và Lương theo giờ (90 phút/ca).
+            </div>
+          `;
+        } else if (probSal > 0) {
           rowProb.style.display = '';
           let caNote = '';
           if (probH > 0 && offH > 0) {
@@ -1964,6 +2013,8 @@
       const hasLunch = emp.has_lunch_allowance == 1;
 
       const isFixed = emp.salary_type === 'FIXED';
+      const isDual = isDualFixedHourly(emp, null);
+      updateSlipSlotLabels(isDual);
       const isCoNgoc = emp.id == 11 || (emp.employee_code === 'GV010' && (emp.full_name || '').includes('Ngọc')) || (emp.full_name || '').toLowerCase().includes('mỹ ngọc');
 
       const rowStdDays = document.getElementById('row-std-days');
@@ -1983,7 +2034,7 @@
 
       let slotRate = 120000;
       if (isFixed) {
-        slotRate = parseFloat(emp.overtime_rate || 120000);
+        slotRate = isDual ? (parseFloat(emp.hourly_rate || 150000) || 150000) : parseFloat(emp.overtime_rate || 120000);
         document.getElementById('inp-base-salary').value = formatMoney(baseSalary);
         document.getElementById('inp-base-salary').readOnly = false;
         document.getElementById('inp-base-salary').style.color = '#0F172A';
@@ -2271,6 +2322,11 @@
 
       const hasDiffRatesVisible = !isFixed && document.getElementById('row-slot-breakdown')?.style.display !== 'none' && Boolean(document.getElementById('inp-diff-m-slots'));
 
+      const isDual = isDualFixedHourly(emp, currentSlipData);
+      const preservedOtCount = isDual ? parseFloat(currentSlipData?.ot_count || 0) : 0;
+      const preservedOtHours = isDual ? parseFloat(currentSlipData?.total_ot_hours || 0) : 0;
+      const preservedOtPay = isDual ? parseFloat(currentSlipData?.ot_pay || 0) : 0;
+
       const payload = {
         employee_id: currentEmpId,
         month: currentMonth,
@@ -2288,12 +2344,12 @@
         salary_by_days: salaryByDays,
         substitute_days: isFixed ? subDays : 0,
         substitute_pay: isFixed ? subPay : 0,
-        total_slots: !isFixed ? slots : 0,
-        salary_by_slots: !isFixed ? slotMoney : 0,
+        total_slots: (!isFixed || isDual) ? slots : 0,
+        salary_by_slots: (!isFixed || isDual) ? slotMoney : 0,
         total_boarding_days: !isFixed ? totalBoardingDays : 0,
-        ot_count: isFixed ? slots : 0,
-        total_ot_hours: isFixed ? slots * 1.5 : 0,
-        ot_pay: isFixed ? slotMoney : 0,
+        ot_count: (isFixed && !isDual) ? slots : preservedOtCount,
+        total_ot_hours: (isFixed && !isDual) ? slots * 1.5 : preservedOtHours,
+        ot_pay: (isFixed && !isDual) ? slotMoney : preservedOtPay,
         boarding_pay: boardPay,
         attendance_allowance: att,
         efficiency_bonus: eff,
@@ -2425,9 +2481,12 @@
       ];
 
       if (isFixed) {
+        const isDualExp = isDualFixedHourly(emp, currentSlipData);
         const expStdDays = parseFloat(document.getElementById('inp-std-days')?.value || '0') || getCurrentSlipStdDays(emp, currentSlipData);
         rowsData.push(['Lương cơ bản', baseSalary, 'currency-plain']);
-        if (probSal > 0) {
+        if (isDualExp) {
+          rowsData.push(['Chế độ lương', `Lương cứng + Lương giờ (${formatMoney(slotRate || 150000)} đ/ca 90p · 17:30-19:00)`, 'text']);
+        } else if (probSal > 0) {
           rowsData.push(['Thử việc & Chính thức', `TV: ${formatMoney(probSal)} đ | CT: ${formatMoney(offSal)} đ`, 'text']);
         }
         rowsData.push(
@@ -2443,11 +2502,19 @@
             ['Tiền dạy thế (+1×)', expSubPay, 'currency']
           );
         }
-        rowsData.push(['Số ca', slots, 'number']);
-        if (slots > 0) {
-          rowsData.push(['Đơn giá 1 ca', slotRate, 'currency']);
+        if (isDualExp) {
+          rowsData.push(
+            ['Số ca giờ (90p · 17:30-19:00)', slots, 'number'],
+            ['Đơn giá 1 ca giờ', slotRate, 'currency'],
+            ['Tiền lương giờ', slotMoney, 'currency']
+          );
+        } else {
+          rowsData.push(['Số ca', slots, 'number']);
+          if (slots > 0) {
+            rowsData.push(['Đơn giá 1 ca', slotRate, 'currency']);
+          }
+          rowsData.push(['Số tiền', slotMoney, 'currency']);
         }
-        rowsData.push(['Số tiền', slotMoney, 'currency']);
       } else {
         const hasDiffRatesExp = document.getElementById('row-slot-breakdown')?.style.display !== 'none' && Boolean(document.getElementById('inp-diff-m-slots'));
         const hasProbSplit = Boolean(currentSlipData && currentSlipData.has_probation_split);

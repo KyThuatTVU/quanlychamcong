@@ -139,6 +139,54 @@ class WorkDaysHelper {
     }
 
     /**
+     * Cộng thêm đúng 1 tháng vào ngày YYYY-MM-DD (giữ nguyên số ngày, kẹp về cuối tháng nếu tháng sau ngắn hơn).
+     * VD: 2026-10-19 -> 2026-11-19; 2026-01-31 -> 2026-02-28
+     */
+    public static function addOneMonth(string $dateStr): ?string {
+        $dateStr = trim($dateStr);
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $dateStr, $m)) {
+            return null;
+        }
+        $y = (int)$m[1];
+        $mo = (int)$m[2] + 1;
+        $d = (int)$m[3];
+        if ($mo > 12) {
+            $mo = 1;
+            $y++;
+        }
+        $maxDay = (int)date('t', mktime(0, 0, 0, $mo, 1, $y));
+        return sprintf('%04d-%02d-%02d', $y, $mo, min($d, $maxDay));
+    }
+
+    /**
+     * Đếm số ngày làm việc theo lịch trong khoảng [fromDate .. toDate] cho nhân viên (dùng khi nhân sự online/khoán có tách thử việc -> chính thức)
+     */
+    public static function countWorkDaysInRange(array $emp, string $fromDate, string $toDate): float {
+        $tsFrom = strtotime($fromDate);
+        $tsTo = strtotime($toDate);
+        if ($tsFrom === false || $tsTo === false || $tsTo < $tsFrom) {
+            return 0.0;
+        }
+        $mode = self::inferMode($emp);
+        $count = 0.0;
+        for ($ts = $tsFrom; $ts <= $tsTo; $ts += 86400) {
+            $dow = (int)date('N', $ts); // 1=Mon ... 6=Sat, 7=Sun
+            if ($dow === 7) {
+                continue;
+            }
+            if ($dow === 6) {
+                if ($mode === self::MODE_AUTO_OFF_SAT_SUN) continue;
+                if ($mode === self::MODE_AUTO_HALF_SAT) {
+                    $count += 0.5;
+                    continue;
+                }
+            }
+            $count += 1.0;
+        }
+        return round($count, 1);
+    }
+
+    /**
      * Kiểm tra ký hiệu có kèm tăng ca / ca tối
      */
     public static function hasOtSymbol(string $sym): bool {

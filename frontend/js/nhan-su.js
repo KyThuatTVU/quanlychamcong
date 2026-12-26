@@ -5,6 +5,162 @@
 let currentBranchId = 1;
 let currentSalaryTypeFilter = '';
 let allEmployees = [];
+let probEndDateManuallyEdited = false;
+
+function addOneMonthStr(dateStr) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}/.test(dateStr)) return '';
+  const parts = dateStr.split('-').map(Number);
+  let y = parts[0];
+  let m = parts[1] + 1;
+  const d = parts[2];
+  if (m > 12) { m = 1; y += 1; }
+  const maxDay = new Date(y, m, 0).getDate();
+  const clampedD = Math.min(d, maxDay);
+  return `${y}-${String(m).padStart(2, '0')}-${String(clampedD).padStart(2, '0')}`;
+}
+
+function addOneDayStr(dateStr) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}/.test(dateStr)) return '';
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + 1);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
+function getActiveProbEndDateInput() {
+  const type = document.getElementById('emp-form-salary-type')?.value || 'FIXED';
+  return document.getElementById(type === 'HOURLY' ? 'emp-form-probation-end-date' : 'emp-form-fixed-probation-end-date');
+}
+
+function syncBothProbEndDateInputs(val) {
+  const elH = document.getElementById('emp-form-probation-end-date');
+  const elF = document.getElementById('emp-form-fixed-probation-end-date');
+  if (elH) elH.value = val || '';
+  if (elF) elF.value = val || '';
+}
+
+window.onEmpStartDateChange = function() {
+  const startDate = document.getElementById('emp-form-start-date')?.value || '';
+  if (startDate && !probEndDateManuallyEdited) {
+    const autoEnd = addOneMonthStr(startDate);
+    // Chỉ tự điền vào ô nếu đã có lương thử việc/chính thức khác nhau hoặc người dùng chọn ngày vào làm mới
+    const type = document.getElementById('emp-form-salary-type')?.value || 'FIXED';
+    const hasProb = type === 'HOURLY'
+      ? (parseFloat(document.getElementById('emp-form-probation-hourly-rate')?.value || '0') > 0 || parseFloat(document.getElementById('emp-form-probation-boarding-rate')?.value || '0') > 0)
+      : (parseFloat(document.getElementById('emp-form-probation-salary')?.value || '0') > 0);
+    if (hasProb) {
+      syncBothProbEndDateInputs(autoEnd);
+    }
+  }
+  updateEmpProbationPreview();
+};
+
+window.onEmpProbationEndDateManualChange = function(sourceType) {
+  const srcEl = document.getElementById(sourceType === 'HOURLY' ? 'emp-form-probation-end-date' : 'emp-form-fixed-probation-end-date');
+  const val = srcEl?.value || '';
+  probEndDateManuallyEdited = Boolean(val);
+  syncBothProbEndDateInputs(val);
+  updateEmpProbationPreview();
+};
+
+window.onEmployeeProbationInputChange = function() {
+  const startDate = document.getElementById('emp-form-start-date')?.value || '';
+  const type = document.getElementById('emp-form-salary-type')?.value || 'FIXED';
+
+  if (type === 'HOURLY') {
+    const pHR = parseFloat(document.getElementById('emp-form-probation-hourly-rate')?.value || '0') || 0;
+    const oHR = parseFloat(document.getElementById('emp-form-official-hourly-rate')?.value || '0') || 0;
+    const pBR = parseFloat(document.getElementById('emp-form-probation-boarding-rate')?.value || '0') || 0;
+    const oBR = parseFloat(document.getElementById('emp-form-official-boarding-rate')?.value || '0') || 0;
+    const hasDiff = (pHR > 0 && oHR > 0 && Math.abs(pHR - oHR) > 0.01)
+                 || (pBR > 0 && oBR > 0 && Math.abs(pBR - oBR) > 0.01);
+    if (hasDiff && startDate && !probEndDateManuallyEdited) {
+      syncBothProbEndDateInputs(addOneMonthStr(startDate));
+    }
+  } else {
+    const pSal = parseFloat(document.getElementById('emp-form-probation-salary')?.value || '0') || 0;
+    const oSal = parseFloat(document.getElementById('emp-form-official-salary')?.value || '0') || 0;
+    const baseEl = document.getElementById('emp-form-base-salary');
+    if (oSal > 0 && baseEl && (!baseEl.value || parseFloat(baseEl.value) === 0)) {
+      baseEl.value = oSal;
+      calcEmpDailyRateLive();
+    }
+    const hasDiff = pSal > 0 && oSal > 0 && Math.abs(pSal - oSal) > 0.01;
+    if (hasDiff && startDate && !probEndDateManuallyEdited) {
+      syncBothProbEndDateInputs(addOneMonthStr(startDate));
+    }
+  }
+  updateEmpProbationPreview();
+};
+
+function updateEmpProbationPreview() {
+  const type = document.getElementById('emp-form-salary-type')?.value || 'FIXED';
+  const startDate = document.getElementById('emp-form-start-date')?.value || '';
+  const probEnd = (getActiveProbEndDateInput()?.value || '') || (startDate ? addOneMonthStr(startDate) : '');
+
+  const fixedBox = document.getElementById('emp-fixed-probation-preview');
+  const hourlyBox = document.getElementById('emp-hourly-probation-preview');
+
+  if (type === 'HOURLY') {
+    if (fixedBox) fixedBox.style.display = 'none';
+    if (!hourlyBox) return;
+    const pHR = parseFloat(document.getElementById('emp-form-probation-hourly-rate')?.value || '0') || 0;
+    const oHR = parseFloat(document.getElementById('emp-form-official-hourly-rate')?.value || '0') || 0;
+    const pBR = parseFloat(document.getElementById('emp-form-probation-boarding-rate')?.value || '0') || 0;
+    const oBR = parseFloat(document.getElementById('emp-form-official-boarding-rate')?.value || '0') || 0;
+    const hasDiff = (pHR > 0 && oHR > 0 && Math.abs(pHR - oHR) > 0.01)
+                 || (pBR > 0 && oBR > 0 && Math.abs(pBR - oBR) > 0.01);
+
+    if (hasDiff && probEnd) {
+      const offStart = addOneDayStr(probEnd);
+      const [ey, em] = probEnd.split('-').map(Number);
+      const lastDayM = new Date(ey, em, 0).getDate();
+      const monthEndStr = `${ey}-${String(em).padStart(2, '0')}-${String(lastDayM).padStart(2, '0')}`;
+      const probPeriodStart = (startDate && startDate > `${ey}-${String(em).padStart(2, '0')}-01` && startDate <= probEnd)
+        ? utils.formatDate(startDate)
+        : `01/${String(em).padStart(2, '0')}/${ey}`;
+      const pBtTxt = pBR > 0 ? ` + BT ${utils.formatCurrency(pBR)}/buổi` : '';
+      const oBtTxt = oBR > 0 ? ` + BT ${utils.formatCurrency(oBR)}/buổi` : '';
+      hourlyBox.style.display = 'block';
+      hourlyBox.innerHTML = `
+        <strong>✨ Tự động tách 2 bảng lương Tháng ${em}/${ey}:</strong><br>
+        • <strong>Bảng 1 (Thử việc ${probPeriodStart} → ${utils.formatDate(probEnd)}):</strong> ${utils.formatCurrency(pHR)}/ca${pBtTxt}<br>
+        • <strong>Bảng 2 (Chính thức ${utils.formatDate(offStart)} → ${utils.formatDate(monthEndStr)}):</strong> ${utils.formatCurrency(oHR)}/ca${oBtTxt}
+      `;
+    } else if (hasDiff && !startDate) {
+      hourlyBox.style.display = 'block';
+      hourlyBox.innerHTML = `💡 Hãy chọn <strong>Ngày vào làm</strong> ở mục 1 — hệ thống sẽ tự tính ngày kết thúc thử việc (+1 tháng) và tự chia 2 bảng lương.`;
+    } else {
+      hourlyBox.style.display = 'none';
+    }
+  } else {
+    if (hourlyBox) hourlyBox.style.display = 'none';
+    if (!fixedBox) return;
+    const pSal = parseFloat(document.getElementById('emp-form-probation-salary')?.value || '0') || 0;
+    const oSal = parseFloat(document.getElementById('emp-form-official-salary')?.value || '0') || 0;
+    const hasDiff = pSal > 0 && oSal > 0 && Math.abs(pSal - oSal) > 0.01;
+
+    if (hasDiff && probEnd) {
+      const offStart = addOneDayStr(probEnd);
+      const [ey, em] = probEnd.split('-').map(Number);
+      const lastDayM = new Date(ey, em, 0).getDate();
+      const monthEndStr = `${ey}-${String(em).padStart(2, '0')}-${String(lastDayM).padStart(2, '0')}`;
+      const probPeriodStart = (startDate && startDate > `${ey}-${String(em).padStart(2, '0')}-01` && startDate <= probEnd)
+        ? utils.formatDate(startDate)
+        : `01/${String(em).padStart(2, '0')}/${ey}`;
+      fixedBox.style.display = 'block';
+      fixedBox.innerHTML = `
+        <strong>✨ Tự động tách 2 bảng lương Tháng ${em}/${ey}:</strong><br>
+        • <strong>Bảng 1 (Thử việc ${probPeriodStart} → ${utils.formatDate(probEnd)}):</strong> mức ${utils.formatCurrency(pSal)}/tháng<br>
+        • <strong>Bảng 2 (Chính thức ${utils.formatDate(offStart)} → ${utils.formatDate(monthEndStr)}):</strong> mức ${utils.formatCurrency(oSal)}/tháng
+      `;
+    } else if (hasDiff && !startDate) {
+      fixedBox.style.display = 'block';
+      fixedBox.innerHTML = `💡 Hãy chọn <strong>Ngày vào làm</strong> ở mục 1 — hệ thống sẽ tự tính ngày kết thúc thử việc (+1 tháng) và tự chia 2 bảng lương.`;
+    } else {
+      fixedBox.style.display = 'none';
+    }
+  }
+}
 
 function normalizeTime24(raw) {
   if (!raw) return '';
@@ -157,11 +313,17 @@ function filterAndRender(searchTerm = '') {
   tbody.innerHTML = list.map((emp, index) => {
     const isFixed = emp.salary_type === 'FIXED';
     const isDual = isFixed && emp.has_hourly_work == 1;
+    const bBaseSal = !isFixed ? parseFloat(emp.boarding_base_salary || 0) : 0;
+    const bFlatRate = !isFixed ? parseFloat(emp.boarding_allowance || 0) : 0;
+    const hasExtShifts = !isFixed && (emp.has_extended_shifts == 1 || bBaseSal > 0 || bFlatRate > 0);
     const typeBadge = isDual
       ? `<span class="badge" style="background: #EEF2FF; color: #3730A3; border: 1px solid #A5B4FC; font-weight: 700;">Lương cứng + Giờ</span>`
       : (isFixed 
           ? `<span class="badge badge-success">Lương cứng</span>` 
-          : `<span class="badge badge-warning">Lương theo giờ</span>`);
+          : `<div style="display:flex; flex-direction:column; gap:3px; align-items:flex-start;">
+               <span class="badge badge-warning">Lương theo giờ</span>
+               ${hasExtShifts ? `<span class="badge" style="background:#ECFDF5; color:#065F46; border:1px solid #6EE7B7; font-size:10.5px; font-weight:700;">🔄 Mở rộng ca${(bBaseSal > 0 || bFlatRate > 0) ? ' + BT' : ''}</span>` : ''}
+             </div>`);
     
     const nowRef = new Date();
     const curM = nowRef.getMonth() + 1;
@@ -186,14 +348,51 @@ function filterAndRender(searchTerm = '') {
       `;
     }
 
+    if (!isFixed) {
+      const bRate = parseFloat(emp.boarding_allowance || 0);
+      const mRate = parseFloat(emp.morning_rate || 0);
+      const eRate = parseFloat(emp.evening_rate || 0);
+      if (mRate > 0 && eRate > 0 && Math.abs(mRate - eRate) > 1) {
+        salaryDisplay += `
+          <div style="margin-top: 3px;">
+            <span style="background: #EFF6FF; color: #1D4ED8; font-size: 10px; padding: 1px 5px; border-radius: 3px; font-weight: 600; border: 1px solid #BFDBFE;">
+              ☀️ ${Math.round(mRate / 1000)}k | 🌙 ${Math.round(eRate / 1000)}k
+            </span>
+          </div>
+        `;
+      }
+      if (bBaseSal > 0) {
+        const bStdDays = utils.calcStandardWorkDays(emp, curM, curY, 26);
+        const bDaily = bStdDays > 0 ? Math.round(bBaseSal / bStdDays) : 0;
+        salaryDisplay += `
+          <div style="margin-top: 3px;">
+            <span style="background: #ECFDF5; color: #065F46; font-size: 10.5px; padding: 1px 5px; border-radius: 3px; font-weight: 700; border: 1px solid #6EE7B7;" title="Lương chuẩn Bán trú ${utils.formatCurrency(bBaseSal)} ÷ ${bStdDays} ngày chuẩn T${curM} = ${utils.formatCurrency(bDaily)}/ngày">
+              🍱 BT chuẩn: ${utils.formatCurrency(bBaseSal)}/th (${Math.round(bDaily / 1000)}k/ng)
+            </span>
+          </div>
+        `;
+      } else if (bRate > 0) {
+        salaryDisplay += `
+          <div style="margin-top: 3px;">
+            <span style="background: #ECFDF5; color: #065F46; font-size: 10.5px; padding: 1px 5px; border-radius: 3px; font-weight: 700; border: 1px solid #6EE7B7;">
+              🍱 Bán trú: ${utils.formatCurrency(bRate)}/buổi
+            </span>
+          </div>
+        `;
+      }
+    }
+
+    const effProbEnd = emp.probation_end_date || (emp.start_date ? addOneMonthStr(emp.start_date) : '');
+    const effOffStart = effProbEnd ? addOneDayStr(effProbEnd) : '';
+
     if (isFixed && parseFloat(emp.probation_salary || 0) > 0) {
       salaryDisplay += `
         <div style="margin-top: 3px; display: flex; flex-direction: column; gap: 2px;">
           <span style="background: #FEF3C7; color: #92400E; font-size: 10px; padding: 1px 4px; border-radius: 3px; font-weight: 600; text-align: left; border: 1px solid #FCD34D;">
-            ⏳ TV: ${utils.formatCurrency(emp.probation_salary)}
+            ⏳ TV: ${utils.formatCurrency(emp.probation_salary)}${effProbEnd ? ' (đến ' + utils.formatDate(effProbEnd) + ')' : ''}
           </span>
           <span style="background: #ECFDF5; color: #065F46; font-size: 10px; padding: 1px 4px; border-radius: 3px; font-weight: 600; text-align: left; border: 1px solid #A7F3D0;">
-            ✓ CT: ${utils.formatCurrency(emp.official_salary || emp.base_salary)}
+            ✓ CT: ${utils.formatCurrency(emp.official_salary || emp.base_salary)}${effOffStart ? ' (từ ' + utils.formatDate(effOffStart) + ')' : ''}
           </span>
         </div>
       `;
@@ -206,10 +405,10 @@ function filterAndRender(searchTerm = '') {
         salaryDisplay += `
           <div style="margin-top: 3px; display: flex; flex-direction: column; gap: 2px;">
             <span style="background: #FEF3C7; color: #92400E; font-size: 10px; padding: 1px 4px; border-radius: 3px; font-weight: 600; text-align: left; border: 1px solid #FCD34D;">
-              ⏳ TV: ${utils.formatCurrency(pHR)}/ca${pBR > 0 ? ' • BT ' + Math.round(pBR / 1000) + 'k' : ''}
+              ⏳ TV: ${utils.formatCurrency(pHR)}/ca${pBR > 0 ? ' • BT ' + Math.round(pBR / 1000) + 'k' : ''}${effProbEnd ? ' (đến ' + utils.formatDate(effProbEnd) + ')' : ''}
             </span>
             <span style="background: #ECFDF5; color: #065F46; font-size: 10px; padding: 1px 4px; border-radius: 3px; font-weight: 600; text-align: left; border: 1px solid #A7F3D0;">
-              ✓ CT: ${utils.formatCurrency(oHR)}/ca${oBR > 0 ? ' • BT ' + Math.round(oBR / 1000) + 'k' : ''}
+              ✓ CT: ${utils.formatCurrency(oHR)}/ca${oBR > 0 ? ' • BT ' + Math.round(oBR / 1000) + 'k' : ''}${effOffStart ? ' (từ ' + utils.formatDate(effOffStart) + ')' : ''}
             </span>
           </div>
         `;
@@ -309,11 +508,75 @@ function toggleSalaryFields(type) {
     if (fixedSection) fixedSection.style.display = 'none';
     if (hourlySection) hourlySection.style.display = 'block';
   }
+  updateEmpProbationPreview();
 }
 
 window.toggleFixedHourlyRateBox = function(checked) {
   const box = document.getElementById('emp-fixed-hourly-rate-box');
   if (box) box.style.display = checked ? 'block' : 'none';
+};
+
+window.toggleHourlyExtendedBox = function(checked) {
+  const box = document.getElementById('emp-hourly-extended-box');
+  if (box) box.style.display = checked ? 'block' : 'none';
+};
+
+window.setEmpBoardingBaseSalary = function(amount) {
+  const inp = document.getElementById('emp-form-boarding-base-salary');
+  if (inp) {
+    inp.value = amount > 0 ? amount : '';
+    if (amount > 0) {
+      const flatInp = document.getElementById('emp-form-hourly-board-rate');
+      if (flatInp) flatInp.value = '0';
+    }
+    calcHourlyBoardDailyLive();
+  }
+};
+
+window.setEmpHourlyBoardRate = function(amount) {
+  const inp = document.getElementById('emp-form-hourly-board-rate');
+  if (inp) {
+    inp.value = amount;
+    if (amount > 0) {
+      const baseInp = document.getElementById('emp-form-boarding-base-salary');
+      if (baseInp) baseInp.value = '';
+      calcHourlyBoardDailyLive();
+    }
+    onEmployeeProbationInputChange();
+  }
+};
+
+window.onHourlyStdModeChange = function() {
+  const modeEl = document.getElementById('emp-form-hourly-std-mode');
+  const daysEl = document.getElementById('emp-form-hourly-std-days');
+  if (!modeEl || !daysEl) return;
+  const mode = modeEl.value || 'AUTO_OFF_SUN';
+  const now = new Date();
+  const m = now.getMonth() + 1;
+  const y = now.getFullYear();
+  if (mode === 'FIXED') {
+    daysEl.readOnly = false;
+    daysEl.style.background = '';
+  } else {
+    daysEl.value = utils.calcStandardWorkDays(mode, m, y, 26);
+    daysEl.readOnly = true;
+    daysEl.style.background = '#F3F4F6';
+  }
+  calcHourlyBoardDailyLive();
+};
+
+window.calcHourlyBoardDailyLive = function() {
+  const base = parseFloat(document.getElementById('emp-form-boarding-base-salary')?.value || '0') || 0;
+  const stdDays = parseFloat(document.getElementById('emp-form-hourly-std-days')?.value || '26') || 26;
+  const previewEl = document.getElementById('emp-form-hourly-board-daily-preview');
+  if (!previewEl) return;
+  if (base > 0 && stdDays > 0) {
+    const perDay = Math.round(base / stdDays);
+    const now = new Date();
+    previewEl.textContent = `= ${utils.formatCurrency(perDay)}/ngày (T${now.getMonth() + 1})`;
+  } else {
+    previewEl.textContent = '';
+  }
 };
 
 function toggleAccountFields(show) {
@@ -377,7 +640,11 @@ function openAddModal() {
   document.getElementById('emp-form-salary-type').value = 'FIXED';
   
   // Fields lương cứng
+  probEndDateManuallyEdited = false;
   document.getElementById('emp-form-base-salary').value = '';
+  if (document.getElementById('emp-form-probation-salary')) document.getElementById('emp-form-probation-salary').value = '';
+  if (document.getElementById('emp-form-official-salary')) document.getElementById('emp-form-official-salary').value = '';
+  if (document.getElementById('emp-form-efficiency-bonus')) document.getElementById('emp-form-efficiency-bonus').value = '';
   if (document.getElementById('emp-form-std-mode')) {
     document.getElementById('emp-form-std-mode').value = 'AUTO_OFF_SUN';
   }
@@ -393,12 +660,19 @@ function openAddModal() {
 
   // Fields lương theo giờ
   if (document.getElementById('emp-form-hourly-rate')) document.getElementById('emp-form-hourly-rate').value = '120000';
+  if (document.getElementById('emp-form-has-extended-shifts')) document.getElementById('emp-form-has-extended-shifts').checked = false;
+  toggleHourlyExtendedBox(false);
+  if (document.getElementById('emp-form-boarding-base-salary')) document.getElementById('emp-form-boarding-base-salary').value = '';
+  if (document.getElementById('emp-form-hourly-std-mode')) document.getElementById('emp-form-hourly-std-mode').value = 'AUTO_OFF_SUN';
+  onHourlyStdModeChange();
   if (document.getElementById('emp-form-hourly-board-rate')) document.getElementById('emp-form-hourly-board-rate').value = '0';
+  if (document.getElementById('emp-form-morning-rate')) document.getElementById('emp-form-morning-rate').value = '';
+  if (document.getElementById('emp-form-evening-rate')) document.getElementById('emp-form-evening-rate').value = '';
   if (document.getElementById('emp-form-probation-hourly-rate')) document.getElementById('emp-form-probation-hourly-rate').value = '';
   if (document.getElementById('emp-form-official-hourly-rate')) document.getElementById('emp-form-official-hourly-rate').value = '';
   if (document.getElementById('emp-form-probation-boarding-rate')) document.getElementById('emp-form-probation-boarding-rate').value = '';
   if (document.getElementById('emp-form-official-boarding-rate')) document.getElementById('emp-form-official-boarding-rate').value = '';
-  if (document.getElementById('emp-form-probation-end-date')) document.getElementById('emp-form-probation-end-date').value = '';
+  syncBothProbEndDateInputs('');
   if (document.getElementById('emp-form-hourly-travel-rate')) document.getElementById('emp-form-hourly-travel-rate').value = '';
   if (document.getElementById('emp-form-hourly-att-rate')) document.getElementById('emp-form-hourly-att-rate').value = '0';
 
@@ -450,12 +724,24 @@ window.openEditModal = function(id) {
   
   if (emp.salary_type === 'HOURLY') {
     if (document.getElementById('emp-form-hourly-rate')) document.getElementById('emp-form-hourly-rate').value = emp.hourly_rate || 120000;
+    const empBoardBase = parseFloat(emp.boarding_base_salary || 0);
+    const hasExt = emp.has_extended_shifts == 1 || empBoardBase > 0 || parseFloat(emp.boarding_allowance || 0) > 0 || parseFloat(emp.morning_rate || 0) > 0;
+    if (document.getElementById('emp-form-has-extended-shifts')) document.getElementById('emp-form-has-extended-shifts').checked = hasExt;
+    toggleHourlyExtendedBox(hasExt);
+    if (document.getElementById('emp-form-boarding-base-salary')) document.getElementById('emp-form-boarding-base-salary').value = empBoardBase > 0 ? empBoardBase : '';
+    const hStdMode = empBoardBase > 0
+      ? utils.inferStdDaysMode(emp)
+      : ((emp.std_days_mode && emp.std_days_mode !== 'FIXED') ? emp.std_days_mode : 'AUTO_OFF_SUN');
+    if (document.getElementById('emp-form-hourly-std-mode')) document.getElementById('emp-form-hourly-std-mode').value = hStdMode;
+    if (document.getElementById('emp-form-hourly-std-days')) document.getElementById('emp-form-hourly-std-days').value = emp.standard_work_days || '26';
+    onHourlyStdModeChange();
     if (document.getElementById('emp-form-hourly-board-rate')) document.getElementById('emp-form-hourly-board-rate').value = emp.boarding_allowance || 0;
+    if (document.getElementById('emp-form-morning-rate')) document.getElementById('emp-form-morning-rate').value = parseFloat(emp.morning_rate || 0) > 0 ? emp.morning_rate : '';
+    if (document.getElementById('emp-form-evening-rate')) document.getElementById('emp-form-evening-rate').value = parseFloat(emp.evening_rate || 0) > 0 ? emp.evening_rate : '';
     if (document.getElementById('emp-form-probation-hourly-rate')) document.getElementById('emp-form-probation-hourly-rate').value = emp.probation_hourly_rate || '';
     if (document.getElementById('emp-form-official-hourly-rate')) document.getElementById('emp-form-official-hourly-rate').value = emp.official_hourly_rate || '';
     if (document.getElementById('emp-form-probation-boarding-rate')) document.getElementById('emp-form-probation-boarding-rate').value = emp.probation_boarding_rate || '';
     if (document.getElementById('emp-form-official-boarding-rate')) document.getElementById('emp-form-official-boarding-rate').value = emp.official_boarding_rate || '';
-    if (document.getElementById('emp-form-probation-end-date')) document.getElementById('emp-form-probation-end-date').value = emp.probation_end_date || '';
     if (document.getElementById('emp-form-hourly-travel-rate')) document.getElementById('emp-form-hourly-travel-rate').value = emp.travel_allowance || '';
     if (document.getElementById('emp-form-hourly-att-rate')) document.getElementById('emp-form-hourly-att-rate').value = '0';
   } else {
@@ -479,6 +765,12 @@ window.openEditModal = function(id) {
     if (document.getElementById('emp-form-fixed-hourly-rate')) document.getElementById('emp-form-fixed-hourly-rate').value = parseFloat(emp.hourly_rate || 0) > 0 ? emp.hourly_rate : 150000;
     toggleFixedHourlyRateBox(hasDualHourly);
   }
+
+  // Đồng bộ ngày kết thúc thử việc cho cả 2 hình thức (tự nhận biết chỉnh tay vs tự động +1 tháng)
+  const expectedAutoEnd = emp.start_date ? addOneMonthStr(emp.start_date) : '';
+  const initialProbEnd = emp.probation_end_date || '';
+  probEndDateManuallyEdited = Boolean(initialProbEnd && expectedAutoEnd && initialProbEnd !== expectedAutoEnd);
+  syncBothProbEndDateInputs(initialProbEnd);
 
   calcEmpDailyRateLive();
 
@@ -561,7 +853,12 @@ async function saveEmployee() {
 
   if (salaryType === 'HOURLY') {
     payload.hourly_rate = parseFloat(document.getElementById('emp-form-hourly-rate')?.value) || 120000;
+    const hasExt = Boolean(document.getElementById('emp-form-has-extended-shifts')?.checked);
+    payload.has_extended_shifts = hasExt ? 1 : 0;
+    payload.boarding_base_salary = hasExt ? (parseFloat(document.getElementById('emp-form-boarding-base-salary')?.value) || 0) : 0;
     payload.boarding_allowance = parseFloat(document.getElementById('emp-form-hourly-board-rate')?.value) || 0;
+    payload.morning_rate = hasExt ? (parseFloat(document.getElementById('emp-form-morning-rate')?.value) || 0) : 0;
+    payload.evening_rate = hasExt ? (parseFloat(document.getElementById('emp-form-evening-rate')?.value) || 0) : 0;
     payload.probation_hourly_rate = parseFloat(document.getElementById('emp-form-probation-hourly-rate')?.value) || 0;
     payload.official_hourly_rate = parseFloat(document.getElementById('emp-form-official-hourly-rate')?.value) || payload.hourly_rate;
     payload.probation_boarding_rate = parseFloat(document.getElementById('emp-form-probation-boarding-rate')?.value) || 0;
@@ -570,21 +867,21 @@ async function saveEmployee() {
     payload.travel_allowance = parseFloat(document.getElementById('emp-form-hourly-travel-rate')?.value) || 0;
     payload.attendance_allowance = parseFloat(document.getElementById('emp-form-hourly-att-rate')?.value) || 0;
     payload.base_salary = 0;
-    payload.standard_work_days = 26.0;
-    payload.std_days_mode = 'FIXED';
+    payload.std_days_mode = hasExt ? (document.getElementById('emp-form-hourly-std-mode')?.value || 'AUTO_OFF_SUN') : 'AUTO_OFF_SUN';
+    payload.standard_work_days = hasExt ? (parseFloat(document.getElementById('emp-form-hourly-std-days')?.value) || 26.0) : 26.0;
     payload.has_lunch_allowance = 0;
     payload.overtime_rate = 150000;
   } else {
     payload.base_salary = parseFloat(document.getElementById('emp-form-base-salary').value) || 0;
     payload.probation_salary = parseFloat(document.getElementById('emp-form-probation-salary')?.value) || 0;
     payload.official_salary = parseFloat(document.getElementById('emp-form-official-salary')?.value) || (payload.base_salary || 0);
+    payload.probation_end_date = document.getElementById('emp-form-fixed-probation-end-date')?.value || null;
     payload.efficiency_bonus = parseFloat(document.getElementById('emp-form-efficiency-bonus')?.value) || 0;
     payload.std_days_mode = document.getElementById('emp-form-std-mode')?.value || 'AUTO_OFF_SUN';
     payload.standard_work_days = parseFloat(document.getElementById('emp-form-std-days').value) || 26.0;
     payload.attendance_allowance = parseFloat(document.getElementById('emp-form-att-rate').value) || 0;
     payload.travel_allowance = parseFloat(document.getElementById('emp-form-travel-rate').value) || 0;
-    const selectedBranchId = parseInt(document.getElementById('emp-form-branch')?.value || '1');
-    payload.has_lunch_allowance = (selectedBranchId === 2) ? 0 : parseInt(document.getElementById('emp-form-has-lunch').value);
+    payload.has_lunch_allowance = (currentBranchId === 2) ? 0 : parseInt(document.getElementById('emp-form-has-lunch').value);
     payload.overtime_rate = parseFloat(document.getElementById('emp-form-ot-rate').value) || 150000;
     payload.boarding_allowance = parseFloat(document.getElementById('emp-form-board-rate').value) || 0;
     const hasDualHourly = Boolean(document.getElementById('emp-form-has-hourly-work')?.checked);

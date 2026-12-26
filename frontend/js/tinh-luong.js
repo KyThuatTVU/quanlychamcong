@@ -75,6 +75,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Nút Cấu Hình Chuyên Cần Tháng
   document.getElementById('btn-batch-attendance')?.addEventListener('click', openBatchAttendanceModal);
 
+  // Nút Nhập Lương Thêm Bán Trú (Lương Theo Giờ)
+  document.getElementById('btn-batch-boarding')?.addEventListener('click', openBatchBoardingModal);
+
   // Nút Lưu Điều Chỉnh Nhanh
   document.getElementById('btn-save-adjustment')?.addEventListener('click', saveAdjustment);
 
@@ -98,6 +101,19 @@ function updateHeaderButtonsVisibility() {
     // Bảng lương giờ không mặc định có Chuyên cần
     btnBatchAtt.style.display = currentSalaryType === 'FIXED' ? '' : 'none';
   }
+  const btnBatchBt = document.getElementById('btn-batch-boarding');
+  if (btnBatchBt) {
+    // Nút nhập lương thêm bán trú hiện ở bảng Lương Theo Giờ
+    btnBatchBt.style.display = currentSalaryType === 'HOURLY' ? 'inline-flex' : 'none';
+  }
+}
+
+function firstPosNum(...vals) {
+  for (const v of vals) {
+    const n = parseFloat(v);
+    if (!isNaN(n) && n > 0) return n;
+  }
+  return 0;
 }
 
 function escapeHtml(str) {
@@ -334,12 +350,121 @@ function renderPayrollTable() {
           </td>`
         : '';
 
+      const hasFixedSplit = Boolean(item.has_probation_split);
+      const fixedPeriodMode = item.period_mode || 'NONE';
+      let fixedStageBadge = '';
+      if (hasFixedSplit) {
+        fixedStageBadge = `<span class="badge" style="background: #FEF3C7; color: #92400E; border: 1px solid #F59E0B; font-size: 10px; margin-left: 4px; padding: 1px 6px;">2 bảng lương</span>`;
+      } else if (fixedPeriodMode === 'PROBATION_ONLY') {
+        fixedStageBadge = `<span class="badge" style="background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; font-size: 10px; margin-left: 4px; padding: 1px 6px;">⏳ Thử việc</span>`;
+      } else if (fixedPeriodMode === 'OFFICIAL_ONLY' && parseFloat(item.probation_salary || 0) > 0) {
+        fixedStageBadge = `<span class="badge" style="background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; font-size: 10px; margin-left: 4px; padding: 1px 6px;">✓ Chính thức</span>`;
+      }
+
+      let fixedSplitSubRows = '';
+      if (hasFixedSplit) {
+        const pDays = parseFloat(item.probation_days_x || 0);
+        const oDays = parseFloat(item.official_days_x || 0);
+        const pSal = parseFloat(item.probation_salary || 0);
+        const oSal = parseFloat(item.official_salary || item.base_salary || 0);
+        const pDaily = parseFloat(item.probation_daily_rate || (stdDays > 0 ? Math.round(pSal / stdDays) : 0));
+        const oDaily = parseFloat(item.official_daily_rate || (stdDays > 0 ? Math.round(oSal / stdDays) : 0));
+        const pSalPay = parseFloat(item.probation_salary_by_days !== undefined ? item.probation_salary_by_days : Math.round((pSal / stdDays) * pDays));
+        const oSalPay = parseFloat(item.official_salary_by_days !== undefined ? item.official_salary_by_days : Math.round((oSal / stdDays) * oDays));
+        const pOt = parseFloat(item.probation_ot_count || 0);
+        const oOt = parseFloat(item.official_ot_count || 0);
+        const pOtPay = parseFloat(item.probation_ot_pay || 0);
+        const oOtPay = parseFloat(item.official_ot_pay || 0);
+        const pLunch = parseFloat(item.probation_lunch_pay || 0);
+        const oLunch = parseFloat(item.official_lunch_pay || 0);
+        const pSub = parseFloat(item.probation_subtotal !== undefined ? item.probation_subtotal : (pSalPay + pOtPay + pLunch));
+        const oSub = parseFloat(item.official_subtotal !== undefined ? item.official_subtotal : (oSalPay + oOtPay + oLunch));
+        const pLabel = item.probation_period_label || 'Thử việc';
+        const oLabel = item.official_period_label || 'Chính thức';
+        const dualDash = showDualHourlyCols ? '<td>-</td><td>-</td>' : '';
+        const novSubDash = isNov ? '<td>-</td>' : '';
+        const novUniDash = isNov ? '<td>-</td>' : '';
+        const customDash = customCols.map(() => '<td>-</td>').join('');
+
+        fixedSplitSubRows = `
+          <tr style="background: #FFFBEB; font-size: 12.5px;">
+            <td style="color: #B45309; font-weight: 600;">${index + 1}.1</td>
+            <td><span class="badge" style="background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; font-size: 10.5px;">Bảng 1 • TV</span></td>
+            <td style="padding-left: 18px;">
+              <strong style="color: #92400E;">↳ Lương Thử việc</strong>
+              <div style="font-size: 11px; color: #B45309;">Giai đoạn: ${pLabel}</div>
+            </td>
+            <td style="color: #92400E; font-size: 11.5px;">Thử việc</td>
+            <td class="editable-cell" onclick="openEditPayrollModal(${empId})" style="color: #92400E; font-weight: 600;">${utils.formatCurrency(pSal)}</td>
+            <td style="color: #92400E;">${stdDays}</td>
+            <td style="color: #92400E;">${utils.formatCurrency(pDaily)}</td>
+            <td class="editable-cell" onclick="openEditPayrollModal(${empId})"><strong style="color: #92400E;">${pDays} ngày ✏️</strong></td>
+            <td style="font-weight: 600; color: #92400E;">${utils.formatCurrency(pSalPay)}</td>
+            ${dualDash}
+            ${novSubDash}
+            <td style="color: #92400E;">${pOt > 0 ? pOt + ' ca' : '-'}</td>
+            <td style="color: #92400E;">${pOtPay > 0 ? utils.formatCurrency(pOtPay) : '-'}</td>
+            <td>-</td>
+            <td>-</td>
+            <td>-</td>
+            <td style="color: #92400E;">${pLunch > 0 ? utils.formatCurrency(pLunch) : '-'}</td>
+            <td>-</td>
+            <td>-</td>
+            ${novUniDash}
+            ${customDash}
+            <td>-</td>
+            <td><strong style="color: #B45309;">${utils.formatCurrency(pSub)}</strong></td>
+            <td style="font-size: 11px; color: #92400E;">Giai đoạn thử việc (${pLabel})</td>
+            <td style="text-align: right;">
+              <a href="phieu-luong.html?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}&split_part=probation" target="_blank" class="btn btn-secondary btn-sm" style="border-color: #FCD34D; color: #92400E; background: #FEF3C7;" title="Mở riêng Phiếu lương Thử việc (${pLabel})">
+                <i data-lucide="file-text" style="width: 13px; height: 13px;"></i> Phiếu TV
+              </a>
+            </td>
+          </tr>
+          <tr style="background: #ECFDF5; font-size: 12.5px; border-bottom: 2px solid #A7F3D0;">
+            <td style="color: #047857; font-weight: 600;">${index + 1}.2</td>
+            <td><span class="badge" style="background: #D1FAE5; color: #065F46; border: 1px solid #6EE7B7; font-size: 10.5px;">Bảng 2 • CT</span></td>
+            <td style="padding-left: 18px;">
+              <strong style="color: #065F46;">↳ Lương Chính thức</strong>
+              <div style="font-size: 11px; color: #047857;">Giai đoạn: ${oLabel}</div>
+            </td>
+            <td style="color: #065F46; font-size: 11.5px;">Chính thức</td>
+            <td class="editable-cell" onclick="openEditPayrollModal(${empId})" style="color: #065F46; font-weight: 600;">${utils.formatCurrency(oSal)}</td>
+            <td style="color: #065F46;">${stdDays}</td>
+            <td style="color: #065F46;">${utils.formatCurrency(oDaily)}</td>
+            <td class="editable-cell" onclick="openEditPayrollModal(${empId})"><strong style="color: #065F46;">${oDays} ngày ✏️</strong></td>
+            <td style="font-weight: 600; color: #065F46;">${utils.formatCurrency(oSalPay)}</td>
+            ${dualDash}
+            ${novSubDash}
+            <td style="color: #065F46;">${oOt > 0 ? oOt + ' ca' : '-'}</td>
+            <td style="color: #065F46;">${oOtPay > 0 ? utils.formatCurrency(oOtPay) : '-'}</td>
+            <td>-</td>
+            <td>-</td>
+            <td>-</td>
+            <td style="color: #065F46;">${oLunch > 0 ? utils.formatCurrency(oLunch) : '-'}</td>
+            <td>-</td>
+            <td>-</td>
+            ${novUniDash}
+            ${customDash}
+            <td>-</td>
+            <td><strong style="color: #047857;">${utils.formatCurrency(oSub)}</strong></td>
+            <td style="font-size: 11px; color: #065F46;">Giai đoạn chính thức (${oLabel})</td>
+            <td style="text-align: right;">
+              <a href="phieu-luong.html?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}&split_part=official" target="_blank" class="btn btn-secondary btn-sm" style="border-color: #6EE7B7; color: #065F46; background: #D1FAE5;" title="Mở riêng Phiếu lương Chính thức (${oLabel})">
+                <i data-lucide="file-text" style="width: 13px; height: 13px;"></i> Phiếu CT
+              </a>
+            </td>
+          </tr>
+        `;
+      }
+
       return `
         <tr>
           <td>${index + 1}</td>
           <td><strong style="color: var(--color-primary);">${item.employee_code}</strong></td>
           <td>
             <strong>${item.full_name}</strong>
+            ${fixedStageBadge}
             ${isDualRow ? `<div style="margin-top: 2px;"><span class="badge" style="background: #EEF2FF; color: #3730A3; border: 1px solid #A5B4FC; font-size: 10px; padding: 1px 6px; font-weight: 700;">Lương cứng + Giờ</span></div>` : ''}
           </td>
           <td><span style="font-size: 12px; color: var(--color-text-secondary);">${item.position || 'Giáo viên'}</span></td>
@@ -397,6 +522,7 @@ function renderPayrollTable() {
             </div>
           </td>
         </tr>
+        ${fixedSplitSubRows}
       `;
     }).join('');
   } else {
@@ -447,23 +573,33 @@ function renderPayrollTable() {
       const fmtSlots = (v) => parseFloat(v || 0).toFixed(2).replace(/\.?0+$/, '');
 
       let splitSubRows = '';
+      const hourlyPeriodMode = item.period_mode || 'NONE';
+      let hourlyStageBadge = '';
+      if (hasSplit) {
+        hourlyStageBadge = `<span class="badge" style="background: #FEF3C7; color: #92400E; border: 1px solid #F59E0B; font-size: 10px; margin-left: 4px; padding: 1px 6px;">2 bảng lương</span>`;
+      } else if (hourlyPeriodMode === 'PROBATION_ONLY') {
+        hourlyStageBadge = `<span class="badge" style="background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; font-size: 10px; margin-left: 4px; padding: 1px 6px;">⏳ Thử việc</span>`;
+      } else if (hourlyPeriodMode === 'OFFICIAL_ONLY' && parseFloat(item.probation_hourly_rate || 0) > 0) {
+        hourlyStageBadge = `<span class="badge" style="background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; font-size: 10px; margin-left: 4px; padding: 1px 6px;">✓ Chính thức</span>`;
+      }
+
       if (hasSplit) {
         const pSlots = parseFloat(item.probation_slots || 0);
         const oSlots = parseFloat(item.official_slots || 0);
-        const pRate = parseFloat(item.probation_hourly_rate || 120000);
-        const oRate = parseFloat(item.official_hourly_rate || 150000);
+        const pRate = parseFloat(item.probation_hourly_rate || 0);
+        const oRate = parseFloat(item.official_hourly_rate || 0);
         const pSlotPay = parseFloat(item.probation_slot_pay !== undefined ? item.probation_slot_pay : Math.round(pSlots * pRate));
         const oSlotPay = parseFloat(item.official_slot_pay !== undefined ? item.official_slot_pay : Math.round(oSlots * oRate));
-        const pBoardDays = parseInt(item.probation_boarding_days || 0, 10);
-        const oBoardDays = parseInt(item.official_boarding_days || 0, 10);
-        const pBoardRate = parseFloat(item.probation_boarding_rate || 270000);
-        const oBoardRate = parseFloat(item.official_boarding_rate || 350000);
+        const pBoardDays = parseFloat(item.probation_boarding_days || 0);
+        const oBoardDays = parseFloat(item.official_boarding_days || 0);
+        const pBoardRate = parseFloat(item.probation_boarding_rate || 0);
+        const oBoardRate = parseFloat(item.official_boarding_rate || 0);
         const pBoardPay = parseFloat(item.probation_boarding_pay !== undefined ? item.probation_boarding_pay : Math.round(pBoardDays * pBoardRate));
         const oBoardPay = parseFloat(item.official_boarding_pay !== undefined ? item.official_boarding_pay : Math.round(oBoardDays * oBoardRate));
         const pSub = parseFloat(item.probation_subtotal !== undefined ? item.probation_subtotal : (pSlotPay + pBoardPay));
         const oSub = parseFloat(item.official_subtotal !== undefined ? item.official_subtotal : (oSlotPay + oBoardPay));
-        const pLabel = item.probation_period_label || '01/11 – 21/11';
-        const oLabel = item.official_period_label || '22/11 – 30/11';
+        const pLabel = item.probation_period_label || 'Thử việc';
+        const oLabel = item.official_period_label || 'Chính thức';
         const extraDashCells = (showHourlyAtt ? '<td>-</td>' : '') + (showHourlyEff ? '<td>-</td>' : '') + customCols.map(() => '<td>-</td>').join('');
 
         splitSubRows = `
@@ -518,13 +654,46 @@ function renderPayrollTable() {
         `;
       }
 
+      const bDaysNum = Math.round((parseFloat(item.total_boarding_days || 0) || 0) * 10) / 10;
+      const bDaysStr = bDaysNum.toFixed(1).replace(/\.0$/, '');
+      const bBaseSal = firstPosNum(item.boarding_base_salary, item.saved_boarding_base_salary, item.emp_boarding_base_salary);
+      const bStdDays = bBaseSal > 0
+        ? (firstPosNum(item.boarding_std_days) || utils.calcStandardWorkDays(item, currentMonth, currentYear, 26))
+        : 0;
+      const bStdStr = bStdDays > 0 ? String(Math.round(bStdDays * 10) / 10) : '';
+      const bRateNum = (bBaseSal > 0 && bStdDays > 0)
+        ? Math.round(bBaseSal / bStdDays)
+        : firstPosNum(item.effective_boarding_rate, item.boarding_rate, item.saved_boarding_rate, item.boarding_allowance, item.emp_boarding_allowance);
+      const bPayNum = parseFloat(item.boarding_pay || 0) || 0;
+      const hasExtShifts = item.has_extended_shifts == 1 || bBaseSal > 0 || bRateNum > 0 || bDaysNum > 0;
+      let boardingCellHtml = '';
+      if (bPayNum > 0) {
+        const subText = (bBaseSal > 0 && bStdDays > 0)
+          ? `${bDaysStr}/${bStdStr} ngày (${utils.formatCurrency(bBaseSal)} ÷ ${bStdStr})`
+          : `${bDaysStr} buổi${bRateNum > 0 ? ' × ' + Math.round(bRateNum / 1000) + 'k' : ''}`;
+        boardingCellHtml = `
+          <div><strong style="color: #065F46;">${utils.formatCurrency(bPayNum)} ✏️</strong></div>
+          <div style="font-size: 10.5px; color: #047857;">${subText}</div>
+        `;
+      } else if (bDaysNum > 0) {
+        boardingCellHtml = `<span class="badge" style="background:#FEF3C7; color:#92400E; border:1px dashed #F59E0B; font-weight:700; cursor:pointer;">⚠️ ${bDaysStr} ngày • Nhập lương BT</span>`;
+      } else if (hasExtShifts) {
+        const badgeLbl = (bBaseSal > 0 && bStdDays > 0)
+          ? `0/${bStdStr} ngày (BT ${utils.formatCurrency(bBaseSal)}/th)`
+          : (bRateNum > 0 ? `0 buổi (${Math.round(bRateNum / 1000)}k/buổi)` : '+ Lương Bán trú');
+        boardingCellHtml = `<span class="badge" style="background:#ECFDF5; color:#065F46; border:1px dashed #6EE7B7; font-weight:600; cursor:pointer;">${badgeLbl}</span>`;
+      } else {
+        boardingCellHtml = `<span style="color: #94A3B8; font-size: 12px; cursor: pointer;">+ BT</span>`;
+      }
+
       return `
         <tr>
           <td>${index + 1}</td>
           <td><strong style="color: var(--color-primary);">${item.employee_code}</strong></td>
           <td>
             <strong>${item.full_name}</strong>
-            ${hasSplit ? `<span class="badge" style="background: #FEF3C7; color: #92400E; border: 1px solid #F59E0B; font-size: 10px; margin-left: 4px; padding: 1px 6px;">2 bảng lương</span>` : ''}
+            ${hourlyStageBadge}
+            ${hasExtShifts ? `<span class="badge" style="background: #ECFDF5; color: #065F46; border: 1px solid #6EE7B7; font-size: 10px; margin-left: 4px; padding: 1px 5px; font-weight: 700;">🔄 Mở rộng ca</span>` : ''}
             ${(item.director_review || item.note) ? `
               <div style="font-size: 11px; color: #4B5563; margin-top: 2px; max-width: 240px; line-height: 1.25;">
                 <em>${escapeHtml(item.director_review || item.note)}</em>
@@ -563,7 +732,7 @@ function renderPayrollTable() {
             ` : ''}
           </td>
           <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa tiền lương theo ca"><span class="editable-val"><strong class="cell-currency-bold">${utils.formatCurrency(item.salary_by_slots)}</strong> <span class="editable-hint-icon">✏️</span></span></td>
-          <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa phụ cấp bán trú">${item.boarding_pay > 0 ? utils.formatCurrency(item.boarding_pay) + ` (${item.total_boarding_days || 0} buổi)` : '-'}</td>
+          <td class="editable-cell" onclick="openQuickBoardingModal(${empId})" title="Bấm để nhập nhanh lương thêm bán trú & số buổi bán trú">${boardingCellHtml}</td>
           ${showHourlyAtt ? `<td class="editable-cell" onclick="openEditPayrollModal(${empId})">${attPay > 0 ? `<span style="font-weight: 700; color: #1D4ED8;">${utils.formatCurrency(attPay)}</span>` : '-'}</td>` : ''}
           ${showHourlyEff ? `<td class="editable-cell" style="font-weight: 600; color: #047857;" onclick="openEditPayrollModal(${empId})">${effBonus > 0 ? utils.formatCurrency(effBonus) : '-'}</td>` : ''}
           <td class="editable-cell" style="color: var(--color-accent);" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa thưởng khác">${item.bonus > 0 ? '+' + utils.formatCurrency(item.bonus) : '-'}</td>
@@ -749,6 +918,24 @@ window.openEditPayrollModal = function(empId) {
     document.getElementById('edit-f-days-x').value = item.total_days_x || 0;
     document.getElementById('edit-f-salary-by-days').value = item.salary_by_days || 0;
 
+    // Tách 2 bảng lương Thử việc / Chính thức cho Lương cứng
+    const fSplitBox = document.getElementById('edit-f-split-box');
+    if (fSplitBox) {
+      if (item.has_probation_split) {
+        fSplitBox.style.display = 'block';
+        if (document.getElementById('edit-f-prob-period-label')) document.getElementById('edit-f-prob-period-label').textContent = item.probation_period_label || 'Thử việc';
+        if (document.getElementById('edit-f-off-period-label')) document.getElementById('edit-f-off-period-label').textContent = item.official_period_label || 'Chính thức';
+        document.getElementById('edit-f-prob-days').value = item.probation_days_x || 0;
+        document.getElementById('edit-f-off-days').value = item.official_days_x || 0;
+        document.getElementById('edit-f-prob-ot').value = item.probation_ot_count || 0;
+        document.getElementById('edit-f-off-ot').value = item.official_ot_count || 0;
+        document.getElementById('edit-f-prob-end-date').value = item.probation_end_date || '';
+        updateEditFixedSplitSubtotalsDisplay(item);
+      } else {
+        fSplitBox.style.display = 'none';
+      }
+    }
+
     // Dạy thế x2 (Chỉ tháng 11 cho cô Linh)
     const isNovEdit = parseInt(currentMonth, 10) === 11;
     const subDays = isNovEdit ? parseFloat(item.substitute_days || 0) : 0;
@@ -796,8 +983,27 @@ window.openEditPayrollModal = function(empId) {
     document.getElementById('edit-h-probation-rate').value = item.probation_hourly_rate || item.emp_probation_hourly_rate || '';
     document.getElementById('edit-h-official-rate').value = item.official_hourly_rate || item.emp_official_hourly_rate || '';
     document.getElementById('edit-h-salary-by-slots').value = item.salary_by_slots || 0;
-    document.getElementById('edit-h-boarding-days').value = item.total_boarding_days || 0;
+    const bBaseSal = firstPosNum(item.boarding_base_salary, item.saved_boarding_base_salary, item.emp_boarding_base_salary);
+    const autoMonthStd = utils.calcStandardWorkDays(
+      (bBaseSal > 0 ? item : { ...item, std_days_mode: (item.std_days_mode && item.std_days_mode !== 'FIXED') ? item.std_days_mode : 'AUTO_OFF_SUN' }),
+      currentMonth, currentYear, 26
+    );
+    const bStdDays = firstPosNum(item.boarding_std_days) || autoMonthStd;
+    const effBoardRate = (bBaseSal > 0 && bStdDays > 0)
+      ? Math.round(bBaseSal / bStdDays)
+      : firstPosNum(item.effective_boarding_rate, item.boarding_rate, item.saved_boarding_rate, item.boarding_allowance, item.emp_boarding_allowance);
+    if (document.getElementById('edit-h-boarding-base-salary')) {
+      document.getElementById('edit-h-boarding-base-salary').value = bBaseSal > 0 ? bBaseSal : '';
+    }
+    if (document.getElementById('edit-h-boarding-std-days')) {
+      document.getElementById('edit-h-boarding-std-days').value = bStdDays;
+    }
+    if (document.getElementById('edit-h-boarding-rate')) {
+      document.getElementById('edit-h-boarding-rate').value = effBoardRate;
+    }
+    document.getElementById('edit-h-boarding-days').value = parseFloat(item.total_boarding_days || 0) || 0;
     document.getElementById('edit-h-boarding-pay').value = item.boarding_pay || 0;
+    updateEditBoardingFormulaHint();
 
     // Chi tiết ca Sáng / Chiều-Tối (Cô Ngọc & GV bật chia ca)
     const diffToggle = document.getElementById('edit-h-diff-rates-toggle');
@@ -824,14 +1030,14 @@ window.openEditPayrollModal = function(empId) {
     if (splitBox) {
       if (item.has_probation_split && !hasDiffRates) {
         splitBox.style.display = 'block';
-        if (document.getElementById('edit-h-prob-period-label')) document.getElementById('edit-h-prob-period-label').textContent = item.probation_period_label || '01/11 – 21/11';
-        if (document.getElementById('edit-h-off-period-label')) document.getElementById('edit-h-off-period-label').textContent = item.official_period_label || '22/11 – 30/11';
+        if (document.getElementById('edit-h-prob-period-label')) document.getElementById('edit-h-prob-period-label').textContent = item.probation_period_label || 'Thử việc';
+        if (document.getElementById('edit-h-off-period-label')) document.getElementById('edit-h-off-period-label').textContent = item.official_period_label || 'Chính thức';
         document.getElementById('edit-h-prob-slots').value = item.probation_slots || 0;
         document.getElementById('edit-h-off-slots').value = item.official_slots || 0;
         document.getElementById('edit-h-prob-board-days').value = item.probation_boarding_days || 0;
         document.getElementById('edit-h-off-board-days').value = item.official_boarding_days || 0;
-        document.getElementById('edit-h-prob-board-rate').value = item.probation_boarding_rate || 270000;
-        document.getElementById('edit-h-off-board-rate').value = item.official_boarding_rate || 350000;
+        document.getElementById('edit-h-prob-board-rate').value = parseFloat(item.probation_boarding_rate || 0) || 0;
+        document.getElementById('edit-h-off-board-rate').value = parseFloat(item.official_boarding_rate || 0) || 0;
         document.getElementById('edit-h-prob-end-date').value = item.probation_end_date || '';
         updateEditSplitSubtotalsDisplay();
       } else {
@@ -875,6 +1081,12 @@ window.calcEditLive = function() {
     const dailyRate = stdDays > 0 ? Math.round(base / stdDays) : 0;
     document.getElementById('edit-f-daily-rate').value = dailyRate;
 
+    const fSplitBox = document.getElementById('edit-f-split-box');
+    if (fSplitBox && fSplitBox.style.display !== 'none') {
+      calcEditFixedSplitLive();
+      return;
+    }
+
     const daysX = parseFloat(document.getElementById('edit-f-days-x').value) || 0;
     // Lương ngày công = Lương/ngày * Ngày công (đủ ngày chuẩn thì = đúng Lương cơ bản)
     const byDays = (daysX === stdDays) ? Math.round(base) : Math.round(dailyRate * daysX);
@@ -904,24 +1116,129 @@ window.calcEditLive = function() {
     const rate = parseFloat(document.getElementById('edit-h-rate').value) || 120000;
     document.getElementById('edit-h-salary-by-slots').value = Math.round(slots * rate);
 
-    const empId = document.getElementById('edit-emp-id').value;
-    const item = payrollList.find(p => (p.employee_id || p.id) == empId);
-    const boardRate = parseFloat(item?.effective_boarding_rate || item?.boarding_allowance || 30000) || 30000;
-    const bDays = parseInt(document.getElementById('edit-h-boarding-days').value) || 0;
-    document.getElementById('edit-h-boarding-pay').value = Math.round(bDays * boardRate);
+    const bBase = parseFloat(document.getElementById('edit-h-boarding-base-salary')?.value || '0') || 0;
+    const bStd = parseFloat(document.getElementById('edit-h-boarding-std-days')?.value || '26') || 26;
+    const bDays = parseFloat(String(document.getElementById('edit-h-boarding-days').value || '0').replace(',', '.')) || 0;
+    if (bBase > 0 && bStd > 0) {
+      const daily = Math.round(bBase / bStd);
+      if (document.getElementById('edit-h-boarding-rate')) document.getElementById('edit-h-boarding-rate').value = daily;
+      const pay = (Math.abs(bDays - bStd) < 0.01) ? Math.round(bBase) : Math.round((bBase / bStd) * bDays);
+      document.getElementById('edit-h-boarding-pay').value = pay;
+    } else {
+      const bRateEl = document.getElementById('edit-h-boarding-rate');
+      const bRate = bRateEl ? (parseFloat(bRateEl.value || '0') || 0) : 0;
+      document.getElementById('edit-h-boarding-pay').value = Math.round(bDays * bRate);
+    }
+    updateEditBoardingFormulaHint();
   }
+  calcEditLiveNet();
+};
+
+function updateEditBoardingFormulaHint() {
+  const hintEl = document.getElementById('edit-h-boarding-formula-hint');
+  if (!hintEl) return;
+  const bBase = parseFloat(document.getElementById('edit-h-boarding-base-salary')?.value || '0') || 0;
+  const bStd = parseFloat(document.getElementById('edit-h-boarding-std-days')?.value || '26') || 26;
+  const bDays = parseFloat(String(document.getElementById('edit-h-boarding-days')?.value || '0').replace(',', '.')) || 0;
+  const bRate = parseFloat(document.getElementById('edit-h-boarding-rate')?.value || '0') || 0;
+  if (bBase > 0 && bStd > 0) {
+    const pay = (Math.abs(bDays - bStd) < 0.01) ? Math.round(bBase) : Math.round((bBase / bStd) * bDays);
+    hintEl.innerHTML = `Công thức: <strong>${utils.formatCurrency(bBase)}</strong> ÷ <strong>${bStd}</strong> ngày chuẩn = <strong>${utils.formatCurrency(Math.round(bBase / bStd))}/ngày</strong> × <strong>${bDays}</strong> ngày = <strong>${utils.formatCurrency(pay)}</strong>${Math.abs(bDays - bStd) < 0.01 && bDays > 0 ? ' (Trọn tháng 100%)' : ''}`;
+  } else if (bRate > 0) {
+    hintEl.innerHTML = `Tính theo đơn giá/buổi: <strong>${bDays}</strong> buổi × <strong>${utils.formatCurrency(bRate)}</strong> = <strong>${utils.formatCurrency(Math.round(bDays * bRate))}</strong>`;
+  } else {
+    hintEl.textContent = '';
+  }
+}
+
+window.calcEditBoardingLive = function() {
+  const bBase = parseFloat(document.getElementById('edit-h-boarding-base-salary')?.value || '0') || 0;
+  const bStd = parseFloat(document.getElementById('edit-h-boarding-std-days')?.value || '26') || 26;
+  const bDays = parseFloat(String(document.getElementById('edit-h-boarding-days')?.value || '0').replace(',', '.')) || 0;
+  if (bBase > 0 && bStd > 0) {
+    const daily = Math.round(bBase / bStd);
+    if (document.getElementById('edit-h-boarding-rate')) {
+      document.getElementById('edit-h-boarding-rate').value = daily;
+    }
+    const pay = (Math.abs(bDays - bStd) < 0.01) ? Math.round(bBase) : Math.round((bBase / bStd) * bDays);
+    if (document.getElementById('edit-h-boarding-pay')) {
+      document.getElementById('edit-h-boarding-pay').value = pay;
+    }
+  } else {
+    const bRate = parseFloat(document.getElementById('edit-h-boarding-rate')?.value || '0') || 0;
+    if (document.getElementById('edit-h-boarding-pay')) {
+      document.getElementById('edit-h-boarding-pay').value = Math.round(bDays * bRate);
+    }
+  }
+  updateEditBoardingFormulaHint();
+  calcEditLiveNet();
+};
+
+window.calcEditBoardingRateDirect = function() {
+  // Nếu quản lý gõ tay trực tiếp vào ô Đơn giá/buổi -> xóa Lương chuẩn tháng để chuyển sang chế độ theo buổi
+  const baseEl = document.getElementById('edit-h-boarding-base-salary');
+  if (baseEl && parseFloat(baseEl.value || '0') > 0) {
+    baseEl.value = '';
+  }
+  calcEditBoardingLive();
+};
+
+function updateEditFixedSplitSubtotalsDisplay(itemRef) {
+  const empId = document.getElementById('edit-emp-id')?.value;
+  const item = itemRef || payrollList.find(p => (p.employee_id || p.id) == empId) || {};
+  const stdDays = parseFloat(document.getElementById('edit-f-std-days')?.value || '26') || 26;
+  const pSal = parseFloat(document.getElementById('edit-f-probation-salary')?.value || '0') || 0;
+  const oSal = parseFloat(document.getElementById('edit-f-official-salary')?.value || document.getElementById('edit-f-base-salary')?.value || '0') || 0;
+  const pDays = parseFloat(document.getElementById('edit-f-prob-days')?.value || '0') || 0;
+  const oDays = parseFloat(document.getElementById('edit-f-off-days')?.value || '0') || 0;
+  const pOt = parseFloat(String(document.getElementById('edit-f-prob-ot')?.value || '0').replace(',', '.')) || 0;
+  const oOt = parseFloat(String(document.getElementById('edit-f-off-ot')?.value || '0').replace(',', '.')) || 0;
+  const pOtRate = parseFloat(item.probation_ot_rate || item.overtime_rate || item.emp_overtime_rate || 120000) || 120000;
+  const oOtRate = parseFloat(item.official_ot_rate || item.overtime_rate || item.emp_overtime_rate || 120000) || 120000;
+  const isTanNhut = parseInt(item.branch_id || currentBranchId, 10) === 2;
+  const hasLunch = !isTanNhut && (item.has_lunch_allowance === undefined || parseInt(item.has_lunch_allowance, 10) === 1);
+
+  const pSalPay = Math.round((pSal / stdDays) * pDays);
+  const oSalPay = Math.round((oSal / stdDays) * oDays);
+  const pOtPay = Math.round(pOt * pOtRate);
+  const oOtPay = Math.round(oOt * oOtRate);
+  const pLunch = hasLunch ? Math.round(pDays * 25000) : 0;
+  const oLunch = hasLunch ? Math.round(oDays * 25000) : 0;
+  const pSub = pSalPay + pOtPay + pLunch;
+  const oSub = oSalPay + oOtPay + oLunch;
+
+  if (document.getElementById('edit-f-prob-subtotal')) {
+    document.getElementById('edit-f-prob-subtotal').textContent = utils.formatCurrency(pSub);
+  }
+  if (document.getElementById('edit-f-off-subtotal')) {
+    document.getElementById('edit-f-off-subtotal').textContent = utils.formatCurrency(oSub);
+  }
+  return { pDays, oDays, pOt, oOt, pSalPay, oSalPay, pOtPay, oOtPay, pLunch, oLunch, pSub, oSub };
+}
+
+window.calcEditFixedSplitLive = function() {
+  const fSplitBox = document.getElementById('edit-f-split-box');
+  if (!fSplitBox || fSplitBox.style.display === 'none') return;
+  const s = updateEditFixedSplitSubtotalsDisplay();
+  const totalDays = Math.round((s.pDays + s.oDays) * 10) / 10;
+  const totalOt = Math.round((s.pOt + s.oOt) * 100) / 100;
+  document.getElementById('edit-f-days-x').value = totalDays;
+  document.getElementById('edit-f-salary-by-days').value = s.pSalPay + s.oSalPay;
+  document.getElementById('edit-f-ot-hours').value = totalOt;
+  document.getElementById('edit-f-ot-pay').value = s.pOtPay + s.oOtPay;
+  document.getElementById('edit-f-lunch-pay').value = s.pLunch + s.oLunch;
   calcEditLiveNet();
 };
 
 function updateEditSplitSubtotalsDisplay() {
   const pSlots = parseFloat(String(document.getElementById('edit-h-prob-slots')?.value || '0').replace(',', '.')) || 0;
   const oSlots = parseFloat(String(document.getElementById('edit-h-off-slots')?.value || '0').replace(',', '.')) || 0;
-  const pRate = parseFloat(document.getElementById('edit-h-probation-rate')?.value || '120000') || 120000;
-  const oRate = parseFloat(document.getElementById('edit-h-official-rate')?.value || '150000') || 150000;
-  const pBDays = parseInt(document.getElementById('edit-h-prob-board-days')?.value || '0', 10) || 0;
-  const oBDays = parseInt(document.getElementById('edit-h-off-board-days')?.value || '0', 10) || 0;
-  const pBRate = parseFloat(document.getElementById('edit-h-prob-board-rate')?.value || '270000') || 0;
-  const oBRate = parseFloat(document.getElementById('edit-h-off-board-rate')?.value || '350000') || 0;
+  const pRate = parseFloat(document.getElementById('edit-h-probation-rate')?.value || '0') || 0;
+  const oRate = parseFloat(document.getElementById('edit-h-official-rate')?.value || '0') || 0;
+  const pBDays = parseFloat(String(document.getElementById('edit-h-prob-board-days')?.value || '0').replace(',', '.')) || 0;
+  const oBDays = parseFloat(String(document.getElementById('edit-h-off-board-days')?.value || '0').replace(',', '.')) || 0;
+  const pBRate = parseFloat(document.getElementById('edit-h-prob-board-rate')?.value || '0') || 0;
+  const oBRate = parseFloat(document.getElementById('edit-h-off-board-rate')?.value || '0') || 0;
 
   const pSub = Math.round(pSlots * pRate) + Math.round(pBDays * pBRate);
   const oSub = Math.round(oSlots * oRate) + Math.round(oBDays * oBRate);
@@ -1128,6 +1445,15 @@ async function submitEditPayroll() {
     payload.efficiency_bonus = parseFloat(document.getElementById('edit-f-efficiency')?.value || '0') || 0;
     payload.lunch_allowance = parseFloat(document.getElementById('edit-f-lunch-pay').value) || 0;
     payload.travel_allowance = parseFloat(document.getElementById('edit-f-travel-pay').value) || 0;
+
+    const fSplitBox = document.getElementById('edit-f-split-box');
+    if (fSplitBox && fSplitBox.style.display !== 'none') {
+      payload.probation_days_x = parseFloat(document.getElementById('edit-f-prob-days')?.value || '0') || 0;
+      payload.official_days_x = parseFloat(document.getElementById('edit-f-off-days')?.value || '0') || 0;
+      payload.probation_ot_count = parseFloat(String(document.getElementById('edit-f-prob-ot')?.value || '0').replace(',', '.')) || 0;
+      payload.official_ot_count = parseFloat(String(document.getElementById('edit-f-off-ot')?.value || '0').replace(',', '.')) || 0;
+      payload.probation_end_date = document.getElementById('edit-f-prob-end-date')?.value || '';
+    }
   } else {
     const diffToggle = document.getElementById('edit-h-diff-rates-toggle');
     const useDiffRates = Boolean(diffToggle && diffToggle.checked);
@@ -1149,7 +1475,12 @@ async function submitEditPayroll() {
     payload.probation_hourly_rate = parseFloat(document.getElementById('edit-h-probation-rate').value) || 0;
     payload.official_hourly_rate = parseFloat(document.getElementById('edit-h-official-rate').value) || 0;
     payload.salary_by_slots = parseFloat(document.getElementById('edit-h-salary-by-slots').value) || 0;
-    payload.total_boarding_days = parseInt(document.getElementById('edit-h-boarding-days').value) || 0;
+    payload.boarding_base_salary = parseFloat(document.getElementById('edit-h-boarding-base-salary')?.value || '0') || 0;
+    payload.boarding_std_days = payload.boarding_base_salary > 0
+      ? (parseFloat(document.getElementById('edit-h-boarding-std-days')?.value || '0') || 0)
+      : 0;
+    payload.boarding_rate = parseFloat(document.getElementById('edit-h-boarding-rate')?.value || '0') || 0;
+    payload.total_boarding_days = parseFloat(String(document.getElementById('edit-h-boarding-days').value || '0').replace(',', '.')) || 0;
     payload.boarding_pay = parseFloat(document.getElementById('edit-h-boarding-pay').value) || 0;
     payload.attendance_allowance = parseFloat(curItem?.attendance_allowance || 0);
     payload.efficiency_bonus = parseFloat(curItem?.efficiency_bonus || 0);
@@ -1159,8 +1490,8 @@ async function submitEditPayroll() {
     if (!useDiffRates && splitBox && splitBox.style.display !== 'none') {
       payload.probation_slots = parseFloat(String(document.getElementById('edit-h-prob-slots').value || '0').replace(',', '.')) || 0;
       payload.official_slots = parseFloat(String(document.getElementById('edit-h-off-slots').value || '0').replace(',', '.')) || 0;
-      payload.probation_boarding_days = parseInt(document.getElementById('edit-h-prob-board-days').value || '0', 10) || 0;
-      payload.official_boarding_days = parseInt(document.getElementById('edit-h-off-board-days').value || '0', 10) || 0;
+      payload.probation_boarding_days = parseFloat(String(document.getElementById('edit-h-prob-board-days').value || '0').replace(',', '.')) || 0;
+      payload.official_boarding_days = parseFloat(String(document.getElementById('edit-h-off-board-days').value || '0').replace(',', '.')) || 0;
       payload.probation_boarding_rate = parseFloat(document.getElementById('edit-h-prob-board-rate').value || '0') || 0;
       payload.official_boarding_rate = parseFloat(document.getElementById('edit-h-off-board-rate').value || '0') || 0;
       payload.probation_end_date = document.getElementById('edit-h-prob-end-date')?.value || '';
@@ -1773,5 +2104,364 @@ window.saveQuickCustomItem = async function() {
     await loadPayroll();
   } else {
     utils.showToast(res.message || 'Lỗi khi lưu thành phần', 'error');
+  }
+};
+
+// =========================================================================
+// 9. NHẬP LƯƠNG CHUẨN BÁN TRÚ (TỰ CHIA NGÀY CHUẨN) & MỞ RỘNG CA (HÀNG LOẠT & 1-CHẠM)
+// =========================================================================
+function computeBoardingPayClient(days, baseSalary, stdDays, flatRate) {
+  const d = Math.max(0, Math.round((parseFloat(days) || 0) * 10) / 10);
+  const base = Math.max(0, Math.round(parseFloat(baseSalary) || 0));
+  if (base > 0) {
+    const std = Math.max(0.5, parseFloat(stdDays) || 26);
+    const dailyRate = Math.round(base / std);
+    const pay = d <= 0 ? 0 : (Math.abs(d - std) < 0.01 ? base : Math.round((base / std) * d));
+    return { mode: 'MONTHLY_BASE', dailyRate, pay, std, isFullMonth: d > 0 && Math.abs(d - std) < 0.01 };
+  }
+  const r = Math.max(0, Math.round(parseFloat(flatRate) || 0));
+  return { mode: 'FLAT_SESSION', dailyRate: r, pay: Math.round(d * r), std: 0, isFullMonth: false };
+}
+
+window.openBatchBoardingModal = function() {
+  const autoSunDays = utils.calcStandardWorkDays('AUTO_OFF_SUN', currentMonth, currentYear, 26);
+  document.getElementById('batch-boarding-title').textContent = `🍱 Nhập Lương Chuẩn Bán Trú & Mở Rộng Ca — Tháng ${currentMonth}/${currentYear}`;
+  const infoEl = document.getElementById('batch-boarding-month-info');
+  if (infoEl) {
+    infoEl.innerHTML = `<strong>🔄 Tháng ${currentMonth}/${currentYear} có ${autoSunDays} ngày công chuẩn (Nghỉ CN):</strong> Nhập <strong>Lương chuẩn Bán trú / tháng</strong> (VD: 5.000.000đ hoặc 5.040.000đ), hệ thống tự chia <strong>${autoSunDays} ngày</strong> × <strong>Số ngày bán trú đã chấm</strong> (đủ tháng hưởng tròn 100%). Nếu để trống Lương chuẩn tháng (= 0) có thể nhập trực tiếp Đơn giá/buổi (VD: Cô Vui 270k/350k).`;
+  }
+  const tbody = document.getElementById('batch-boarding-tbody');
+
+  if (payrollList.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 30px; color: var(--color-text-secondary);">Chưa có dữ liệu bảng lương theo giờ tháng này. Hãy bấm <strong>"Tính Lại Tự Động"</strong> trước.</td></tr>`;
+    document.getElementById('batch-boarding-modal').classList.add('active');
+    return;
+  }
+
+  // Sắp xếp các cô đang bật Mở rộng ca hoặc có lương/ngày bán trú lên đầu để nhập cực nhanh
+  const sorted = [...payrollList].sort((a, b) => {
+    const aPri = (a.has_extended_shifts == 1 || parseFloat(a.boarding_base_salary || 0) > 0 || parseFloat(a.total_boarding_days || 0) > 0 || parseFloat(a.boarding_allowance || 0) > 0) ? 1 : 0;
+    const bPri = (b.has_extended_shifts == 1 || parseFloat(b.boarding_base_salary || 0) > 0 || parseFloat(b.total_boarding_days || 0) > 0 || parseFloat(b.boarding_allowance || 0) > 0) ? 1 : 0;
+    return bPri - aPri;
+  });
+
+  tbody.innerHTML = sorted.map((item, idx) => {
+    const empId = item.employee_id || item.id;
+    const bDays = Math.round((parseFloat(item.total_boarding_days || 0) || 0) * 10) / 10;
+    const bBase = firstPosNum(item.boarding_base_salary, item.saved_boarding_base_salary, item.emp_boarding_base_salary);
+    const itemMode = bBase > 0
+      ? utils.inferStdDaysMode(item)
+      : ((item.std_days_mode && item.std_days_mode !== 'FIXED') ? item.std_days_mode : 'AUTO_OFF_SUN');
+    const bStd = firstPosNum(item.boarding_std_days) || utils.calcStandardWorkDays(itemMode, currentMonth, currentYear, autoSunDays);
+    const flatRate = bBase > 0 ? 0 : firstPosNum(item.effective_boarding_rate, item.boarding_rate, item.saved_boarding_rate, item.boarding_allowance, item.emp_boarding_allowance);
+    const calc = computeBoardingPayClient(bDays, bBase, bStd, flatRate);
+    const hasExt = item.has_extended_shifts == 1 || bBase > 0 || flatRate > 0 || bDays > 0;
+
+    return `
+      <tr style="${hasExt ? 'background: #F0FDF4;' : ''}">
+        <td style="text-align: center; font-size: 12px; color: var(--color-text-secondary);">${idx + 1}</td>
+        <td>
+          <div><strong style="color: var(--color-primary);">${item.employee_code}</strong> — <strong>${escapeHtml(item.full_name)}</strong></div>
+          <div style="font-size: 11px; color: #64748B;">${escapeHtml(item.position || 'GV Lương giờ')}</div>
+        </td>
+        <td style="text-align: center;">
+          <input type="checkbox" class="batch-bt-ext" data-emp-id="${empId}" id="batch-bt-ext-${empId}" ${hasExt ? 'checked' : ''} style="width: 17px; height: 17px; accent-color: #059669; cursor: pointer;" title="Bật Mở rộng ca (hiện nút chấm công Bán trú & chọn ca nhanh)">
+        </td>
+        <td>
+          <input type="number" step="100000" min="0" class="form-control batch-bt-base" data-emp-id="${empId}" data-std-mode="${itemMode}" id="batch-bt-base-${empId}" value="${bBase > 0 ? bBase : ''}" placeholder="VD: 5000000" oninput="onBatchBtBaseInput(${empId})" style="font-weight: 700; color: #065F46; max-width: 195px;">
+          <div style="display: flex; gap: 3px; flex-wrap: wrap; margin-top: 4px;">
+            <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 5px; font-size: 10.5px;" onclick="setBatchBtRowBase(${empId}, 4500000)">4.5tr</button>
+            <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 5px; font-size: 10.5px;" onclick="setBatchBtRowBase(${empId}, 5000000)">5tr</button>
+            <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 5px; font-size: 10.5px;" onclick="setBatchBtRowBase(${empId}, 5040000)">5.04tr</button>
+            <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 5px; font-size: 10.5px;" onclick="setBatchBtRowBase(${empId}, 5500000)">5.5tr</button>
+            <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 5px; font-size: 10.5px;" onclick="setBatchBtRowBase(${empId}, 6000000)">6tr</button>
+            <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 5px; font-size: 10.5px; color:#BE123C;" onclick="setBatchBtRowBase(${empId}, 0)">0</button>
+          </div>
+        </td>
+        <td>
+          <div style="display: flex; align-items: center; gap: 4px; margin-bottom: 4px;">
+            <span style="font-size: 11px; color: #475569;">÷</span>
+            <input type="number" step="0.5" min="1" max="31" class="form-control batch-bt-std" data-emp-id="${empId}" id="batch-bt-std-${empId}" value="${bStd}" oninput="recalcBatchBtRow(${empId})" style="width: 58px; padding: 3px 5px; text-align: center; font-weight: 700; font-size: 12px;">
+            <span style="font-size: 11px; color: #475569;">ng</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 4px;">
+            <input type="number" step="1000" min="0" class="form-control batch-bt-rate" data-emp-id="${empId}" id="batch-bt-rate-${empId}" value="${calc.dailyRate > 0 ? calc.dailyRate : ''}" placeholder="Đơn giá/ng" oninput="onBatchBtRateDirectInput(${empId})" style="width: 112px; padding: 3px 6px; font-size: 12px; font-weight: 600; color: #047857; ${bBase > 0 ? 'background: #F0FDF4;' : ''}">
+            <span style="font-size: 10.5px; color: #64748B;">đ/ng</span>
+          </div>
+        </td>
+        <td style="text-align: center;">
+          <input type="number" step="0.5" min="0" class="form-control batch-bt-days" data-emp-id="${empId}" id="batch-bt-days-${empId}" value="${bDays}" oninput="recalcBatchBtRow(${empId})" style="width: 74px; text-align: center; font-weight: 700; color: #065F46; margin: 0 auto;">
+        </td>
+        <td style="text-align: right;">
+          <strong id="batch-bt-pay-${empId}" style="color: #059669; font-size: 13.5px;">${utils.formatCurrency(calc.pay)}</strong>
+          <div id="batch-bt-sub-${empId}" style="font-size: 10px; color: #047857;">${calc.isFullMonth ? '✓ Trọn tháng 100%' : ''}</div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  document.getElementById('batch-boarding-modal').classList.add('active');
+  utils.initIcons();
+};
+
+window.closeBatchBoardingModal = function() {
+  document.getElementById('batch-boarding-modal').classList.remove('active');
+};
+
+window.setBatchBtRowBase = function(empId, val) {
+  const baseEl = document.getElementById(`batch-bt-base-${empId}`);
+  const extEl = document.getElementById(`batch-bt-ext-${empId}`);
+  if (baseEl) baseEl.value = val > 0 ? val : '';
+  if (extEl && val > 0) extEl.checked = true;
+  if (val <= 0) {
+    const rateEl = document.getElementById(`batch-bt-rate-${empId}`);
+    if (rateEl) {
+      rateEl.value = '';
+      rateEl.style.background = '';
+    }
+  }
+  recalcBatchBtRow(empId);
+};
+
+window.onBatchBtBaseInput = function(empId) {
+  recalcBatchBtRow(empId);
+};
+
+window.onBatchBtRateDirectInput = function(empId) {
+  const baseEl = document.getElementById(`batch-bt-base-${empId}`);
+  const rateEl = document.getElementById(`batch-bt-rate-${empId}`);
+  if (baseEl && parseFloat(baseEl.value || '0') > 0) {
+    baseEl.value = '';
+  }
+  if (rateEl) rateEl.style.background = '';
+  recalcBatchBtRow(empId);
+};
+
+window.recalcBatchBtRow = function(empId) {
+  const base = parseFloat(document.getElementById(`batch-bt-base-${empId}`)?.value || '0') || 0;
+  const std = parseFloat(document.getElementById(`batch-bt-std-${empId}`)?.value || '26') || 26;
+  const days = parseFloat(String(document.getElementById(`batch-bt-days-${empId}`)?.value || '0').replace(',', '.')) || 0;
+  const rateEl = document.getElementById(`batch-bt-rate-${empId}`);
+  const flatRate = base > 0 ? 0 : (parseFloat(rateEl?.value || '0') || 0);
+  const calc = computeBoardingPayClient(days, base, std, flatRate);
+
+  if (rateEl && base > 0) {
+    rateEl.value = calc.dailyRate;
+    rateEl.style.background = '#F0FDF4';
+  }
+  const payEl = document.getElementById(`batch-bt-pay-${empId}`);
+  if (payEl) payEl.textContent = utils.formatCurrency(calc.pay);
+  const subEl = document.getElementById(`batch-bt-sub-${empId}`);
+  if (subEl) subEl.textContent = calc.isFullMonth ? '✓ Trọn tháng 100%' : '';
+  const extEl = document.getElementById(`batch-bt-ext-${empId}`);
+  if (extEl && (base > 0 || flatRate > 0 || days > 0)) extEl.checked = true;
+};
+
+window.saveBatchBoardingConfig = async function() {
+  const baseInputs = document.querySelectorAll('.batch-bt-base');
+  if (baseInputs.length === 0) return;
+
+  const saveToProfile = Boolean(document.getElementById('batch-boarding-save-profile')?.checked);
+  const autoSunDays = utils.calcStandardWorkDays('AUTO_OFF_SUN', currentMonth, currentYear, 26);
+  const entries = [];
+  baseInputs.forEach(inp => {
+    const empId = parseInt(inp.getAttribute('data-emp-id'), 10);
+    if (!empId) return;
+    const boarding_base_salary = Math.max(0, Math.round(parseFloat(inp.value || '0') || 0));
+    const boarding_std_days = boarding_base_salary > 0
+      ? Math.max(1, parseFloat(document.getElementById(`batch-bt-std-${empId}`)?.value || String(autoSunDays)) || autoSunDays)
+      : 0;
+    const boarding_rate = boarding_base_salary > 0
+      ? 0
+      : Math.max(0, Math.round(parseFloat(document.getElementById(`batch-bt-rate-${empId}`)?.value || '0') || 0));
+    const total_boarding_days = Math.max(0, Math.round((parseFloat(String(document.getElementById(`batch-bt-days-${empId}`)?.value || '0').replace(',', '.')) || 0) * 10) / 10);
+    const has_extended_shifts = document.getElementById(`batch-bt-ext-${empId}`)?.checked ? 1 : 0;
+    const prevMode = inp.getAttribute('data-std-mode') || 'AUTO_OFF_SUN';
+    const std_days_mode = boarding_base_salary > 0
+      ? (Math.abs(boarding_std_days - utils.calcStandardWorkDays(prevMode, currentMonth, currentYear, autoSunDays)) < 0.01 ? prevMode : 'FIXED')
+      : null;
+
+    entries.push({
+      employee_id: empId,
+      boarding_base_salary,
+      boarding_std_days,
+      std_days_mode,
+      boarding_rate,
+      total_boarding_days,
+      has_extended_shifts,
+      save_to_profile: saveToProfile
+    });
+  });
+
+  utils.showToast('Đang lưu cấu hình lương chuẩn bán trú...', 'info');
+  const res = await api.post('payroll.php?action=batch_boarding_config', {
+    month: currentMonth,
+    year: currentYear,
+    entries
+  });
+
+  if (res.status === 'success') {
+    utils.showToast(res.message || 'Đã cập nhật lương bán trú thành công!', 'success');
+    closeBatchBoardingModal();
+    await loadPayroll();
+  } else {
+    utils.showToast(res.message || 'Lỗi khi lưu cấu hình bán trú', 'error');
+  }
+};
+
+window.openQuickBoardingModal = function(empId) {
+  const item = payrollList.find(p => (p.employee_id || p.id) == empId);
+  if (!item) return;
+
+  const bDays = Math.round((parseFloat(item.total_boarding_days || 0) || 0) * 10) / 10;
+  const bBase = firstPosNum(item.boarding_base_salary, item.saved_boarding_base_salary, item.emp_boarding_base_salary);
+  const stdMode = bBase > 0
+    ? utils.inferStdDaysMode(item)
+    : ((item.std_days_mode && item.std_days_mode !== 'FIXED') ? item.std_days_mode : 'AUTO_OFF_SUN');
+  const autoDays = utils.calcStandardWorkDays(stdMode, currentMonth, currentYear, 26);
+  const bStd = firstPosNum(item.boarding_std_days) || autoDays;
+  const bRate = (bBase > 0 && bStd > 0)
+    ? Math.round(bBase / bStd)
+    : firstPosNum(item.effective_boarding_rate, item.boarding_rate, item.saved_boarding_rate, item.boarding_allowance, item.emp_boarding_allowance);
+  const hasExt = item.has_extended_shifts == 1 || bBase > 0 || bRate > 0 || bDays > 0;
+
+  document.getElementById('quick-bt-emp-id').value = empId;
+  document.getElementById('quick-bt-emp-name').textContent = `${item.full_name} (${item.employee_code})`;
+  document.getElementById('quick-bt-month-text').textContent = `Kỳ Lương Tháng ${currentMonth} / ${currentYear} (Lịch Nghỉ CN: ${utils.calcStandardWorkDays('AUTO_OFF_SUN', currentMonth, currentYear, 26)} ngày chuẩn)`;
+  document.getElementById('quick-bt-base-salary').value = bBase > 0 ? bBase : '';
+  document.getElementById('quick-bt-std-mode').value = stdMode;
+  document.getElementById('quick-bt-std-days').value = bStd;
+  document.getElementById('quick-bt-std-days').readOnly = (stdMode !== 'FIXED');
+  document.getElementById('quick-bt-std-days').style.background = (stdMode !== 'FIXED') ? '#F3F4F6' : '';
+  document.getElementById('quick-bt-days').value = bDays;
+  document.getElementById('quick-bt-rate').value = bRate > 0 ? bRate : '';
+  document.getElementById('quick-bt-ext-shifts').checked = hasExt;
+  document.getElementById('quick-bt-save-profile').checked = true;
+
+  calcQuickBoardingLive();
+  document.getElementById('quick-boarding-modal').classList.add('active');
+  setTimeout(() => {
+    const focusEl = bBase > 0 || bRate === 0
+      ? document.getElementById('quick-bt-base-salary')
+      : document.getElementById('quick-bt-rate');
+    focusEl?.focus();
+    focusEl?.select();
+  }, 80);
+};
+
+window.closeQuickBoardingModal = function() {
+  document.getElementById('quick-boarding-modal').classList.remove('active');
+};
+
+window.setQuickBtBaseSalary = function(val) {
+  const el = document.getElementById('quick-bt-base-salary');
+  if (el) el.value = val > 0 ? val : '';
+  if (val > 0) {
+    document.getElementById('quick-bt-ext-shifts').checked = true;
+  } else {
+    const rateEl = document.getElementById('quick-bt-rate');
+    if (rateEl) {
+      rateEl.value = '';
+      rateEl.focus();
+    }
+  }
+  calcQuickBoardingLive();
+};
+
+window.onQuickBtBaseInput = function() {
+  const base = parseFloat(document.getElementById('quick-bt-base-salary')?.value || '0') || 0;
+  if (base > 0) document.getElementById('quick-bt-ext-shifts').checked = true;
+  calcQuickBoardingLive();
+};
+
+window.onQuickBtStdModeChange = function() {
+  const mode = document.getElementById('quick-bt-std-mode')?.value || 'AUTO_OFF_SUN';
+  const daysEl = document.getElementById('quick-bt-std-days');
+  if (!daysEl) return;
+  if (mode === 'FIXED') {
+    daysEl.readOnly = false;
+    daysEl.style.background = '';
+  } else {
+    daysEl.value = utils.calcStandardWorkDays(mode, currentMonth, currentYear, 26);
+    daysEl.readOnly = true;
+    daysEl.style.background = '#F3F4F6';
+  }
+  calcQuickBoardingLive();
+};
+
+window.onQuickBtRateDirectInput = function() {
+  const baseEl = document.getElementById('quick-bt-base-salary');
+  if (baseEl && parseFloat(baseEl.value || '0') > 0) {
+    baseEl.value = '';
+  }
+  const rate = parseFloat(document.getElementById('quick-bt-rate')?.value || '0') || 0;
+  if (rate > 0) document.getElementById('quick-bt-ext-shifts').checked = true;
+  calcQuickBoardingLive();
+};
+
+window.calcQuickBoardingLive = function() {
+  const base = parseFloat(document.getElementById('quick-bt-base-salary')?.value || '0') || 0;
+  const stdDays = parseFloat(document.getElementById('quick-bt-std-days')?.value || '26') || 26;
+  const days = parseFloat(String(document.getElementById('quick-bt-days')?.value || '0').replace(',', '.')) || 0;
+  const rateEl = document.getElementById('quick-bt-rate');
+  const flatRate = base > 0 ? 0 : (parseFloat(rateEl?.value || '0') || 0);
+  const calc = computeBoardingPayClient(days, base, stdDays, flatRate);
+
+  if (rateEl && base > 0) {
+    rateEl.value = calc.dailyRate;
+    rateEl.style.background = '#F0FDF4';
+  } else if (rateEl) {
+    rateEl.style.background = '';
+  }
+
+  const previewEl = document.getElementById('quick-bt-total-preview');
+  if (previewEl) previewEl.textContent = utils.formatCurrency(calc.pay);
+
+  const formulaEl = document.getElementById('quick-bt-formula-preview');
+  if (formulaEl) {
+    if (base > 0) {
+      formulaEl.innerHTML = `${utils.formatCurrency(base)} ÷ ${stdDays} ngày chuẩn = <strong>${utils.formatCurrency(calc.dailyRate)}/ngày</strong> × ${days} ngày${calc.isFullMonth ? ' <strong>(Trọn tháng 100%)</strong>' : ''}`;
+    } else if (flatRate > 0) {
+      formulaEl.textContent = `Tính theo đơn giá/buổi: ${days} buổi × ${utils.formatCurrency(flatRate)}`;
+    } else {
+      formulaEl.textContent = 'Nhập Lương chuẩn BT tháng (VD: 5.000.000) hoặc Đơn giá/buổi';
+    }
+  }
+};
+
+window.saveQuickBoarding = async function() {
+  const empId = parseInt(document.getElementById('quick-bt-emp-id').value, 10);
+  const boarding_base_salary = Math.max(0, Math.round(parseFloat(document.getElementById('quick-bt-base-salary').value || '0') || 0));
+  const std_days_mode = document.getElementById('quick-bt-std-mode')?.value || 'AUTO_OFF_SUN';
+  const boarding_std_days = boarding_base_salary > 0
+    ? Math.max(1, parseFloat(document.getElementById('quick-bt-std-days').value || '26') || 26)
+    : 0;
+  const total_boarding_days = Math.max(0, Math.round((parseFloat(String(document.getElementById('quick-bt-days').value || '0').replace(',', '.')) || 0) * 10) / 10);
+  const boarding_rate = boarding_base_salary > 0
+    ? 0
+    : Math.max(0, Math.round(parseFloat(document.getElementById('quick-bt-rate').value || '0') || 0));
+  const has_extended_shifts = document.getElementById('quick-bt-ext-shifts')?.checked ? 1 : 0;
+  const save_to_profile = Boolean(document.getElementById('quick-bt-save-profile')?.checked);
+
+  utils.showToast('Đang lưu lương bán trú...', 'info');
+  const res = await api.post('payroll.php?action=update_boarding', {
+    employee_id: empId,
+    month: currentMonth,
+    year: currentYear,
+    boarding_base_salary,
+    boarding_std_days,
+    std_days_mode,
+    boarding_rate,
+    total_boarding_days,
+    has_extended_shifts,
+    save_to_profile
+  });
+
+  if (res.status === 'success') {
+    utils.showToast('Đã cập nhật lương bán trú thành công!', 'success');
+    closeQuickBoardingModal();
+    await loadPayroll();
+  } else {
+    utils.showToast(res.message || 'Lỗi khi lưu lương bán trú', 'error');
   }
 };

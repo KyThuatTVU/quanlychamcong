@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="icon" type="image/png" href="../assets/logo.png">
-  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/style.css?v=20261226">
   <style>
     .matrix-wrapper {
       position: relative;
@@ -126,7 +126,7 @@
         </button>
         <div class="header-title-box">
           <h1 id="page-branch-title">Bảng Chấm Công Chi Tiết Theo Giờ</h1>
-          <p>Nhập giờ vào/ra thực tế, tự động tính phút trễ, số giờ tăng ca và quy đổi số ca dạy 90 phút</p>
+          <p id="page-branch-subtitle">Nhập giờ vào/ra thực tế, tự động tính phút trễ, ca tối và ký hiệu công ngày</p>
         </div>
       </div>
       <div class="header-actions">
@@ -204,8 +204,8 @@
             <i data-lucide="calendar"></i>
             <span id="daily-banner-title">📅 Đang nạp lịch chấm công...</span>
           </div>
-          <div style="font-size: 13px; font-weight: 500; color: #1E40AF;">
-            💡 Nhập giờ vào / ra ➔ Hệ thống tự tính toán phút, số ca, đi trễ và tự động lưu
+          <div id="daily-banner-hint" style="font-size: 13px; font-weight: 500; color: #1E40AF;">
+            💡 Nhập giờ vào / ra ➔ Hệ thống tự tính toán phút, đi trễ, ca tối và tự động lưu
           </div>
         </div>
 
@@ -240,37 +240,26 @@
                 </tbody>
               </table>
 
-              <!-- BẢNG LƯƠNG THEO GIỜ (CHI TIẾT 3 CA SÁNG - CHIỀU - TỐI, TỔNG PHÚT, TỔNG CA, SỐ CA THỰC TẾ) -->
+              <!-- BẢNG LƯƠNG THEO GIỜ (NHẬP TRỰC TIẾP SỐ CA TRONG NGÀY & CHẤM CÔNG BÁN TRÚ) -->
               <table class="table-excel-daily" id="daily-table-hourly" style="display: none;">
                 <thead>
                   <tr>
                     <th style="width: 45px;">STT</th>
                     <th style="width: 80px;">Mã GV</th>
-                    <th style="min-width: 160px;" class="text-left">Họ và tên</th>
+                    <th style="min-width: 170px;" class="text-left">Họ và tên</th>
                     <th style="min-width: 140px;" class="text-left">Chức vụ / Bộ phận</th>
                     <th style="min-width: 130px;">Ca quy định (HĐ)</th>
-                    <th id="th-hourly-shift" style="min-width: 220px; background: #0284C7 !important; color: #fff !important; text-align: center;" title="Dấu tích chọn ca chỉ dành riêng cho Cô Ngọc">👉 CHỌN CA (CÔ NGỌC)</th>
-                    <th style="width: 90px;">Ca Sáng Vào</th>
-                    <th style="width: 90px;">Ca Sáng Ra</th>
-                    <th style="width: 75px;">Phút Sáng</th>
-                    <th style="width: 90px;">Ca Chiều Vào</th>
-                    <th style="width: 90px;">Ca Chiều Ra</th>
-                    <th style="width: 75px;">Phút Chiều</th>
-                    <th style="width: 90px;">Ca Tối Vào</th>
-                    <th style="width: 90px;">Ca Tối Ra</th>
-                    <th style="width: 75px;">Phút Tối</th>
-                    <th style="width: 80px;">Tổng phút</th>
-                    <th style="width: 75px;">Tổng ca</th>
-                    <th style="width: 85px;">Bán trú (BT)</th>
-                    <th style="width: 120px;">Trạng thái xác nhận</th>
-                    <th style="min-width: 150px;">Ghi chú ngày</th>
-                    <th style="width: 110px; background: #0E7490 !important; color: #fff !important;">👉 Số ca thực tế</th>
+                    <th style="min-width: 215px; background: #0E7490 !important; color: #fff !important;">👉 Số ca dạy trong ngày</th>
+                    <th id="th-hourly-shift" style="min-width: 215px; background: #0284C7 !important; color: #fff !important; text-align: center;" title="Chọn nhanh buổi Sáng / Chiều / Tối cho giáo viên có mở rộng ca hoặc đơn giá riêng theo buổi">🕒 Buổi dạy (Mở rộng ca)</th>
+                    <th style="min-width: 155px; background: #059669 !important; color: #fff !important;">🍱 Bán trú (BT)</th>
+                    <th style="width: 125px;">Trạng thái xác nhận</th>
+                    <th style="min-width: 170px;">Ghi chú ngày</th>
                   </tr>
                 </thead>
                 <tbody id="daily-tbody-hourly">
                   <tr>
-                    <td colspan="20" style="padding: 40px; color: var(--color-text-secondary);">
-                      Đang nạp dữ liệu chi tiết ca...
+                    <td colspan="10" style="padding: 40px; color: var(--color-text-secondary);">
+                      Đang nạp dữ liệu chấm công theo ca...
                     </td>
                   </tr>
                 </tbody>
@@ -316,7 +305,7 @@
   <!-- Thư viện xuất Excel chuẩn đẹp chuyên nghiệp -->
   <script src="../js/libs/exceljs.min.js"></script>
   <script src="../js/libs/FileSaver.min.js"></script>
-  <script src="../js/excel-export.js?v=20261206"></script>
-  <script src="../js/cham-cong.js?v=20261206"></script>
+  <script src="../js/excel-export.js?v=20261215"></script>
+  <script src="../js/cham-cong.js?v=20261226"></script>
 </body>
 </html>

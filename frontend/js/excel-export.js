@@ -226,87 +226,17 @@ const excelExporter = {
     let curRowIdx = 7;
     const sums = {};
     colDefs.forEach(c => { if (c.sum) sums[c.key] = 0; });
+    let sttCounter = 0;
 
-    dataList.forEach((item, idx) => {
+    const writeFixedRow = (rowMap, bgArgb, isSplitSub = false) => {
       const row = sheet.getRow(curRowIdx);
       row.height = 24;
 
-      const baseSalary = parseFloat(item.base_salary || 0);
-      const stdDays = parseFloat(item.standard_work_days || 0) || utils.calcStandardWorkDays(item, month, year, 26);
-      const dailyRate = parseFloat(item.daily_salary_rate || 0) || (stdDays > 0 ? Math.round(baseSalary / stdDays) : 0);
-      const daysX = parseFloat(item.total_days_x || 0);
-      const salaryByDays = parseFloat(item.salary_by_days || 0);
-      const dualSlots = parseFloat(item.total_slots || 0);
-      const dualSlotPay = parseFloat(item.salary_by_slots || 0);
-      const subPay = isNov ? parseFloat(item.substitute_pay || 0) : 0;
-      const otHours = parseFloat(item.total_ot_hours || 0);
-      const otSlots = parseFloat(item.ot_count || (otHours > 0 ? (otHours / 1.5) : 0));
-      const otPay = parseFloat(item.ot_pay || 0);
-      const boardPay = parseFloat(item.boarding_pay || item.boarding_allowance || 0);
-      const attPay = parseFloat(item.attendance_allowance || 0);
-      const effPay = parseFloat(item.efficiency_bonus || 0);
-      const lunchPay = parseFloat(item.lunch_allowance || 0);
-      const travelPay = parseFloat(item.travel_allowance || 0);
-      const bonus = parseFloat(item.bonus || 0);
-      const uniformFee = isNov ? parseFloat(item.uniform_fee || 0) : 0;
-      const empCustomItems = this.parseCustomItems(item);
-      const customAddSum = empCustomItems.filter(x => x.type !== 'deduct').reduce((s, x) => s + x.amount, 0);
-      const customDeductSum = empCustomItems.filter(x => x.type === 'deduct').reduce((s, x) => s + x.amount, 0);
-      const totalIncome = parseFloat(item.total_income || (salaryByDays + dualSlotPay + subPay + otPay + boardPay + attPay + effPay + lunchPay + travelPay + bonus + uniformFee + customAddSum));
-      const deductions = parseFloat(item.deductions || 0);
-      const netSalary = parseFloat(item.net_salary || Math.max(0, totalIncome - deductions - customDeductSum));
-      let directorReview = item.director_review || item.note || '';
-      if (parseFloat(item.probation_salary || 0) > 0 && !directorReview.includes('TV:')) {
-        const probNote = `[TV: ${utils.formatCurrency(item.probation_salary)} | CT: ${utils.formatCurrency(item.official_salary || item.base_salary)}]`;
-        directorReview = directorReview ? `${probNote} ${directorReview}` : probNote;
-      }
-
-      const rowMap = {
-        stt: idx + 1,
-        code: item.employee_code || `NV${String(item.employee_id).padStart(3, '0')}`,
-        name: item.full_name || '',
-        pos: item.position || 'Giáo viên',
-        base: baseSalary,
-        stdDays: stdDays,
-        dailyRate: dailyRate,
-        daysX: daysX,
-        salaryDays: salaryByDays,
-        dualSlots: dualSlots > 0 ? dualSlots : 0,
-        dualSlotPay: dualSlotPay,
-        subPay: subPay,
-        otSlots: otSlots > 0 ? otSlots : 0,
-        otPay: otPay,
-        boardPay: boardPay,
-        attPay: attPay,
-        effPay: effPay,
-        lunchPay: lunchPay,
-        travelPay: travelPay,
-        bonus: bonus,
-        totalIncome: totalIncome,
-        uniformFee: uniformFee,
-        deductions: deductions,
-        netSalary: netSalary,
-        review: directorReview
-      };
-      customAddCols.forEach((c, cIdx) => {
-        const f = empCustomItems.find(x => x.name.toLowerCase() === c.key && x.type !== 'deduct');
-        rowMap[`cadd_${cIdx}`] = f ? f.amount : 0;
-      });
-      customDeductCols.forEach((c, cIdx) => {
-        const f = empCustomItems.find(x => x.name.toLowerCase() === c.key && x.type === 'deduct');
-        rowMap[`cded_${cIdx}`] = f ? f.amount : 0;
-      });
-
-      const isEven = (idx % 2 === 1);
-      const bgArgb = isEven ? S.colors.zebraLight : S.colors.white;
-
       colDefs.forEach((col, colIdx) => {
         const val = rowMap[col.key];
-        if (col.sum) sums[col.key] += (parseFloat(val) || 0);
-
         const cell = row.getCell(colIdx + 1);
         cell.value = val;
-        cell.font = { name: S.fontFamily, size: 9.5, color: { argb: S.colors.textMain } };
+        cell.font = { name: S.fontFamily, size: isSplitSub ? 9.5 : 9.5, color: { argb: S.colors.textMain } };
         cell.border = this.getThinBorder();
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgArgb } };
 
@@ -348,6 +278,190 @@ const excelExporter = {
       });
 
       curRowIdx++;
+    };
+
+    dataList.forEach((item, idx) => {
+      const empCode = item.employee_code || `NV${String(item.employee_id).padStart(3, '0')}`;
+      const baseSalary = parseFloat(item.base_salary || 0);
+      const stdDays = parseFloat(item.standard_work_days || 0) || utils.calcStandardWorkDays(item, month, year, 26);
+      const dailyRate = parseFloat(item.daily_salary_rate || 0) || (stdDays > 0 ? Math.round(baseSalary / stdDays) : 0);
+      const daysX = parseFloat(item.total_days_x || 0);
+      const salaryByDays = parseFloat(item.salary_by_days || 0);
+      const dualSlots = parseFloat(item.total_slots || 0);
+      const dualSlotPay = parseFloat(item.salary_by_slots || 0);
+      const subPay = isNov ? parseFloat(item.substitute_pay || 0) : 0;
+      const otHours = parseFloat(item.total_ot_hours || 0);
+      const otSlots = parseFloat(item.ot_count || (otHours > 0 ? (otHours / 1.5) : 0));
+      const otPay = parseFloat(item.ot_pay || 0);
+      const boardPay = parseFloat(item.boarding_pay || item.boarding_allowance || 0);
+      const attPay = parseFloat(item.attendance_allowance || 0);
+      const effPay = parseFloat(item.efficiency_bonus || 0);
+      const lunchPay = parseFloat(item.lunch_allowance || 0);
+      const travelPay = parseFloat(item.travel_allowance || 0);
+      const bonus = parseFloat(item.bonus || 0);
+      const uniformFee = isNov ? parseFloat(item.uniform_fee || 0) : 0;
+      const empCustomItems = this.parseCustomItems(item);
+      const customAddSum = empCustomItems.filter(x => x.type !== 'deduct').reduce((s, x) => s + x.amount, 0);
+      const customDeductSum = empCustomItems.filter(x => x.type === 'deduct').reduce((s, x) => s + x.amount, 0);
+      const totalIncome = parseFloat(item.total_income || (salaryByDays + dualSlotPay + subPay + otPay + boardPay + attPay + effPay + lunchPay + travelPay + bonus + uniformFee + customAddSum));
+      const deductions = parseFloat(item.deductions || 0);
+      const netSalary = parseFloat(item.net_salary || Math.max(0, totalIncome - deductions - customDeductSum));
+      let directorReview = item.director_review || item.note || '';
+      if (parseFloat(item.probation_salary || 0) > 0 && !directorReview.includes('TV:') && !directorReview.includes('2 bảng lương')) {
+        const probNote = `[TV: ${utils.formatCurrency(item.probation_salary)} | CT: ${utils.formatCurrency(item.official_salary || item.base_salary)}]`;
+        directorReview = directorReview ? `${probNote} ${directorReview}` : probNote;
+      }
+
+      const customMap = {};
+      const zeroCustomMap = {};
+      customAddCols.forEach((c, cIdx) => {
+        const f = empCustomItems.find(x => x.name.toLowerCase() === c.key && x.type !== 'deduct');
+        const amt = f ? f.amount : 0;
+        customMap[`cadd_${cIdx}`] = amt;
+        zeroCustomMap[`cadd_${cIdx}`] = 0;
+        sums[`cadd_${cIdx}`] += amt;
+      });
+      customDeductCols.forEach((c, cIdx) => {
+        const f = empCustomItems.find(x => x.name.toLowerCase() === c.key && x.type === 'deduct');
+        const amt = f ? f.amount : 0;
+        customMap[`cded_${cIdx}`] = amt;
+        zeroCustomMap[`cded_${cIdx}`] = 0;
+        sums[`cded_${cIdx}`] += amt;
+      });
+
+      sums.base += baseSalary;
+      sums.salaryDays += salaryByDays;
+      if (showDualHourly) {
+        sums.dualSlots += dualSlots;
+        sums.dualSlotPay += dualSlotPay;
+      }
+      if (isNov) {
+        sums.subPay += subPay;
+        sums.uniformFee += uniformFee;
+      }
+      sums.otSlots += otSlots;
+      sums.otPay += otPay;
+      sums.boardPay += boardPay;
+      sums.attPay += attPay;
+      sums.effPay += effPay;
+      sums.lunchPay += lunchPay;
+      sums.travelPay += travelPay;
+      sums.bonus += bonus;
+      sums.totalIncome += totalIncome;
+      sums.deductions += deductions;
+      sums.netSalary += netSalary;
+
+      sttCounter++;
+      if (item.has_probation_split) {
+        const pSal = parseFloat(item.probation_salary || 0);
+        const oSal = parseFloat(item.official_salary || baseSalary);
+        const pDaily = parseFloat(item.probation_daily_rate || (stdDays > 0 ? Math.round(pSal / stdDays) : 0));
+        const oDaily = parseFloat(item.official_daily_rate || (stdDays > 0 ? Math.round(oSal / stdDays) : 0));
+        const pDays = parseFloat(item.probation_days_x || 0);
+        const oDays = parseFloat(item.official_days_x || 0);
+        const pSalPay = parseFloat(item.probation_salary_by_days !== undefined ? item.probation_salary_by_days : Math.round((pSal / stdDays) * pDays));
+        const oSalPay = parseFloat(item.official_salary_by_days !== undefined ? item.official_salary_by_days : Math.round((oSal / stdDays) * oDays));
+        const pOt = parseFloat(item.probation_ot_count || 0);
+        const oOt = parseFloat(item.official_ot_count || 0);
+        const pOtPay = parseFloat(item.probation_ot_pay || 0);
+        const oOtPay = parseFloat(item.official_ot_pay || 0);
+        const pLunch = parseFloat(item.probation_lunch_pay || 0);
+        const oLunch = parseFloat(item.official_lunch_pay || 0);
+        const pSub = parseFloat(item.probation_subtotal !== undefined ? item.probation_subtotal : (pSalPay + pOtPay + pLunch));
+        const oTotalIncome = Math.max(0, totalIncome - pSub);
+        const oNet = Math.max(0, netSalary - pSub);
+        const pLabel = item.probation_period_label || 'Thử việc';
+        const oLabel = item.official_period_label || 'Chính thức';
+
+        writeFixedRow({
+          stt: `${sttCounter}.1`,
+          code: empCode,
+          name: `${item.full_name || ''} — Bảng 1: Thử việc (${pLabel})`,
+          pos: item.position || 'Giáo viên',
+          base: pSal,
+          stdDays: stdDays,
+          dailyRate: pDaily,
+          daysX: pDays,
+          salaryDays: pSalPay,
+          dualSlots: 0,
+          dualSlotPay: 0,
+          subPay: 0,
+          otSlots: pOt,
+          otPay: pOtPay,
+          boardPay: 0,
+          attPay: 0,
+          effPay: 0,
+          lunchPay: pLunch,
+          travelPay: 0,
+          bonus: 0,
+          uniformFee: 0,
+          ...zeroCustomMap,
+          totalIncome: pSub,
+          deductions: 0,
+          netSalary: pSub,
+          review: `Giai đoạn thử việc (${pLabel})`
+        }, 'FFFFFBEB', true);
+
+        writeFixedRow({
+          stt: `${sttCounter}.2`,
+          code: empCode,
+          name: `${item.full_name || ''} — Bảng 2: Chính thức (${oLabel})`,
+          pos: item.position || 'Giáo viên',
+          base: oSal,
+          stdDays: stdDays,
+          dailyRate: oDaily,
+          daysX: oDays,
+          salaryDays: oSalPay,
+          dualSlots: dualSlots > 0 ? dualSlots : 0,
+          dualSlotPay: dualSlotPay,
+          subPay: subPay,
+          otSlots: oOt,
+          otPay: oOtPay,
+          boardPay: boardPay,
+          attPay: attPay,
+          effPay: effPay,
+          lunchPay: oLunch,
+          travelPay: travelPay,
+          bonus: bonus,
+          uniformFee: uniformFee,
+          ...customMap,
+          totalIncome: oTotalIncome,
+          deductions: deductions,
+          netSalary: oNet,
+          review: directorReview
+        }, 'FFECFDF5', true);
+      } else {
+        const isEven = (idx % 2 === 1);
+        const bgArgb = isEven ? S.colors.zebraLight : S.colors.white;
+        writeFixedRow({
+          stt: sttCounter,
+          code: empCode,
+          name: item.full_name || '',
+          pos: item.position || 'Giáo viên',
+          base: baseSalary,
+          stdDays: stdDays,
+          dailyRate: dailyRate,
+          daysX: daysX,
+          salaryDays: salaryByDays,
+          dualSlots: dualSlots > 0 ? dualSlots : 0,
+          dualSlotPay: dualSlotPay,
+          subPay: subPay,
+          otSlots: otSlots > 0 ? otSlots : 0,
+          otPay: otPay,
+          boardPay: boardPay,
+          attPay: attPay,
+          effPay: effPay,
+          lunchPay: lunchPay,
+          travelPay: travelPay,
+          bonus: bonus,
+          totalIncome: totalIncome,
+          uniformFee: uniformFee,
+          deductions: deductions,
+          netSalary: netSalary,
+          review: directorReview,
+          ...customMap
+        }, bgArgb, false);
+      }
     });
 
     // DÒNG TỔNG CỘNG (TOTAL ROW)
@@ -925,27 +1039,40 @@ const excelExporter = {
               }
             } else {
               // GV Dạy theo giờ (HOURLY)
-              const slots = (att.actual_slots !== undefined && att.actual_slots !== null && att.actual_slots !== '') ? parseFloat(att.actual_slots) : 0;
-              const hasBt = parseInt(att.has_boarding || 0) === 1;
+              const slots = (att.actual_slots !== undefined && att.actual_slots !== null && att.actual_slots !== '')
+                ? parseFloat(att.actual_slots)
+                : (parseFloat(att.total_slots || 0) || 0);
+              const btUnit = (att.boarding_unit !== undefined && att.boarding_unit !== null && att.boarding_unit !== '' && parseFloat(att.boarding_unit) > 0)
+                ? Math.round(parseFloat(att.boarding_unit) * 10) / 10
+                : (parseInt(att.has_boarding || 0, 10) === 1 ? 1 : 0);
+              const btLabel = btUnit > 0 ? (btUnit === 1 ? 'BT' : `${btUnit}BT`) : '';
+              const rawSym = (att.work_symbol && att.work_symbol !== '-' && att.work_symbol !== '0') ? att.work_symbol : '';
 
-              if (slots > 0 && hasBt) {
-                cell.value = `${slots}+BT`;
+              if (rawSym && btLabel) {
+                cell.value = `${rawSym}+${btLabel}`;
                 totalSlots += slots;
-                totalBt += 1;
+                totalBt = Math.round((totalBt + btUnit) * 10) / 10;
                 cell.font = { name: S.fontFamily, size: 9, bold: true, color: { argb: S.colors.primaryBlue } };
                 cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF6FF' } };
+              } else if (slots > 0 && btLabel) {
+                cell.value = `${slots}+${btLabel}`;
+                totalSlots += slots;
+                totalBt = Math.round((totalBt + btUnit) * 10) / 10;
+                cell.font = { name: S.fontFamily, size: 9, bold: true, color: { argb: S.colors.primaryBlue } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF6FF' } };
+              } else if (rawSym) {
+                cell.value = rawSym;
+                totalSlots += slots;
+                cell.font = { name: S.fontFamily, size: 9, bold: true, color: { argb: S.colors.textMain } };
               } else if (slots > 0) {
                 cell.value = `${slots}`;
                 totalSlots += slots;
                 cell.font = { name: S.fontFamily, size: 9, bold: true, color: { argb: S.colors.textMain } };
-              } else if (hasBt) {
-                cell.value = 'BT';
-                totalBt += 1;
+              } else if (btLabel) {
+                cell.value = btLabel;
+                totalBt = Math.round((totalBt + btUnit) * 10) / 10;
                 cell.font = { name: S.fontFamily, size: 9, bold: true, color: { argb: S.colors.darkGreen } };
                 cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
-              } else if (att.work_symbol) {
-                cell.value = att.work_symbol;
-                cell.font = { name: S.fontFamily, size: 9 };
               } else {
                 cell.value = isSun ? '' : '-';
                 cell.font = { name: S.fontFamily, size: 8.5, color: { argb: S.colors.textMuted } };

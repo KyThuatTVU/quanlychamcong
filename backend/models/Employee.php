@@ -86,6 +86,18 @@ class Employee {
                        OR LOWER(full_name) LIKE '%nguyễn huỳnh kỹ thuật%'
                 ");
             }
+            if (!in_array('has_extended_shifts', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN has_extended_shifts TINYINT(1) DEFAULT 0 COMMENT '1 = Mở rộng ca (Làm thêm bán trú & luân chuyển ca Sáng/Chiều/Tối)' AFTER has_hourly_work");
+            }
+            if (!in_array('boarding_base_salary', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN boarding_base_salary DECIMAL(12,2) DEFAULT 0 COMMENT 'Lương chuẩn Bán trú theo tháng (tự chia ngày công chuẩn từng tháng)' AFTER boarding_allowance");
+            }
+            if (!in_array('morning_rate', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN morning_rate DECIMAL(12,2) DEFAULT 0 COMMENT 'Đơn giá ca sáng riêng khi luân chuyển ca (0 = dùng đơn giá mặc định)' AFTER hourly_rate");
+            }
+            if (!in_array('evening_rate', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN evening_rate DECIMAL(12,2) DEFAULT 0 COMMENT 'Đơn giá ca chiều/tối riêng khi luân chuyển ca (0 = dùng đơn giá mặc định)' AFTER morning_rate");
+            }
 
             // Đồng bộ thông số thử việc -> chính thức cho Cô Vui (vào làm 21/10/2026, thử việc đến hết 21/11/2026, chính thức từ 22/11/2026: 150k/ca, 350k/bán trú)
             $this->db->exec("
@@ -100,8 +112,51 @@ class Employee {
                 WHERE (id = 22 OR (branch_id = 2 AND employee_code = 'GV007') OR LOWER(full_name) LIKE '%bùi thị vui%')
                   AND (probation_end_date IS NULL OR COALESCE(official_boarding_rate, 0) = 0 OR COALESCE(probation_boarding_rate, 0) = 0)
             ");
+
+            // Đồng bộ thông số thử việc -> chính thức cho Cô Kim Hương (vào làm 19/10/2026, thử việc 1/11-19/11: 100k/ca, chính thức từ 20/11: 120k/ca)
+            // Chỉ cập nhật khi hồ sơ chưa có start_date & probation_end_date để không bao giờ ghi đè chỉnh sửa tay của quản lý
+            $this->db->exec("
+                UPDATE employees
+                SET start_date = '2026-10-19',
+                    probation_end_date = '2026-11-19',
+                    probation_hourly_rate = CASE WHEN COALESCE(probation_hourly_rate, 0) > 0 THEN probation_hourly_rate ELSE 100000.00 END,
+                    official_hourly_rate = CASE WHEN COALESCE(official_hourly_rate, 0) > 0 THEN official_hourly_rate ELSE 120000.00 END
+                WHERE (id = 15 OR employee_code = 'GV014_GIO' OR LOWER(full_name) LIKE '%kim hương%')
+                  AND start_date IS NULL
+                  AND probation_end_date IS NULL
+            ");
         } catch (Throwable $e) {
             // Bỏ qua lỗi nếu đã tồn tại
+        }
+    }
+
+    /**
+     * Tự động tính ngày kết thúc thử việc (+1 tháng từ ngày vào làm) khi quản lý chỉ chọn ngày vào làm + nhập mức lương thử việc & chính thức
+     */
+    private function resolveAutoProbationEndDate(array $data): ?string {
+        $explicit = trim((string)($data['probation_end_date'] ?? ''));
+        if ($explicit !== '') {
+            return $explicit;
+        }
+        $startDate = trim((string)($data['start_date'] ?? ''));
+        if ($startDate === '') {
+            return null;
+        }
+
+        $salaryType = strtoupper(trim((string)($data['salary_type'] ?? 'FIXED')));
+        if ($salaryType === 'HOURLY') {
+            $probH = (float)($data['probation_hourly_rate'] ?? 0);
+            $offH = (float)($data['official_hourly_rate'] ?? ($data['hourly_rate'] ?? 0));
+            $probB = (float)($data['probation_boarding_rate'] ?? 0);
+            $offB = (float)($data['official_boarding_rate'] ?? ($data['boarding_allowance'] ?? 0));
+            $hasDiff = ($probH > 0 && $offH > 0 && abs($probH - $offH) > 0.01)
+                    || ($probB > 0 && $offB > 0 && abs($probB - $offB) > 0.01);
+            return $hasDiff ? WorkDaysHelper::addOneMonth($startDate) : null;
+        } else {
+            $probS = (float)($data['probation_salary'] ?? 0);
+            $offS = (float)($data['official_salary'] ?? ($data['base_salary'] ?? 0));
+            $hasDiff = ($probS > 0 && $offS > 0 && abs($probS - $offS) > 0.01);
+            return $hasDiff ? WorkDaysHelper::addOneMonth($startDate) : null;
         }
     }
 
@@ -323,7 +378,7 @@ class Employee {
                     SELECT 1 FROM daily_attendance a 
                     WHERE a.employee_id = e.id 
                       AND a.work_date BETWEEN :p_start3 AND :p_end3
-                      AND (a.work_symbol NOT IN ('-', '', '0') OR a.total_slots > 0 OR a.time_in IS NOT NULL)
+                      AND (a.work_symbol NOT IN ('-', '', '0') OR a.total_slots > 0 OR a.has_boarding > 0 OR a.time_in IS NOT NULL)
                 )
             )
             AND NOT (e.status = 'RESIGNED' AND e.resigned_date IS NOT NULL AND e.resigned_date < :p_start_hard)";
@@ -372,15 +427,15 @@ class Employee {
             : ($stdDaysMode === WorkDaysHelper::MODE_AUTO_HALF_SAT ? 'Thứ 2 - Sáng Thứ 7' : 'Thứ 2 - Thứ 7');
 
         $sql = "INSERT INTO employees (
-            branch_id, employee_code, full_name, position, phone, salary_type, has_hourly_work,
-            base_salary, probation_salary, official_salary, probation_hourly_rate, official_hourly_rate, hourly_rate, overtime_rate,
-            attendance_allowance, efficiency_bonus, boarding_allowance, probation_boarding_rate, official_boarding_rate,
+            branch_id, employee_code, full_name, position, phone, salary_type, has_hourly_work, has_extended_shifts,
+            base_salary, probation_salary, official_salary, probation_hourly_rate, official_hourly_rate, hourly_rate, morning_rate, evening_rate, overtime_rate,
+            attendance_allowance, efficiency_bonus, boarding_allowance, boarding_base_salary, probation_boarding_rate, official_boarding_rate,
             travel_allowance, has_lunch_allowance, other_allowance, time_frame, standard_hours, standard_work_days, std_days_mode,
             default_time_in, default_time_out, work_schedule, start_date, probation_end_date, status, resigned_date, notes
         ) VALUES (
-            :branch_id, :employee_code, :full_name, :position, :phone, :salary_type, :has_hourly_work,
-            :base_salary, :probation_salary, :official_salary, :probation_hourly_rate, :official_hourly_rate, :hourly_rate, :overtime_rate,
-            :attendance_allowance, :efficiency_bonus, :boarding_allowance, :probation_boarding_rate, :official_boarding_rate,
+            :branch_id, :employee_code, :full_name, :position, :phone, :salary_type, :has_hourly_work, :has_extended_shifts,
+            :base_salary, :probation_salary, :official_salary, :probation_hourly_rate, :official_hourly_rate, :hourly_rate, :morning_rate, :evening_rate, :overtime_rate,
+            :attendance_allowance, :efficiency_bonus, :boarding_allowance, :boarding_base_salary, :probation_boarding_rate, :official_boarding_rate,
             :travel_allowance, :has_lunch_allowance, :other_allowance, :time_frame, :standard_hours, :standard_work_days, :std_days_mode,
             :default_time_in, :default_time_out, :work_schedule, :start_date, :probation_end_date, :status, :resigned_date, :notes
         )";
@@ -394,16 +449,20 @@ class Employee {
             ':phone' => $data['phone'] ?? '',
             ':salary_type' => $data['salary_type'] ?? 'FIXED',
             ':has_hourly_work' => (($data['salary_type'] ?? 'FIXED') === 'FIXED' && !empty($data['has_hourly_work'])) ? 1 : 0,
+            ':has_extended_shifts' => !empty($data['has_extended_shifts']) ? 1 : 0,
             ':base_salary' => $data['base_salary'] ?? 0,
             ':probation_salary' => $data['probation_salary'] ?? 0,
             ':official_salary' => $data['official_salary'] ?? ($data['base_salary'] ?? 0),
             ':probation_hourly_rate' => $data['probation_hourly_rate'] ?? 0,
             ':official_hourly_rate' => $data['official_hourly_rate'] ?? ($data['hourly_rate'] ?? 0),
             ':hourly_rate' => $data['hourly_rate'] ?? 0,
+            ':morning_rate' => $data['morning_rate'] ?? 0,
+            ':evening_rate' => $data['evening_rate'] ?? 0,
             ':overtime_rate' => $data['overtime_rate'] ?? 150000,
             ':attendance_allowance' => $data['attendance_allowance'] ?? 0,
             ':efficiency_bonus' => $data['efficiency_bonus'] ?? 0,
             ':boarding_allowance' => $data['boarding_allowance'] ?? 0,
+            ':boarding_base_salary' => $data['boarding_base_salary'] ?? 0,
             ':probation_boarding_rate' => $data['probation_boarding_rate'] ?? 0,
             ':official_boarding_rate' => $data['official_boarding_rate'] ?? 0,
             ':travel_allowance' => $data['travel_allowance'] ?? 0,
@@ -417,7 +476,7 @@ class Employee {
             ':default_time_out' => !empty($data['default_time_out']) ? $data['default_time_out'] : null,
             ':work_schedule' => !empty($data['work_schedule']) ? $data['work_schedule'] : $defaultSchedule,
             ':start_date' => !empty($data['start_date']) ? $data['start_date'] : null,
-            ':probation_end_date' => !empty($data['probation_end_date']) ? $data['probation_end_date'] : null,
+            ':probation_end_date' => $this->resolveAutoProbationEndDate($data),
             ':status' => $data['status'] ?? 'ACTIVE',
             ':resigned_date' => !empty($data['resigned_date']) ? $data['resigned_date'] : null,
             ':notes' => $data['notes'] ?? ''
@@ -441,6 +500,9 @@ class Employee {
     }
 
     public function update(int $id, array $data): bool {
+        $oldEmp = $this->getById($id);
+        $autoProbEndDate = $this->resolveAutoProbationEndDate($data);
+
         $stdDaysMode = isset($data['std_days_mode']) && in_array($data['std_days_mode'], WorkDaysHelper::validModes(), true)
             ? $data['std_days_mode']
             : WorkDaysHelper::inferMode($data);
@@ -456,16 +518,20 @@ class Employee {
             phone = :phone,
             salary_type = :salary_type,
             has_hourly_work = :has_hourly_work,
+            has_extended_shifts = :has_extended_shifts,
             base_salary = :base_salary,
             probation_salary = :probation_salary,
             official_salary = :official_salary,
             probation_hourly_rate = :probation_hourly_rate,
             official_hourly_rate = :official_hourly_rate,
             hourly_rate = :hourly_rate,
+            morning_rate = :morning_rate,
+            evening_rate = :evening_rate,
             overtime_rate = :overtime_rate,
             attendance_allowance = :attendance_allowance,
             efficiency_bonus = :efficiency_bonus,
             boarding_allowance = :boarding_allowance,
+            boarding_base_salary = :boarding_base_salary,
             probation_boarding_rate = :probation_boarding_rate,
             official_boarding_rate = :official_boarding_rate,
             travel_allowance = :travel_allowance,
@@ -494,16 +560,20 @@ class Employee {
             ':phone' => $data['phone'] ?? '',
             ':salary_type' => $data['salary_type'] ?? 'FIXED',
             ':has_hourly_work' => (($data['salary_type'] ?? 'FIXED') === 'FIXED' && !empty($data['has_hourly_work'])) ? 1 : 0,
+            ':has_extended_shifts' => !empty($data['has_extended_shifts']) ? 1 : 0,
             ':base_salary' => $data['base_salary'] ?? 0,
             ':probation_salary' => $data['probation_salary'] ?? 0,
             ':official_salary' => $data['official_salary'] ?? ($data['base_salary'] ?? 0),
             ':probation_hourly_rate' => $data['probation_hourly_rate'] ?? 0,
             ':official_hourly_rate' => $data['official_hourly_rate'] ?? ($data['hourly_rate'] ?? 0),
             ':hourly_rate' => $data['hourly_rate'] ?? 0,
+            ':morning_rate' => $data['morning_rate'] ?? 0,
+            ':evening_rate' => $data['evening_rate'] ?? 0,
             ':overtime_rate' => $data['overtime_rate'] ?? 150000,
             ':attendance_allowance' => $data['attendance_allowance'] ?? 0,
             ':efficiency_bonus' => $data['efficiency_bonus'] ?? 0,
             ':boarding_allowance' => $data['boarding_allowance'] ?? 0,
+            ':boarding_base_salary' => $data['boarding_base_salary'] ?? 0,
             ':probation_boarding_rate' => $data['probation_boarding_rate'] ?? 0,
             ':official_boarding_rate' => $data['official_boarding_rate'] ?? 0,
             ':travel_allowance' => $data['travel_allowance'] ?? 0,
@@ -517,12 +587,66 @@ class Employee {
             ':default_time_out' => !empty($data['default_time_out']) ? $data['default_time_out'] : null,
             ':work_schedule' => !empty($data['work_schedule']) ? $data['work_schedule'] : $defaultSchedule,
             ':start_date' => !empty($data['start_date']) ? $data['start_date'] : null,
-            ':probation_end_date' => !empty($data['probation_end_date']) ? $data['probation_end_date'] : null,
+            ':probation_end_date' => $autoProbEndDate,
             ':status' => $data['status'] ?? 'ACTIVE',
             ':resigned_date' => !empty($data['resigned_date']) ? $data['resigned_date'] : null,
             ':notes' => $data['notes'] ?? '',
             ':id' => $id
         ]);
+
+        // Nếu cấu hình Ngày vào làm / Thử việc / Chính thức / Lương chuẩn Bán trú / Đơn giá Bán trú / Ca sáng-tối thay đổi -> tự động đồng bộ lại các kỳ bảng lương đã lưu
+        if ($ok && $oldEmp) {
+            $probKeys = [
+                'start_date', 'probation_end_date',
+                'probation_salary', 'official_salary',
+                'probation_hourly_rate', 'official_hourly_rate',
+                'probation_boarding_rate', 'official_boarding_rate',
+                'boarding_allowance', 'boarding_base_salary',
+                'std_days_mode', 'standard_work_days',
+                'morning_rate', 'evening_rate'
+            ];
+            $newSnapshot = [
+                'start_date' => !empty($data['start_date']) ? (string)$data['start_date'] : '',
+                'probation_end_date' => (string)($autoProbEndDate ?? ''),
+                'probation_salary' => (float)($data['probation_salary'] ?? 0),
+                'official_salary' => (float)($data['official_salary'] ?? ($data['base_salary'] ?? 0)),
+                'probation_hourly_rate' => (float)($data['probation_hourly_rate'] ?? 0),
+                'official_hourly_rate' => (float)($data['official_hourly_rate'] ?? ($data['hourly_rate'] ?? 0)),
+                'probation_boarding_rate' => (float)($data['probation_boarding_rate'] ?? 0),
+                'official_boarding_rate' => (float)($data['official_boarding_rate'] ?? 0),
+                'boarding_allowance' => (float)($data['boarding_allowance'] ?? 0),
+                'boarding_base_salary' => (float)($data['boarding_base_salary'] ?? 0),
+                'std_days_mode' => (string)$stdDaysMode,
+                'standard_work_days' => (float)($data['standard_work_days'] ?? 26.0),
+                'morning_rate' => (float)($data['morning_rate'] ?? 0),
+                'evening_rate' => (float)($data['evening_rate'] ?? 0),
+            ];
+            $probChanged = false;
+            foreach ($probKeys as $k) {
+                $oldVal = in_array($k, ['start_date', 'probation_end_date', 'std_days_mode'], true)
+                    ? (string)($oldEmp[$k] ?? '')
+                    : (float)($oldEmp[$k] ?? 0);
+                if ($oldVal != $newSnapshot[$k]) {
+                    $probChanged = true;
+                    break;
+                }
+            }
+            if ($probChanged) {
+                try {
+                    require_once __DIR__ . '/Payroll.php';
+                    $payrollModel = new Payroll();
+                    $payrollModel->syncEmployeeExistingMonths(
+                        $id,
+                        (float)($oldEmp['boarding_allowance'] ?? 0),
+                        (float)($data['boarding_allowance'] ?? 0),
+                        (float)($oldEmp['boarding_base_salary'] ?? 0),
+                        (float)($data['boarding_base_salary'] ?? 0)
+                    );
+                } catch (Throwable $e) {
+                    error_log("syncEmployeeExistingMonths error for emp $id: " . $e->getMessage());
+                }
+            }
+        }
 
         // Cập nhật hoặc tạo mới tài khoản đăng nhập nếu có thông tin
         if (!empty($data['create_account']) || !empty($data['account_username'])) {
@@ -537,6 +661,47 @@ class Employee {
         }
 
         return $ok;
+    }
+
+    /**
+     * Cập nhật nhanh cấu hình Mở rộng ca, Lương chuẩn Bán trú (tháng) & Đơn giá Bán trú trong hồ sơ nhân viên (không làm ảnh hưởng các trường khác)
+     */
+    public function updateBoardingConfig(
+        int $id,
+        ?float $boardingRate = null,
+        ?int $hasExtendedShifts = null,
+        ?float $boardingBaseSalary = null,
+        ?string $stdDaysMode = null,
+        ?float $standardWorkDays = null
+    ): bool {
+        $sets = [];
+        $params = [':id' => $id];
+        if ($boardingRate !== null) {
+            $sets[] = "boarding_allowance = :board_rate";
+            $params[':board_rate'] = max(0.0, round($boardingRate));
+        }
+        if ($boardingBaseSalary !== null) {
+            $sets[] = "boarding_base_salary = :board_base";
+            $params[':board_base'] = max(0.0, round($boardingBaseSalary));
+        }
+        if ($hasExtendedShifts !== null) {
+            $sets[] = "has_extended_shifts = :ext_shifts";
+            $params[':ext_shifts'] = $hasExtendedShifts ? 1 : 0;
+        }
+        if ($stdDaysMode !== null && in_array($stdDaysMode, WorkDaysHelper::validModes(), true)) {
+            $sets[] = "std_days_mode = :std_mode";
+            $params[':std_mode'] = $stdDaysMode;
+        }
+        if ($standardWorkDays !== null && $standardWorkDays > 0) {
+            $sets[] = "standard_work_days = :std_days";
+            $params[':std_days'] = round($standardWorkDays, 1);
+        }
+        if (empty($sets)) {
+            return true;
+        }
+        $sql = "UPDATE employees SET " . implode(', ', $sets) . " WHERE id = :id";
+        $stmt = $this->db->prepare($sql);
+        return $stmt->execute($params);
     }
 
     public function delete(int $id, bool $permanent = false, ?string $resignedDate = null): bool {

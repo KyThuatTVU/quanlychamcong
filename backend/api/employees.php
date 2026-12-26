@@ -50,6 +50,26 @@ switch ($method) {
             jsonResponse('error', null, 'Thiếu ID giáo viên cần cập nhật', 400);
         }
         try {
+            $action = $_GET['action'] ?? ($data['action'] ?? '');
+            if ($action === 'update_boarding_config') {
+                $boardRate = array_key_exists('boarding_allowance', $data) && $data['boarding_allowance'] !== null
+                    ? (float)$data['boarding_allowance']
+                    : null;
+                $boardBase = array_key_exists('boarding_base_salary', $data) && $data['boarding_base_salary'] !== null
+                    ? (float)$data['boarding_base_salary']
+                    : null;
+                $hasExt = array_key_exists('has_extended_shifts', $data) && $data['has_extended_shifts'] !== null
+                    ? (int)(!empty($data['has_extended_shifts']))
+                    : null;
+                $stdMode = array_key_exists('std_days_mode', $data) && !empty($data['std_days_mode'])
+                    ? (string)$data['std_days_mode']
+                    : null;
+                $stdDays = array_key_exists('standard_work_days', $data) && $data['standard_work_days'] !== null && (float)$data['standard_work_days'] > 0
+                    ? (float)$data['standard_work_days']
+                    : null;
+                $empModel->updateBoardingConfig($id, $boardRate, $hasExt, $boardBase, $stdMode, $stdDays);
+                jsonResponse('success', ['id' => $id], 'Cập nhật cấu hình mở rộng ca thành công');
+            }
             $empModel->update($id, $data);
             jsonResponse('success', ['id' => $id], 'Cập nhật hồ sơ giáo viên thành công');
         } catch (Exception $e) {

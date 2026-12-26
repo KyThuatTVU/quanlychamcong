@@ -69,8 +69,6 @@ window.onTimeBlur = function(inputElem, empId, type) {
   inputElem.value = formatted;
   if (type === 'fixed') {
     onFixedInputChange(empId);
-  } else {
-    onHourlyInputChange(empId);
   }
 };
 
@@ -237,6 +235,16 @@ function refreshView() {
   const typeText = currentSalaryType === 'FIXED' ? 'Lương Cứng' : 'Lương Theo Giờ';
   document.getElementById('page-branch-title').textContent = `${branchName} — ${typeText}`;
 
+  const subtitleEl = document.getElementById('page-branch-subtitle');
+  const bannerHintEl = document.getElementById('daily-banner-hint');
+  if (currentSalaryType === 'FIXED') {
+    if (subtitleEl) subtitleEl.textContent = 'Nhập giờ vào/ra thực tế, tự động tính phút trễ, ca tối và ký hiệu công ngày';
+    if (bannerHintEl) bannerHintEl.textContent = '💡 Nhập giờ vào / ra ➔ Hệ thống tự tính toán phút, đi trễ, ca tối và tự động lưu';
+  } else {
+    if (subtitleEl) subtitleEl.textContent = 'Nhập trực tiếp số ca dạy trong ngày & chấm công bán trú — tự động đồng bộ sang bảng lương';
+    if (bannerHintEl) bannerHintEl.textContent = '💡 Nhập số ca dạy (hoặc bấm chọn nhanh 0.5 / 1 / 2 / 3) & nút Bán trú ➔ Hệ thống tự động lưu và tính lương';
+  }
+
   if (currentMode === 'daily') {
     loadDailyAttendance();
   } else {
@@ -261,7 +269,7 @@ async function loadDailyAttendance() {
   if (currentSalaryType === 'FIXED') {
     tbodyFixed.innerHTML = `<tr><td colspan="13" style="padding: 30px; text-align: center;">Đang nạp dữ liệu chi tiết ngày...</td></tr>`;
   } else {
-    tbodyHourly.innerHTML = `<tr><td colspan="19" style="padding: 30px; text-align: center;">Đang nạp dữ liệu chi tiết ca...</td></tr>`;
+    tbodyHourly.innerHTML = `<tr><td colspan="10" style="padding: 30px; text-align: center;">Đang nạp dữ liệu chấm công theo ca...</td></tr>`;
   }
 
   const res = await api.get('attendance.php', {
@@ -284,7 +292,8 @@ async function loadDailyAttendance() {
       renderDailyHourlyTable(dailyEmployeesList);
     }
   } else {
-    const errMsg = `<tr><td colspan="20" style="padding: 30px; text-align: center; color: var(--color-danger);">Lỗi nạp dữ liệu: ${res.message}</td></tr>`;
+    const errColspan = currentSalaryType === 'FIXED' ? 13 : 10;
+    const errMsg = `<tr><td colspan="${errColspan}" style="padding: 30px; text-align: center; color: var(--color-danger);">Lỗi nạp dữ liệu: ${res.message}</td></tr>`;
     if (currentSalaryType === 'FIXED') tbodyFixed.innerHTML = errMsg;
     else tbodyHourly.innerHTML = errMsg;
   }
@@ -621,54 +630,205 @@ function isCoNgoc(emp) {
   return false;
 }
 
-// Render bảng Lương Theo Giờ (Ảnh 2)
+// Kiểm tra nhân viên có bật Mở rộng ca (Cô Ngọc, Cô Hương, GV có phụ cấp bán trú hoặc tự bật mở rộng ca)
+function hasExtendedShiftAccess(emp) {
+  if (!emp) return false;
+  if (isCoNgoc(emp)) return true;
+  if (emp.has_extended_shifts == 1) return true;
+  const id = Number(emp.id || 0);
+  const code = (emp.employee_code || '').toUpperCase().trim();
+  const name = (emp.full_name || '').toLowerCase().trim();
+  if (id === 15 || code === 'GV014_GIO' || name.includes('kim hương')) return true;
+  if (parseFloat(emp.boarding_base_salary || 0) > 0) return true;
+  if (parseFloat(emp.boarding_allowance || 0) > 0) return true;
+  if (parseFloat(emp.probation_boarding_rate || 0) > 0 || parseFloat(emp.official_boarding_rate || 0) > 0) return true;
+  return false;
+}
+
+function getAttendanceBoardingUnit(att) {
+  if (!att) return 0;
+  if (att.boarding_unit !== undefined && att.boarding_unit !== null && att.boarding_unit !== '' && parseFloat(att.boarding_unit) > 0) {
+    return Math.round(parseFloat(att.boarding_unit) * 10) / 10;
+  }
+  return parseInt(att.has_boarding || 0, 10) === 1 ? 1 : 0;
+}
+
+function getEffectiveBoardingRateHint(emp) {
+  if (!emp) return 0;
+  const baseSal = parseFloat(emp.boarding_base_salary || 0);
+  if (baseSal > 0) {
+    const stdDays = utils.calcStandardWorkDays(emp, currentMonth, currentYear, 26);
+    return stdDays > 0 ? Math.round(baseSal / stdDays) : 0;
+  }
+  return parseFloat(emp.boarding_allowance || 0)
+    || parseFloat(emp.official_boarding_rate || 0)
+    || parseFloat(emp.probation_boarding_rate || 0)
+    || 0;
+}
+
+function getBoardingRateFormulaHint(emp) {
+  if (!emp) return '';
+  const baseSal = parseFloat(emp.boarding_base_salary || 0);
+  if (baseSal > 0) {
+    const stdDays = utils.calcStandardWorkDays(emp, currentMonth, currentYear, 26);
+    return `${utils.formatCurrency(baseSal)} ÷ ${stdDays} ngày chuẩn T${currentMonth}`;
+  }
+  return '';
+}
+
+function parseHourlySlotsValue(raw) {
+  const cleaned = String(raw ?? '').trim().replace(',', '.');
+  if (cleaned === '') return null;
+  const num = parseFloat(cleaned);
+  if (isNaN(num) || num <= 0) return null;
+  return Math.round(num * 100) / 100;
+}
+
+function formatSlotsNumber(val) {
+  if (val === null || val === undefined || val === '' || isNaN(parseFloat(val))) return '';
+  const num = Math.round(parseFloat(val) * 100) / 100;
+  return num > 0 ? num.toFixed(2).replace(/\.?0+$/, '') : '';
+}
+
+function isPureShiftSymbolText(text) {
+  return /^[0-9.]+\s*[SCTsct](\s*\+\s*[0-9.]+\s*[SCTsct])*$/i.test(String(text || '').trim());
+}
+
+function syncQuickSlotButtons(empId, slotsVal) {
+  const container = document.getElementById(`quick-slots-${empId}`);
+  if (!container) return;
+  const formatted = formatSlotsNumber(slotsVal);
+  container.querySelectorAll('.btn-slot-quick').forEach(btn => {
+    btn.classList.toggle('active', formatted !== '' && btn.dataset.slots === formatted);
+  });
+}
+
+function clearHourlyShiftCheckboxes(empId) {
+  ['s', 'c', 't'].forEach(k => {
+    const chk = document.getElementById(`chk-${k}-${empId}`);
+    if (chk) chk.checked = false;
+  });
+  document.getElementById(`lbl-s-${empId}`)?.classList.remove('checked-morning');
+  document.getElementById(`lbl-c-${empId}`)?.classList.remove('checked-afternoon');
+  document.getElementById(`lbl-t-${empId}`)?.classList.remove('checked-evening');
+}
+
+function updateHourlyRowConfirmUI(empId) {
+  const actSlots = parseHourlySlotsValue(document.getElementById(`h-actslots-${empId}`)?.value);
+  const btUnit = parseFloat(document.getElementById(`h-bt-unit-${empId}`)?.value || '0') || 0;
+  const row = document.getElementById(`hourly-row-${empId}`);
+  const confirmEl = document.getElementById(`txt-hconfirm-${empId}`);
+  const isEntered = Boolean((actSlots !== null && actSlots > 0) || btUnit > 0);
+
+  if (row) row.classList.toggle('row-unentered', !isEntered);
+  if (confirmEl) {
+    confirmEl.innerHTML = isEntered
+      ? `<span class="badge-excel-confirmed">Đã xác nhận</span>`
+      : `<span class="badge-excel-unentered">Chưa nhập</span>`;
+  }
+}
+
+function buildHourlyWorkSymbol(empId, actSlots, note) {
+  if (actSlots === null || actSlots <= 0) return null;
+
+  const chkS = document.getElementById(`chk-s-${empId}`);
+  const chkC = document.getElementById(`chk-c-${empId}`);
+  const chkT = document.getElementById(`chk-t-${empId}`);
+  const isS = Boolean(chkS && chkS.checked);
+  const isC = Boolean(chkC && chkC.checked);
+  const isT = Boolean(chkT && chkT.checked);
+  const checkedCount = (isS ? 1 : 0) + (isC ? 1 : 0) + (isT ? 1 : 0);
+
+  let calcSym = '';
+  if (checkedCount === 1) {
+    const qty = formatSlotsNumber(actSlots);
+    if (isS) calcSym = `${qty}S`;
+    else if (isC) calcSym = `${qty}C`;
+    else if (isT) calcSym = `${qty}T`;
+  } else if (checkedCount > 1) {
+    const parts = [];
+    if (isS) parts.push('1S');
+    if (isC) parts.push('1C');
+    if (isT) parts.push('1T');
+    calcSym = parts.join('+');
+  }
+
+  if (calcSym) return calcSym;
+  if (isPureShiftSymbolText(note)) return note.trim().toUpperCase();
+  return null;
+}
+
+// Render bảng Lương Theo Giờ (Nhập trực tiếp số ca trong ngày + nút Bán trú)
 function renderDailyHourlyTable(employees) {
   const tbody = document.getElementById('daily-tbody-hourly');
-  const hasCoNgoc = employees.some(emp => isCoNgoc(emp));
   const thShift = document.getElementById('th-hourly-shift');
   if (thShift) {
-    thShift.style.display = hasCoNgoc ? '' : 'none';
+    thShift.style.display = '';
   }
 
   if (employees.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="${hasCoNgoc ? 19 : 18}" style="text-align: center; padding: 30px; color: var(--color-text-secondary);">Không có giáo viên lương giờ nào.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; padding: 30px; color: var(--color-text-secondary);">Không có giáo viên lương giờ nào.</td></tr>`;
     return;
   }
 
   let html = '';
   employees.forEach((emp, index) => {
     const att = emp.attendance || {};
-    const sin = att.morning_in ? att.morning_in.substring(0, 5) : '';
-    const sout = att.morning_out ? att.morning_out.substring(0, 5) : '';
-    const smins = att.morning_minutes || 0;
 
-    const cin = att.afternoon_in ? att.afternoon_in.substring(0, 5) : '';
-    const cout = att.afternoon_out ? att.afternoon_out.substring(0, 5) : '';
-    const cmins = att.afternoon_minutes || 0;
+    // Lấy số ca theo đúng thứ tự ưu tiên như Bảng Ma trận & Tính lương (tương thích 100% dữ liệu cũ)
+    let displaySlots = null;
+    if (att.actual_slots !== undefined && att.actual_slots !== null && att.actual_slots !== '') {
+      displaySlots = parseHourlySlotsValue(att.actual_slots);
+    } else if (parseFloat(att.total_slots || 0) > 0) {
+      displaySlots = parseHourlySlotsValue(att.total_slots);
+    } else if (parseInt(att.total_minutes || 0, 10) > 0) {
+      displaySlots = parseHourlySlotsValue(Math.round((parseInt(att.total_minutes, 10) / 90) * 100) / 100);
+    }
 
-    const tin = att.evening_in ? att.evening_in.substring(0, 5) : '';
-    const tout = att.evening_out ? att.evening_out.substring(0, 5) : '';
-    const tmins = att.evening_minutes || 0;
-
-    const totMins = att.total_minutes || 0;
-    const actualSlots = (att.actual_slots !== undefined && att.actual_slots !== null && att.actual_slots !== '') ? att.actual_slots : '';
-    // Nếu có số ca thực tế do quản lý nhập thì Tổng ca ưu tiên hiển thị theo số ca thực tế, ngược lại lấy theo phút / 90
-    const rawActualNum = (actualSlots !== '' && !isNaN(parseFloat(actualSlots))) ? parseFloat(actualSlots) : null;
-    const totSlots = (rawActualNum !== null) ? rawActualNum : (att.total_slots || 0);
+    const displaySlotsStr = formatSlotsNumber(displaySlots);
     const note = att.notes || '';
+    const boardingUnit = getAttendanceBoardingUnit(att);
 
-    const isEntered = Boolean(sin || sout || cin || cout || tin || tout || totMins > 0 || rawActualNum !== null);
-    const rowClass = isEntered ? '' : 'row-unentered'; // Hàng chưa nhập tô đỏ y hệt ảnh 2
-    const confirmStatus = att.confirmation_status || (isEntered ? 'Đã xác nhận' : 'Chưa nhập');
+    const isEntered = Boolean((displaySlots !== null && displaySlots > 0) || boardingUnit > 0);
+    const rowClass = isEntered ? '' : 'row-unentered';
+    const confirmStatus = isEntered ? 'Đã xác nhận' : 'Chưa nhập';
 
-    const isNgoc = isCoNgoc(emp);
     const isDual = emp.salary_type === 'FIXED' && emp.has_hourly_work == 1;
+    const hasExtShifts = hasExtendedShiftAccess(emp);
+    const mRate = parseFloat(emp.morning_rate || 0);
+    const eRate = parseFloat(emp.evening_rate || 0);
+    const hasDiffRates = isCoNgoc(emp) || (mRate > 0 && eRate > 0 && Math.abs(mRate - eRate) > 0.01);
+    const diffRateLabel = hasDiffRates
+      ? `Sáng ${Math.round((mRate || 120000) / 1000)}k · Chiều/Tối ${Math.round((eRate || 100000) / 1000)}k`
+      : '';
+
+    const boardRateHint = getEffectiveBoardingRateHint(emp);
+    const boardFormulaHint = getBoardingRateFormulaHint(emp);
+    const boardRateLabel = boardRateHint > 0 ? `+${Math.round(boardRateHint / 1000)}k/ng` : '';
+    const boardTitleFull = boardRateHint > 0
+      ? `Bấm để chấm 1 ngày Bán trú (+${utils.formatCurrency(boardRateHint)}${boardFormulaHint ? ' · ' + boardFormulaHint : ''})`
+      : `Bấm để chấm 1 ngày Bán trú (Nhập lương chuẩn bán trú trong Hồ sơ GV hoặc Bảng tính lương)`;
+    const boardTitleHalf = boardRateHint > 0
+      ? `Bấm để chấm 0.5 ngày Bán trú (+${utils.formatCurrency(Math.round(boardRateHint / 2))}${boardFormulaHint ? ' · ' + boardFormulaHint : ''})`
+      : `Bấm để chấm 0.5 ngày (nửa ngày) Bán trú`;
+
     const workSym = (att.work_symbol || '').toUpperCase();
     const notesText = (att.notes || '').toUpperCase();
-    // DẤU TÍCH CHỌN CA CHỈ DÀNH CHO CÔ NGỌC (khi có ký hiệu ca hoặc ghi chú ca, không tự động tích theo giờ)
-    const hasMorning = isNgoc && (workSym.includes('S') || notesText.includes('SÁNG') || notesText.includes('1S'));
-    const hasAfternoon = isNgoc && (workSym.includes('C') || notesText.includes('CHIỀU') || notesText.includes('1C'));
-    const hasEvening = isNgoc && (workSym.includes('T') || notesText.includes('TỐI') || notesText.includes('1T'));
+    const cleanSymForChecks = workSym.replace(/\b\d*(?:\.\d+)?\s*BT\b/gi, '');
+    const cleanNoteForChecks = notesText.replace(/\b\d*(?:\.\d+)?\s*BT\b/gi, '').replace(/BÁN\s*TRÚ/gi, '');
+    let hasMorning = /(^|[\s+,])\d*(?:\.\d+)?S($|[\s+,])/i.test(cleanSymForChecks) || cleanNoteForChecks.includes('SÁNG') || /\b\d*(?:\.\d+)?S\b/i.test(cleanNoteForChecks);
+    let hasAfternoon = /(^|[\s+,])\d*(?:\.\d+)?C($|[\s+,])/i.test(cleanSymForChecks) || cleanNoteForChecks.includes('CHIỀU') || /\b\d*(?:\.\d+)?C\b/i.test(cleanNoteForChecks);
+    let hasEvening = /(^|[\s+,])\d*(?:\.\d+)?T($|[\s+,])/i.test(cleanSymForChecks) || cleanNoteForChecks.includes('TỐI') || /\b\d*(?:\.\d+)?T\b/i.test(cleanNoteForChecks);
+
+    // Tương thích dữ liệu cũ đã từng nhập theo phút (VD Cô Ngọc có morning_minutes > 0 nhưng chưa có work_symbol)
+    if (!hasMorning && !hasAfternoon && !hasEvening && displaySlots !== null && displaySlots > 0) {
+      if (parseInt(att.morning_minutes || 0, 10) > 0) hasMorning = true;
+      if (parseInt(att.afternoon_minutes || 0, 10) > 0) hasAfternoon = true;
+      if (parseInt(att.evening_minutes || 0, 10) > 0) hasEvening = true;
+    }
+
+    const isBtFull = boardingUnit >= 1;
+    const isBtHalf = boardingUnit > 0 && boardingUnit < 1;
 
     html += `
       <tr class="${rowClass}" id="hourly-row-${emp.id}">
@@ -678,61 +838,67 @@ function renderDailyHourlyTable(employees) {
           <strong>${emp.full_name}</strong>
           ${isDual ? `<div style="margin-top: 2px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">
             <span class="badge" style="background: #EEF2FF; color: #3730A3; border: 1px solid #A5B4FC; font-size: 10px; padding: 1px 5px; font-weight: 700;">Lương cứng + Giờ</span>
-            <button type="button" onclick="quickFillEveningShift(${emp.id}, '17:30', '19:00', 1)" title="Điền nhanh 1 ca tối 17:30 - 19:00 (90 phút = 1 ca)" style="border: 1px solid #93C5FD; background: #EFF6FF; color: #1D4ED8; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; cursor: pointer;">⚡ 17:30–19:00 (1 ca)</button>
+          </div>` : ''}
+          ${(!isDual && (hasExtShifts || hasDiffRates)) ? `<div style="margin-top: 2px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">
+            ${hasExtShifts ? `<span class="badge" style="background: #ECFDF5; color: #065F46; border: 1px solid #6EE7B7; font-size: 10px; padding: 1px 5px; font-weight: 700;">🔄 Mở rộng ca${boardRateLabel ? ' • BT ' + boardRateLabel : ''}</span>` : ''}
+            ${hasDiffRates ? `<span class="badge" style="background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; font-size: 10px; padding: 1px 5px; font-weight: 700;">${diffRateLabel}</span>` : ''}
           </div>` : ''}
         </td>
         <td class="text-left" style="font-size: 12px;">${emp.position || '-'}</td>
-        <td style="font-size: 12px; font-weight: 500;">${emp.time_frame || (isDual ? '17:30 - 19:00 (1 ca 90p)' : 'Linh động (1 ca)')}</td>
+        <td style="font-size: 12px; font-weight: 500;">${emp.time_frame || (isDual ? 'Ca tối (1 ca)' : 'Linh động (theo ca)')}</td>
 
-        ${hasCoNgoc ? `
-        <!-- 👉 BẤM TÍCH CHỌN CA (CHỈ DÀNH CHO CÔ NGỌC VÌ LÀM THEO CA LỘN XỘN) -->
+        <!-- 👉 SỐ CA DẠY TRONG NGÀY (NHẬP TRỰC TIẾP HOẶC BẤM CHỌN NHANH) -->
+        <td style="background: #ECFEFF !important;">
+          <div class="hourly-slots-control">
+            <input type="text" inputmode="decimal" class="cell-input-number hourly-slots-input" id="h-actslots-${emp.id}"
+                   value="${displaySlotsStr}"
+                   placeholder="0" title="Nhập số ca dạy trong ngày (VD: 1, 2, 1.5, 0.5)"
+                   oninput="onActualSlotsInput(${emp.id})"
+                   onchange="onHourlySlotsCommit(${emp.id})">
+            <div class="quick-slot-btns" id="quick-slots-${emp.id}">
+              <button type="button" class="btn-slot-quick ${displaySlotsStr === '0.5' ? 'active' : ''}" data-slots="0.5" onclick="quickSetHourlySlots(${emp.id}, 0.5)" title="Chấm nhanh 0.5 ca">0.5</button>
+              <button type="button" class="btn-slot-quick ${displaySlotsStr === '1' ? 'active' : ''}" data-slots="1" onclick="quickSetHourlySlots(${emp.id}, 1)" title="Chấm nhanh 1 ca">1</button>
+              <button type="button" class="btn-slot-quick ${displaySlotsStr === '2' ? 'active' : ''}" data-slots="2" onclick="quickSetHourlySlots(${emp.id}, 2)" title="Chấm nhanh 2 ca">2</button>
+              <button type="button" class="btn-slot-quick ${displaySlotsStr === '3' ? 'active' : ''}" data-slots="3" onclick="quickSetHourlySlots(${emp.id}, 3)" title="Chấm nhanh 3 ca">3</button>
+            </div>
+          </div>
+        </td>
+
+        <!-- 🕒 BUỔI DẠY (DÀNH CHO GIÁO VIÊN CÓ MỞ RỘNG CA / TÁCH ĐƠN GIÁ SÁNG - CHIỀU - TỐI) -->
         <td style="text-align: center; vertical-align: middle;">
-          ${isNgoc ? `
-            <div class="shift-pills-container">
-              <label class="shift-check-pill ${hasMorning ? 'checked-morning' : ''}" id="lbl-s-${emp.id}" title="Ca sáng">
+          <div class="shift-pills-container" id="shift-pills-${emp.id}">
+            ${hasExtShifts ? `
+              <label class="shift-check-pill ${hasMorning ? 'checked-morning' : ''}" id="lbl-s-${emp.id}" title="Chấm nhanh 1 Ca Sáng">
                 <input type="checkbox" id="chk-s-${emp.id}" ${hasMorning ? 'checked' : ''} onchange="onShiftCheckboxChange(${emp.id})">
                 <span>☀️ Sáng</span>
               </label>
-              <label class="shift-check-pill ${hasAfternoon ? 'checked-afternoon' : ''}" id="lbl-c-${emp.id}" title="Ca chiều">
+              <label class="shift-check-pill ${hasAfternoon ? 'checked-afternoon' : ''}" id="lbl-c-${emp.id}" title="Chấm nhanh 1 Ca Chiều">
                 <input type="checkbox" id="chk-c-${emp.id}" ${hasAfternoon ? 'checked' : ''} onchange="onShiftCheckboxChange(${emp.id})">
                 <span>🌤️ Chiều</span>
               </label>
-              <label class="shift-check-pill ${hasEvening ? 'checked-evening' : ''}" id="lbl-t-${emp.id}" title="Ca tối">
+              <label class="shift-check-pill ${hasEvening ? 'checked-evening' : ''}" id="lbl-t-${emp.id}" title="Chấm nhanh 1 Ca Tối">
                 <input type="checkbox" id="chk-t-${emp.id}" ${hasEvening ? 'checked' : ''} onchange="onShiftCheckboxChange(${emp.id})">
                 <span>🌙 Tối</span>
               </label>
-            </div>
-          ` : `
-            <span style="color: var(--color-text-muted); font-size: 13px;">—</span>
-          `}
+            ` : `
+              <button type="button" class="btn-expand-shift-pill" onclick="enableEmployeeExtendedShifts(${emp.id})" title="Bật Mở rộng ca (chọn nhanh Sáng · Chiều · Tối) cho cô khi luân chuyển ca">
+                + Mở rộng ca
+              </button>
+            `}
+          </div>
         </td>
-        ` : ''}
 
-        <!-- CA SÁNG -->
-        <td><input type="text" class="cell-input-time" id="h-sin-${emp.id}" value="${sin}" placeholder="07:30" maxlength="5" onblur="onTimeBlur(this, ${emp.id}, 'hourly')" onchange="onHourlyInputChange(${emp.id})"></td>
-        <td><input type="text" class="cell-input-time" id="h-sout-${emp.id}" value="${sout}" placeholder="11:30" maxlength="5" onblur="onTimeBlur(this, ${emp.id}, 'hourly')" onchange="onHourlyInputChange(${emp.id})"></td>
-        <td id="txt-smins-${emp.id}" style="font-weight: 600;">${smins > 0 ? smins : '-'}</td>
-
-        <!-- CA CHIỀU -->
-        <td><input type="text" class="cell-input-time" id="h-cin-${emp.id}" value="${cin}" placeholder="13:30" maxlength="5" onblur="onTimeBlur(this, ${emp.id}, 'hourly')" onchange="onHourlyInputChange(${emp.id})"></td>
-        <td><input type="text" class="cell-input-time" id="h-cout-${emp.id}" value="${cout}" placeholder="17:00" maxlength="5" onblur="onTimeBlur(this, ${emp.id}, 'hourly')" onchange="onHourlyInputChange(${emp.id})"></td>
-        <td id="txt-cmins-${emp.id}" style="font-weight: 600;">${cmins > 0 ? cmins : '-'}</td>
-
-        <!-- CA TỐI / ĐÊM (24 GIỜ) -->
-        <td><input type="text" class="cell-input-time" id="h-tin-${emp.id}" value="${tin}" placeholder="${isDual ? '17:30' : '18:00'}" maxlength="5" onblur="onTimeBlur(this, ${emp.id}, 'hourly')" onchange="onHourlyInputChange(${emp.id})"></td>
-        <td><input type="text" class="cell-input-time" id="h-tout-${emp.id}" value="${tout}" placeholder="${isDual ? '19:00' : '22:00'}" maxlength="5" onblur="onTimeBlur(this, ${emp.id}, 'hourly')" onchange="onHourlyInputChange(${emp.id})"></td>
-        <td id="txt-tmins-${emp.id}" style="font-weight: 600;">${tmins > 0 ? tmins : '-'}</td>
-
-        <!-- TỔNG PHÚT & TỔNG CA -->
-        <td id="txt-totmins-${emp.id}" style="font-weight: 700; color: var(--color-secondary);">${totMins > 0 ? totMins : '-'}</td>
-        <td id="txt-totslots-${emp.id}" style="font-weight: 700; color: var(--color-primary);">${(totSlots !== '' && totSlots > 0) ? parseFloat(totSlots).toFixed(2).replace(/\.?0+$/, '') : '-'}</td>
-
-        <!-- BÁN TRÚ (BT) -->
-        <td>
-          <select class="cell-select" id="h-bt-${emp.id}" onchange="onHourlyInputChange(${emp.id})" style="font-weight: 600;">
-            <option value="0" ${att.has_boarding != 1 ? 'selected' : ''}>Không</option>
-            <option value="1" ${att.has_boarding == 1 ? 'selected' : ''}>Có (BT)</option>
-          </select>
+        <!-- 🍱 BÁN TRÚ (BT) — NÚT CHẤM CÔNG 1 CHẠM (1 NGÀY / 0.5 NGÀY) -->
+        <td style="text-align: center;">
+          <input type="hidden" id="h-bt-unit-${emp.id}" value="${boardingUnit}">
+          <div style="display: inline-flex; align-items: center; gap: 4px; justify-content: center;">
+            <button type="button" class="btn-boarding-pill ${isBtFull ? 'active-full' : ''}" id="btn-bt-full-${emp.id}" onclick="toggleDailyBoarding(${emp.id}, 1)" title="${boardTitleFull}" style="padding: 4px 9px;">
+              ${isBtFull ? '✓ Bán trú' : '🍱 Bán trú'}
+            </button>
+            <button type="button" class="btn-boarding-half-mini ${isBtHalf ? 'active' : ''}" id="btn-bt-half-${emp.id}" onclick="toggleDailyBoarding(${emp.id}, 0.5)" title="${boardTitleHalf}">
+              ½
+            </button>
+          </div>
         </td>
 
         <td id="txt-hconfirm-${emp.id}">
@@ -744,15 +910,6 @@ function renderDailyHourlyTable(employees) {
           <input type="text" class="form-control" id="h-note-${emp.id}" value="${note}" 
                  placeholder="Ghi chú ca..." style="padding: 4px 8px; font-size: 11.5px;" onchange="saveSingleDailyHourly(${emp.id})">
         </td>
-
-        <!-- 👉 SỐ CA THỰC TẾ (CHỈ TÍNH LƯƠNG KHI NGƯỜI QUẢN LÝ XÁC NHẬN VÀO ĐÂY) -->
-        <td style="background: #ECFEFF !important;">
-          <input type="text" class="cell-input-number" id="h-actslots-${emp.id}" 
-                 value="${(actualSlots !== '' && actualSlots !== null) ? parseFloat(actualSlots).toFixed(2).replace(/\.?0+$/, '') : ''}" 
-                 placeholder="0.0" title="Nhập số ca thực tế (ví dụ: 1, 0.67, 1.5)" 
-                 oninput="onActualSlotsInput(${emp.id})"
-                 onchange="saveSingleDailyHourly(${emp.id})">
-        </td>
       </tr>
     `;
   });
@@ -760,101 +917,112 @@ function renderDailyHourlyTable(employees) {
   tbody.innerHTML = html;
 }
 
-// Điền nhanh ca tối chuẩn (VD: 17:30 - 19:00 = 90 phút = 1 ca)
-window.quickFillEveningShift = function(empId, tIn = '17:30', tOut = '19:00', slots = 1) {
-  const inEl = document.getElementById(`h-tin-${empId}`);
-  const outEl = document.getElementById(`h-tout-${empId}`);
-  const actEl = document.getElementById(`h-actslots-${empId}`);
-  if (inEl) inEl.value = tIn;
-  if (outEl) outEl.value = tOut;
-  if (actEl) actEl.value = String(slots);
-  onHourlyInputChange(empId);
-};
-
-// Cập nhật ngay Tổng ca khi gõ vào Số ca thực tế
-window.onActualSlotsInput = function(empId) {
-  const actInput = document.getElementById(`h-actslots-${empId}`);
-  const totSlotsEl = document.getElementById(`txt-totslots-${empId}`);
-  if (!actInput || !totSlotsEl) return;
-
-  const rawVal = String(actInput.value || '').trim().replace(',', '.');
-  const row = document.getElementById(`hourly-row-${empId}`);
-  const confirmEl = document.getElementById(`txt-hconfirm-${empId}`);
-
-  if (rawVal !== '' && !isNaN(parseFloat(rawVal))) {
-    const num = parseFloat(rawVal);
-    totSlotsEl.textContent = num.toFixed(2).replace(/\.?0+$/, '');
-    if (row) row.classList.remove('row-unentered');
-    if (confirmEl) confirmEl.innerHTML = `<span class="badge-excel-confirmed">Đã xác nhận</span>`;
+// Bật nhanh "Mở rộng ca" cho 1 giáo viên ngay tại bảng chấm công (lưu vào hồ sơ để dùng lâu dài khi luân chuyển ca)
+window.enableEmployeeExtendedShifts = async function(empId) {
+  const emp = dailyEmployeesList.find(e => e.id == empId);
+  if (!emp) return;
+  const res = await api.put(`employees.php?action=update_boarding_config&id=${empId}`, {
+    id: empId,
+    has_extended_shifts: 1
+  });
+  if (res.status === 'success') {
+    emp.has_extended_shifts = 1;
+    utils.showToast(`Đã bật Mở rộng ca cho ${emp.full_name}!`, 'success');
+    renderDailyHourlyTable(dailyEmployeesList);
   } else {
-    // Nếu xóa trống thì quay về tính theo phút / 90
-    const rawTotMins = parseInt(document.getElementById(`txt-totmins-${empId}`)?.textContent) || 0;
-    const calcSlots = rawTotMins > 0 ? Math.round((rawTotMins / 90.0) * 100) / 100 : 0;
-    totSlotsEl.textContent = calcSlots > 0 ? calcSlots.toFixed(2).replace(/\.?0+$/, '') : '-';
-    const hasBt = document.getElementById(`h-bt-${empId}`)?.value === '1';
-    if (rawTotMins <= 0 && !hasBt) {
-      if (row) row.classList.add('row-unentered');
-      if (confirmEl) confirmEl.innerHTML = `<span class="badge-excel-unentered">Chưa nhập</span>`;
-    }
+    utils.showToast(res.message || 'Không thể bật Mở rộng ca', 'error');
   }
 };
 
-// Tự động tính toán khi nhập các ca sáng/chiều/tối
-window.onHourlyInputChange = function(empId) {
-  const calcMins = (inId, outId) => {
-    const rawIn = document.getElementById(inId)?.value;
-    const rawOut = document.getElementById(outId)?.value;
-    const tin = normalizeTime24(rawIn);
-    const tout = normalizeTime24(rawOut);
-    if (!tin || !tout) return 0;
-    const [hIn, mIn] = tin.split(':').map(Number);
-    const [hOut, mOut] = tout.split(':').map(Number);
-    let diff = (hOut * 60 + mOut) - (hIn * 60 + mIn);
-    if (diff < 0) diff += 1440; // Hỗ trợ ca làm đêm qua 24h
-    return Math.max(0, diff);
-  };
+// Nút chấm công Bán trú 1 chạm: bấm 1 (cả ngày) hoặc 0.5 (nửa ngày); bấm lại cùng mức sẽ tắt về 0
+window.toggleDailyBoarding = function(empId, targetUnit = 1) {
+  const hiddenEl = document.getElementById(`h-bt-unit-${empId}`);
+  if (!hiddenEl) return;
+  const curVal = parseFloat(hiddenEl.value || '0') || 0;
+  const nextVal = (Math.abs(curVal - targetUnit) < 0.01) ? 0 : targetUnit;
+  hiddenEl.value = String(nextVal);
 
-  const smins = calcMins(`h-sin-${empId}`, `h-sout-${empId}`);
-  const cmins = calcMins(`h-cin-${empId}`, `h-cout-${empId}`);
-  const tmins = calcMins(`h-tin-${empId}`, `h-tout-${empId}`);
+  const isFull = nextVal >= 1;
+  const isHalf = nextVal > 0 && nextVal < 1;
 
-  document.getElementById(`txt-smins-${empId}`).textContent = smins > 0 ? smins : '-';
-  document.getElementById(`txt-cmins-${empId}`).textContent = cmins > 0 ? cmins : '-';
-  document.getElementById(`txt-tmins-${empId}`).textContent = tmins > 0 ? tmins : '-';
-
-  // KHÔNG tự động tích checkbox khi nhập giờ ra vô (dấu tích chỉ dành riêng cho Cô Ngọc khi bấm tích thủ công)
-
-  const totMins = smins + cmins + tmins;
-  document.getElementById(`txt-totmins-${empId}`).textContent = totMins > 0 ? totMins : '-';
-
-  // Quy đổi số ca: 90 phút = 1 ca
-  const calcSlots = totMins > 0 ? Math.round((totMins / 90.0) * 100) / 100 : 0;
-  
-  // Nếu đã có Số ca thực tế thì Tổng ca ưu tiên lấy Số ca thực tế
-  const actVal = String(document.getElementById(`h-actslots-${empId}`)?.value || '').trim().replace(',', '.');
-  if (actVal !== '' && !isNaN(parseFloat(actVal))) {
-    document.getElementById(`txt-totslots-${empId}`).textContent = parseFloat(actVal).toFixed(2).replace(/\.?0+$/, '');
-  } else {
-    document.getElementById(`txt-totslots-${empId}`).textContent = calcSlots > 0 ? calcSlots.toFixed(2).replace(/\.?0+$/, '') : '-';
+  const fullBtn = document.getElementById(`btn-bt-full-${empId}`);
+  if (fullBtn) {
+    fullBtn.classList.toggle('active-full', isFull);
+    fullBtn.textContent = isFull ? '✓ Bán trú' : '🍱 Bán trú';
   }
 
-  const row = document.getElementById(`hourly-row-${empId}`);
-  const actInput = document.getElementById(`h-actslots-${empId}`);
-
-  const hasBt = document.getElementById(`h-bt-${empId}`)?.value === '1';
-
-  if (totMins > 0 || hasBt || (actVal !== '' && !isNaN(parseFloat(actVal)))) {
-    row.classList.remove('row-unentered');
-    document.getElementById(`txt-hconfirm-${empId}`).innerHTML = `<span class="badge-excel-confirmed">Đã xác nhận</span>`;
-  } else {
-    row.classList.add('row-unentered');
-    document.getElementById(`txt-hconfirm-${empId}`).innerHTML = `<span class="badge-excel-unentered">Chưa nhập</span>`;
+  const halfBtn = document.getElementById(`btn-bt-half-${empId}`);
+  if (halfBtn) {
+    halfBtn.classList.toggle('active', isHalf);
   }
 
+  updateHourlyRowConfirmUI(empId);
   saveSingleDailyHourly(empId);
 };
 
-// 👉 XỬ LÝ KHI BẤM TÍCH VÀO Ô CA SÁNG / CHIỀU / TỐI (TÍNH TIỀN TỰ ĐỘNG)
+// Chọn nhanh số ca dạy (0.5 / 1 / 2 / 3); bấm lại nút đang chọn để xóa về trống
+window.quickSetHourlySlots = function(empId, targetSlots) {
+  const actInput = document.getElementById(`h-actslots-${empId}`);
+  if (!actInput) return;
+
+  const curSlots = parseHourlySlotsValue(actInput.value);
+  const isToggleOff = (curSlots !== null && Math.abs(curSlots - targetSlots) < 0.01);
+  actInput.value = isToggleOff ? '' : formatSlotsNumber(targetSlots);
+
+  if (isToggleOff) {
+    clearHourlyShiftCheckboxes(empId);
+    const noteInput = document.getElementById(`h-note-${empId}`);
+    if (noteInput && isPureShiftSymbolText(noteInput.value)) {
+      noteInput.value = '';
+    }
+  } else {
+    const noteInput = document.getElementById(`h-note-${empId}`);
+    const newSym = buildHourlyWorkSymbol(empId, targetSlots, noteInput ? noteInput.value : '');
+    if (noteInput && newSym && isPureShiftSymbolText(noteInput.value)) {
+      noteInput.value = newSym;
+    }
+  }
+
+  syncQuickSlotButtons(empId, actInput.value);
+  updateHourlyRowConfirmUI(empId);
+  saveSingleDailyHourly(empId);
+};
+
+// Cập nhật giao diện tức thì khi gõ vào ô Số ca dạy
+window.onActualSlotsInput = function(empId) {
+  const actInput = document.getElementById(`h-actslots-${empId}`);
+  if (!actInput) return;
+
+  const parsed = parseHourlySlotsValue(actInput.value);
+  syncQuickSlotButtons(empId, parsed);
+  updateHourlyRowConfirmUI(empId);
+};
+
+// Chuẩn hóa và lưu khi hoàn tất nhập ô Số ca dạy
+window.onHourlySlotsCommit = function(empId) {
+  const actInput = document.getElementById(`h-actslots-${empId}`);
+  if (!actInput) return;
+
+  const parsed = parseHourlySlotsValue(actInput.value);
+  actInput.value = parsed !== null ? formatSlotsNumber(parsed) : '';
+
+  const noteInput = document.getElementById(`h-note-${empId}`);
+  if (parsed === null) {
+    clearHourlyShiftCheckboxes(empId);
+    if (noteInput && isPureShiftSymbolText(noteInput.value)) {
+      noteInput.value = '';
+    }
+  } else if (noteInput && isPureShiftSymbolText(noteInput.value)) {
+    const updatedSym = buildHourlyWorkSymbol(empId, parsed, noteInput.value);
+    if (updatedSym) noteInput.value = updatedSym;
+  }
+
+  syncQuickSlotButtons(empId, parsed);
+  updateHourlyRowConfirmUI(empId);
+  saveSingleDailyHourly(empId);
+};
+
+// 👉 XỬ LÝ KHI BẤM TÍCH VÀO Ô CA SÁNG / CHIỀU / TỐI (TỰ CỘNG SỐ CA & LƯU NGAY)
 window.onShiftCheckboxChange = function(empId) {
   const chkS = document.getElementById(`chk-s-${empId}`);
   const chkC = document.getElementById(`chk-c-${empId}`);
@@ -862,13 +1030,6 @@ window.onShiftCheckboxChange = function(empId) {
   const lblS = document.getElementById(`lbl-s-${empId}`);
   const lblC = document.getElementById(`lbl-c-${empId}`);
   const lblT = document.getElementById(`lbl-t-${empId}`);
-
-  const inSin = document.getElementById(`h-sin-${empId}`);
-  const inSout = document.getElementById(`h-sout-${empId}`);
-  const inCin = document.getElementById(`h-cin-${empId}`);
-  const inCout = document.getElementById(`h-cout-${empId}`);
-  const inTin = document.getElementById(`h-tin-${empId}`);
-  const inTout = document.getElementById(`h-tout-${empId}`);
   const actInput = document.getElementById(`h-actslots-${empId}`);
   const noteInput = document.getElementById(`h-note-${empId}`);
 
@@ -880,32 +1041,7 @@ window.onShiftCheckboxChange = function(empId) {
   if (lblC) lblC.classList.toggle('checked-afternoon', isC);
   if (lblT) lblT.classList.toggle('checked-evening', isT);
 
-  // Tự động điền hoặc xóa giờ vào ra chuẩn
-  if (isS) {
-    if (inSin && !inSin.value) inSin.value = '08:00';
-    if (inSout && !inSout.value) inSout.value = '09:30';
-  } else {
-    if (inSin) inSin.value = '';
-    if (inSout) inSout.value = '';
-  }
-
-  if (isC) {
-    if (inCin && !inCin.value) inCin.value = '14:00';
-    if (inCout && !inCout.value) inCout.value = '15:30';
-  } else {
-    if (inCin) inCin.value = '';
-    if (inCout) inCout.value = '';
-  }
-
-  if (isT) {
-    if (inTin && !inTin.value) inTin.value = '17:30';
-    if (inTout && !inTout.value) inTout.value = '19:00';
-  } else {
-    if (inTin) inTin.value = '';
-    if (inTout) inTout.value = '';
-  }
-
-  // Tạo ký hiệu ca: 1S, 1C, 1T, 1S+1T...
+  // Tự tính số ca & ký hiệu buổi: 1S, 1C, 1T, 1S+1T...
   const parts = [];
   let slots = 0;
   if (isS) { parts.push('1S'); slots++; }
@@ -913,16 +1049,21 @@ window.onShiftCheckboxChange = function(empId) {
   if (isT) { parts.push('1T'); slots++; }
 
   const sym = parts.join('+');
-  if (actInput) actInput.value = slots > 0 ? slots : '';
+  if (actInput) actInput.value = slots > 0 ? String(slots) : '';
   if (noteInput) {
+    const curNote = noteInput.value.trim();
     if (sym) {
-      noteInput.value = sym;
-    } else if (/^[0-9.]+\s*[SCTsct]/.test(noteInput.value)) {
+      if (curNote === '' || isPureShiftSymbolText(curNote)) {
+        noteInput.value = sym;
+      }
+    } else if (isPureShiftSymbolText(curNote)) {
       noteInput.value = '';
     }
   }
 
-  onHourlyInputChange(empId);
+  syncQuickSlotButtons(empId, slots > 0 ? slots : null);
+  updateHourlyRowConfirmUI(empId);
+  saveSingleDailyHourly(empId);
 };
 
 // Lưu 1 dòng lương cứng
@@ -952,44 +1093,28 @@ async function saveSingleDailyFixed(empId) {
   }
 }
 
-// Lưu 1 dòng lương giờ
+// Lưu 1 dòng lương giờ (chỉ theo số ca & bán trú, không cần giờ vào/ra)
 async function saveSingleDailyHourly(empId) {
-  const sin = normalizeTime24(document.getElementById(`h-sin-${empId}`).value);
-  const sout = normalizeTime24(document.getElementById(`h-sout-${empId}`).value);
-  const cin = normalizeTime24(document.getElementById(`h-cin-${empId}`).value);
-  const cout = normalizeTime24(document.getElementById(`h-cout-${empId}`).value);
-  const tin = normalizeTime24(document.getElementById(`h-tin-${empId}`).value);
-  const tout = normalizeTime24(document.getElementById(`h-tout-${empId}`).value);
-  const hasBt = parseInt(document.getElementById(`h-bt-${empId}`)?.value || '0');
-  const note = document.getElementById(`h-note-${empId}`).value.trim();
-  const actVal = String(document.getElementById(`h-actslots-${empId}`)?.value || '').trim().replace(',', '.');
-  const actSlots = (actVal !== '' && actVal !== null && !isNaN(parseFloat(actVal))) ? parseFloat(actVal) : null;
-  onActualSlotsInput(empId);
+  const btUnit = Math.max(0, Math.round((parseFloat(document.getElementById(`h-bt-unit-${empId}`)?.value || '0') || 0) * 10) / 10);
+  const hasBt = btUnit > 0 ? 1 : 0;
+  const note = (document.getElementById(`h-note-${empId}`)?.value || '').trim();
+  const actSlots = parseHourlySlotsValue(document.getElementById(`h-actslots-${empId}`)?.value);
+  const symToSave = buildHourlyWorkSymbol(empId, actSlots, note);
 
-  const chkS = document.getElementById(`chk-s-${empId}`);
-  const chkC = document.getElementById(`chk-c-${empId}`);
-  const chkT = document.getElementById(`chk-t-${empId}`);
-  const isS = Boolean(chkS && chkS.checked);
-  const isC = Boolean(chkC && chkC.checked);
-  const isT = Boolean(chkT && chkT.checked);
-  const parts = [];
-  if (isS) parts.push('1S');
-  if (isC) parts.push('1C');
-  if (isT) parts.push('1T');
-  const calcSym = parts.join('+');
-  const symToSave = (/^[0-9.]+\s*[SCTsct]/.test(note)) ? note : (calcSym || null);
+  updateHourlyRowConfirmUI(empId);
 
   const payload = {
     employee_id: empId,
     work_date: currentWorkDate,
     attendance_mode: 'HOURLY',
-    morning_in: sin || null,
-    morning_out: sout || null,
-    afternoon_in: cin || null,
-    afternoon_out: cout || null,
-    evening_in: tin || null,
-    evening_out: tout || null,
+    morning_in: null,
+    morning_out: null,
+    afternoon_in: null,
+    afternoon_out: null,
+    evening_in: null,
+    evening_out: null,
     has_boarding: hasBt,
+    boarding_unit: btUnit,
     work_symbol: symToSave,
     notes: note,
     actual_slots: actSlots
@@ -997,7 +1122,40 @@ async function saveSingleDailyHourly(empId) {
 
   const res = await api.post('attendance.php', payload);
   if (res.status === 'success') {
-    utils.showToast(`Đã lưu ca dạy ngày ${currentWorkDate}`, 'success');
+    const emp = dailyEmployeesList.find(e => e.id == empId);
+    if (emp) {
+      emp.attendance = {
+        ...(emp.attendance || {}),
+        morning_in: null,
+        morning_out: null,
+        morning_minutes: 0,
+        afternoon_in: null,
+        afternoon_out: null,
+        afternoon_minutes: 0,
+        evening_in: null,
+        evening_out: null,
+        evening_minutes: 0,
+        total_minutes: 0,
+        total_slots: actSlots || 0,
+        actual_slots: actSlots,
+        has_boarding: hasBt,
+        boarding_unit: btUnit,
+        work_symbol: symToSave || '-',
+        notes: note,
+        confirmation_status: (actSlots !== null && actSlots > 0) || hasBt ? 'Đã xác nhận' : 'Chưa nhập'
+      };
+    }
+
+    const rateHint = getEffectiveBoardingRateHint(emp);
+    if (btUnit > 0 && rateHint <= 0) {
+      utils.showToast(`Đã lưu ${btUnit} buổi Bán trú (Nhớ nhập đơn giá bán trú trong Hồ sơ GV hoặc Bảng lương để tự cộng tiền)`, 'warning');
+    } else if (btUnit > 0) {
+      utils.showToast(`Đã lưu chấm công & ${btUnit} buổi Bán trú (+${utils.formatCurrency(Math.round(btUnit * rateHint))})`, 'success');
+    } else if (actSlots !== null && actSlots > 0) {
+      utils.showToast(`Đã lưu ${formatSlotsNumber(actSlots)} ca ngày ${currentWorkDate}`, 'success');
+    } else {
+      utils.showToast(`Đã cập nhật chấm công ngày ${currentWorkDate}`, 'success');
+    }
   }
 }
 
@@ -1027,41 +1185,24 @@ async function saveAllDailyRecords() {
     });
   } else {
     dailyEmployeesList.forEach(emp => {
-      const sin = normalizeTime24(document.getElementById(`h-sin-${emp.id}`)?.value);
-      const sout = normalizeTime24(document.getElementById(`h-sout-${emp.id}`)?.value);
-      const cin = normalizeTime24(document.getElementById(`h-cin-${emp.id}`)?.value);
-      const cout = normalizeTime24(document.getElementById(`h-cout-${emp.id}`)?.value);
-      const tin = normalizeTime24(document.getElementById(`h-tin-${emp.id}`)?.value);
-      const tout = normalizeTime24(document.getElementById(`h-tout-${emp.id}`)?.value);
-      const hasBt = parseInt(document.getElementById(`h-bt-${emp.id}`)?.value || '0');
-      const note = document.getElementById(`h-note-${emp.id}`)?.value.trim();
-      const actVal = String(document.getElementById(`h-actslots-${emp.id}`)?.value || '').trim().replace(',', '.');
-      const actSlots = (actVal !== '' && actVal !== null && !isNaN(parseFloat(actVal))) ? parseFloat(actVal) : null;
-
-      const chkS = document.getElementById(`chk-s-${emp.id}`);
-      const chkC = document.getElementById(`chk-c-${emp.id}`);
-      const chkT = document.getElementById(`chk-t-${emp.id}`);
-      const isS = Boolean(chkS && chkS.checked);
-      const isC = Boolean(chkC && chkC.checked);
-      const isT = Boolean(chkT && chkT.checked);
-      const parts = [];
-      if (isS) parts.push('1S');
-      if (isC) parts.push('1C');
-      if (isT) parts.push('1T');
-      const calcSym = parts.join('+');
-      const symToSave = (/^[0-9.]+\s*[SCTsct]/.test(note)) ? note : (calcSym || null);
+      const btUnit = Math.max(0, Math.round((parseFloat(document.getElementById(`h-bt-unit-${emp.id}`)?.value || '0') || 0) * 10) / 10);
+      const hasBt = btUnit > 0 ? 1 : 0;
+      const note = (document.getElementById(`h-note-${emp.id}`)?.value || '').trim();
+      const actSlots = parseHourlySlotsValue(document.getElementById(`h-actslots-${emp.id}`)?.value);
+      const symToSave = buildHourlyWorkSymbol(emp.id, actSlots, note);
 
       batch.push({
         employee_id: emp.id,
         work_date: currentWorkDate,
         attendance_mode: 'HOURLY',
-        morning_in: sin || null,
-        morning_out: sout || null,
-        afternoon_in: cin || null,
-        afternoon_out: cout || null,
-        evening_in: tin || null,
-        evening_out: tout || null,
+        morning_in: null,
+        morning_out: null,
+        afternoon_in: null,
+        afternoon_out: null,
+        evening_in: null,
+        evening_out: null,
         has_boarding: hasBt,
+        boarding_unit: btUnit,
         work_symbol: symToSave,
         notes: note,
         actual_slots: actSlots
@@ -1208,23 +1349,27 @@ function renderMatrixTable(data) {
             : (parseFloat(att.total_slots || 0) || (att.total_minutes ? Math.round(att.total_minutes / 90 * 100) / 100 : 0));
           const slots = Math.round(rawSlots * 100) / 100;
           const slotsFormatted = slots > 0 ? slots.toFixed(2).replace(/\.?0+$/, '') : '0';
-          const hasBt = parseInt(att.has_boarding || 0) === 1;
+          const btUnit = getAttendanceBoardingUnit(att);
+          const btLabel = btUnit > 0 ? (btUnit === 1 ? 'BT' : `${btUnit}BT`) : '';
           const rawSym = (att.work_symbol && att.work_symbol !== '-' && att.work_symbol !== '0') ? att.work_symbol : '';
-          if (rawSym) {
+          if (rawSym && btLabel) {
+            cellText = `${rawSym}+${btLabel}`;
+            cellClass = 'cell-tc';
+          } else if (rawSym) {
             cellText = rawSym;
             cellClass = 'cell-tc';
-          } else if (slots > 0 && hasBt) {
-            cellText = `${slotsFormatted}+BT`;
+          } else if (slots > 0 && btLabel) {
+            cellText = `${slotsFormatted}+${btLabel}`;
             cellClass = 'cell-tc';
           } else if (slots > 0) {
             cellText = `${slotsFormatted}`;
             cellClass = 'cell-x';
-          } else if (hasBt) {
-            cellText = 'BT';
+          } else if (btLabel) {
+            cellText = btLabel;
             cellClass = 'cell-tc';
           }
           rowTotalSlots += slots;
-          if (hasBt) rowBoardingCount++;
+          if (btUnit > 0) rowBoardingCount = Math.round((rowBoardingCount + btUnit) * 10) / 10;
         }
       }
 

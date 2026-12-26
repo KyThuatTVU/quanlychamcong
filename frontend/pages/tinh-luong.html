@@ -177,6 +177,11 @@
           <i data-lucide="award" style="color: #2563EB;"></i>
           <span>Cấu Hình Chuyên Cần</span>
         </button>
+        <!-- Nút Nhập Lương Thêm Bán Trú (Lương Theo Giờ) -->
+        <button class="btn btn-secondary" id="btn-batch-boarding" title="Nhập nhanh đơn giá bán trú & bật mở rộng ca cho giáo viên lương theo giờ (VD: Cô Hương, Cô Ngọc...)" style="display: none; color: #065F46; border-color: #6EE7B7; background: #ECFDF5; font-weight: 700;">
+          <i data-lucide="utensils" style="color: #059669;"></i>
+          <span>Nhập Lương Bán Trú</span>
+        </button>
         <!-- Nút Xuất Excel Bản Đẹp -->
         <button class="btn btn-secondary" id="btn-export-excel" title="Xuất toàn bộ bảng lương (cả 2 hình thức lương) ra file Excel định dạng đẹp chuyên nghiệp">
           <i data-lucide="file-spreadsheet" style="color: #059669;"></i>
@@ -311,12 +316,61 @@
               <div class="grid-2" style="margin-top: 10px;">
                 <div class="form-group">
                   <label class="form-label" style="color: #B45309;">Lương thử việc (nếu có)</label>
-                  <input type="number" class="form-control" id="edit-f-probation-salary" placeholder="0">
+                  <input type="number" class="form-control" id="edit-f-probation-salary" placeholder="0" oninput="calcEditFixedSplitLive()">
                 </div>
                 <div class="form-group">
                   <label class="form-label" style="color: #047857;">Lương chính thức</label>
-                  <input type="number" class="form-control" id="edit-f-official-salary" placeholder="Mặc định = Lương cơ bản">
+                  <input type="number" class="form-control" id="edit-f-official-salary" placeholder="Mặc định = Lương cơ bản" oninput="calcEditFixedSplitLive()">
                 </div>
+              </div>
+
+              <!-- TÁCH 2 BẢNG LƯƠNG THỬ VIỆC / CHÍNH THỨC CHO LƯƠNG CỨNG -->
+              <div id="edit-f-split-box" style="display: none; margin-top: 12px; padding: 12px; border-radius: var(--radius-sm); background: #FFFDF5; border: 1px dashed #F59E0B;">
+                <div style="font-size: 12.5px; font-weight: 700; color: #92400E; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                  <i data-lucide="split" style="width: 15px; height: 15px;"></i>
+                  <span>Tách 2 Bảng Lương Trong Tháng (Thử Việc → Chính Thức)</span>
+                </div>
+                <div class="grid-2" style="gap: 12px;">
+                  <div style="background: #FEF3C7; border: 1px solid #FCD34D; border-radius: 6px; padding: 10px;">
+                    <div style="font-size: 12px; font-weight: 700; color: #92400E; margin-bottom: 8px;">
+                      ⏳ Bảng 1 — Thử việc (<span id="edit-f-prob-period-label">--</span>)
+                    </div>
+                    <div class="grid-2" style="gap: 8px;">
+                      <div class="form-group" style="margin-bottom: 6px;">
+                        <label class="form-label" style="font-size: 11.5px; color: #78350F;">Ngày công TV</label>
+                        <input type="number" class="form-control" id="edit-f-prob-days" step="0.5" min="0" placeholder="0" oninput="calcEditFixedSplitLive()">
+                      </div>
+                      <div class="form-group" style="margin-bottom: 6px;">
+                        <label class="form-label" style="font-size: 11.5px; color: #78350F;">Ca TC TV</label>
+                        <input type="number" class="form-control" id="edit-f-prob-ot" step="any" min="0" placeholder="0" oninput="calcEditFixedSplitLive()">
+                      </div>
+                    </div>
+                    <div style="font-size: 12px; font-weight: 700; color: #92400E; display: flex; justify-content: space-between; border-top: 1px dashed #F59E0B; padding-top: 6px;">
+                      <span>Cộng Thử việc:</span>
+                      <span id="edit-f-prob-subtotal">0 ₫</span>
+                    </div>
+                  </div>
+                  <div style="background: #ECFDF5; border: 1px solid #6EE7B7; border-radius: 6px; padding: 10px;">
+                    <div style="font-size: 12px; font-weight: 700; color: #065F46; margin-bottom: 8px;">
+                      ✓ Bảng 2 — Chính thức (<span id="edit-f-off-period-label">--</span>)
+                    </div>
+                    <div class="grid-2" style="gap: 8px;">
+                      <div class="form-group" style="margin-bottom: 6px;">
+                        <label class="form-label" style="font-size: 11.5px; color: #065F46;">Ngày công CT</label>
+                        <input type="number" class="form-control" id="edit-f-off-days" step="0.5" min="0" placeholder="0" oninput="calcEditFixedSplitLive()">
+                      </div>
+                      <div class="form-group" style="margin-bottom: 6px;">
+                        <label class="form-label" style="font-size: 11.5px; color: #065F46;">Ca TC CT</label>
+                        <input type="number" class="form-control" id="edit-f-off-ot" step="any" min="0" placeholder="0" oninput="calcEditFixedSplitLive()">
+                      </div>
+                    </div>
+                    <div style="font-size: 12px; font-weight: 700; color: #065F46; display: flex; justify-content: space-between; border-top: 1px dashed #34D399; padding-top: 6px;">
+                      <span>Cộng Chính thức:</span>
+                      <span id="edit-f-off-subtotal">0 ₫</span>
+                    </div>
+                  </div>
+                </div>
+                <input type="hidden" id="edit-f-prob-end-date">
               </div>
             </div>
 
@@ -512,7 +566,7 @@
                       </div>
                       <div class="form-group" style="margin-bottom: 6px;">
                         <label class="form-label" style="font-size: 11.5px; color: #78350F;">Bán trú TV (buổi)</label>
-                        <input type="number" class="form-control" id="edit-h-prob-board-days" step="1" min="0" placeholder="0" oninput="calcEditSplitLive()">
+                        <input type="number" class="form-control" id="edit-h-prob-board-days" step="0.5" min="0" placeholder="0" oninput="calcEditSplitLive()">
                       </div>
                     </div>
                     <div class="form-group" style="margin-bottom: 6px;">
@@ -536,7 +590,7 @@
                       </div>
                       <div class="form-group" style="margin-bottom: 6px;">
                         <label class="form-label" style="font-size: 11.5px; color: #065F46;">Bán trú CT (buổi)</label>
-                        <input type="number" class="form-control" id="edit-h-off-board-days" step="1" min="0" placeholder="0" oninput="calcEditSplitLive()">
+                        <input type="number" class="form-control" id="edit-h-off-board-days" step="0.5" min="0" placeholder="0" oninput="calcEditSplitLive()">
                       </div>
                     </div>
                     <div class="form-group" style="margin-bottom: 6px;">
@@ -555,21 +609,40 @@
 
             <div class="form-section">
               <div class="form-section-title">
-                <i data-lucide="badge-dollar-sign"></i> 2. Tiền Lương Theo Ca & Bán Trú
+                <i data-lucide="badge-dollar-sign"></i> 2. Tiền Lương Theo Ca &amp; Lương Thêm Bán Trú
               </div>
-              <div class="grid-3">
-                <div class="form-group">
-                  <label class="form-label">Tiền lương theo ca (VNĐ)</label>
-                  <input type="number" class="form-control" id="edit-h-salary-by-slots" step="1000" oninput="calcEditLiveNet()">
+              <div class="form-group" style="margin-bottom: 10px;">
+                <label class="form-label">Tiền lương theo ca (VNĐ)</label>
+                <input type="number" class="form-control" id="edit-h-salary-by-slots" step="1000" oninput="calcEditLiveNet()">
+              </div>
+
+              <div style="background: #ECFDF5; border: 1px dashed #34D399; border-radius: var(--radius-sm); padding: 10px 12px;">
+                <div style="font-size: 12px; font-weight: 700; color: #065F46; margin-bottom: 8px;">🍱 Lương thêm Bán trú (tự chia Ngày công chuẩn tháng hoặc nhập đơn giá/buổi)</div>
+                <div class="grid-2" style="gap: 10px; margin-bottom: 8px;">
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label" style="color: #065F46; font-size: 12px;">Lương chuẩn Bán trú / tháng (VNĐ)</label>
+                    <input type="number" class="form-control" id="edit-h-boarding-base-salary" step="100000" min="0" placeholder="VD: 5000000 (0 = tính theo đơn giá/buổi)" oninput="calcEditBoardingLive()">
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label" style="color: #065F46; font-size: 12px;">Ngày công chuẩn chia BT (ngày)</label>
+                    <input type="number" class="form-control" id="edit-h-boarding-std-days" step="0.5" min="1" max="31" placeholder="25 hoặc 27" oninput="calcEditBoardingLive()">
+                  </div>
                 </div>
-                <div class="form-group">
-                  <label class="form-label">Số buổi bán trú (buổi)</label>
-                  <input type="number" class="form-control" id="edit-h-boarding-days" step="1" oninput="calcEditLive()">
+                <div class="grid-3" style="gap: 10px;">
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label" style="color: #065F46; font-size: 12px;">Đơn giá / ngày BT (VNĐ)</label>
+                    <input type="number" class="form-control" id="edit-h-boarding-rate" step="1000" min="0" placeholder="Tự chia hoặc nhập" oninput="calcEditBoardingRateDirect()">
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label" style="color: #065F46; font-size: 12px;">Số ngày BT (hỗ trợ 0.5)</label>
+                    <input type="number" class="form-control" id="edit-h-boarding-days" step="0.5" min="0" oninput="calcEditBoardingLive()">
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label" style="color: #065F46; font-size: 12px;">Tiền bán trú (VNĐ)</label>
+                    <input type="number" class="form-control" id="edit-h-boarding-pay" step="1000" oninput="calcEditLiveNet()" style="font-weight: 700; color: #065F46;">
+                  </div>
                 </div>
-                <div class="form-group">
-                  <label class="form-label">Tiền phụ cấp bán trú (VNĐ)</label>
-                  <input type="number" class="form-control" id="edit-h-boarding-pay" step="10000" oninput="calcEditLiveNet()">
-                </div>
+                <div id="edit-h-boarding-formula-hint" style="font-size: 11px; color: #047857; margin-top: 6px;"></div>
               </div>
             </div>
           </div>
@@ -1088,13 +1161,154 @@
     </div>
   </div>
 
+  <!-- ========================================================================= -->
+  <!-- MODAL 8: NHẬP LƯƠNG THÊM BÁN TRÚ & MỞ RỘNG CA HÀNG LOẠT (LƯƠNG GIỜ) -->
+  <!-- ========================================================================= -->
+  <div class="modal-overlay" id="batch-boarding-modal">
+    <div class="modal-dialog modal-lg" style="max-width: 1080px;">
+      <div class="modal-header">
+        <div class="modal-title" id="batch-boarding-title">🍱 Nhập Lương Chuẩn Bán Trú &amp; Mở Rộng Ca — Tháng 12/2026</div>
+        <button class="modal-close" onclick="closeBatchBoardingModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="background: #ECFDF5; border: 1px solid #6EE7B7; border-radius: var(--radius-sm); padding: 11px 14px; margin-bottom: 14px; font-size: 12.5px; line-height: 1.5; color: #065F46;">
+          <div id="batch-boarding-month-info">
+            <strong>🔄 Lương chuẩn Bán trú chia theo Ngày công chuẩn từng tháng:</strong> Nhập <strong>Lương chuẩn Bán trú / tháng</strong> (VD: 5.000.000đ hoặc 5.040.000đ), hệ thống tự động chia cho <strong>Ngày công chuẩn thực tế của tháng</strong> rồi nhân với <strong>Số ngày bán trú đã chấm công</strong> (làm đủ tháng hưởng trọn 100%, không lệch làm tròn). Nếu để trống Lương chuẩn tháng (= 0) có thể nhập trực tiếp Đơn giá/buổi (VD: 270k/buổi).
+          </div>
+        </div>
+
+        <div class="table-responsive" style="max-height: 430px; overflow-y: auto;">
+          <table class="table-clean" style="margin-bottom: 0;">
+            <thead>
+              <tr>
+                <th style="width: 36px; text-align: center;">STT</th>
+                <th style="min-width: 170px;">Giáo Viên</th>
+                <th style="text-align: center; width: 78px;">Mở rộng ca</th>
+                <th style="min-width: 235px;">Lương chuẩn BT / tháng (VNĐ)</th>
+                <th style="min-width: 175px;">Ngày chuẩn &amp; Đơn giá/ng</th>
+                <th style="text-align: center; width: 92px;">Số ngày BT</th>
+                <th style="text-align: right; min-width: 125px;">Thành tiền BT</th>
+              </tr>
+            </thead>
+            <tbody id="batch-boarding-tbody">
+              <!-- Render động bằng JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <label style="display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12.5px; font-weight: 600; color: #065F46; cursor: pointer;">
+          <input type="checkbox" id="batch-boarding-save-profile" checked style="width: 16px; height: 16px; accent-color: #059669;">
+          <span>Lưu Lương chuẩn Bán trú &amp; trạng thái Mở rộng ca vào <strong>Hồ sơ giáo viên</strong> để tháng sau tự chia theo ngày chuẩn tháng mới</span>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeBatchBoardingModal()">Đóng</button>
+        <button type="button" class="btn btn-accent" onclick="saveBatchBoardingConfig()">
+          <i data-lucide="check-check"></i> Lưu Lương Bán Trú
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL 9: NHẬP NHANH LƯƠNG BÁN TRÚ CHO 1 GIÁO VIÊN (1-CHẠM) -->
+  <!-- ========================================================================= -->
+  <div class="modal-overlay" id="quick-boarding-modal">
+    <div class="modal-dialog" style="max-width: 560px;">
+      <div class="modal-header">
+        <div class="modal-title" id="quick-bt-title">🍱 Cấu Hình Lương Thêm Bán Trú</div>
+        <button class="modal-close" onclick="closeQuickBoardingModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="quick-bt-emp-id">
+        <div style="background: #ECFDF5; border: 1px solid #6EE7B7; border-radius: var(--radius-sm); padding: 12px; margin-bottom: 14px;">
+          <div style="font-size: 11px; text-transform: uppercase; color: #047857; font-weight: 700;">Giáo Viên (Lương Giờ + Mở Rộng Ca Bán Trú):</div>
+          <div style="font-size: 15px; font-weight: 700; color: #065F46;" id="quick-bt-emp-name">--</div>
+          <div style="font-size: 12px; color: #047857; margin-top: 2px;" id="quick-bt-month-text">Kỳ Lương Tháng 12 / 2026</div>
+        </div>
+
+        <!-- CÁCH 1: LƯƠNG CHUẨN BÁN TRÚ THÁNG ÷ NGÀY CÔNG CHUẨN -->
+        <div style="background: #FFFFFF; border: 1.5px solid #34D399; border-radius: 8px; padding: 11px 13px; margin-bottom: 12px;">
+          <div style="font-size: 12px; font-weight: 700; color: #065F46; margin-bottom: 8px;">
+            🍱 Lương chuẩn Bán trú / tháng (tự chia Ngày công chuẩn tháng)
+          </div>
+          <div class="form-group" style="margin-bottom: 8px;">
+            <input type="number" class="form-control" id="quick-bt-base-salary" step="100000" min="0" placeholder="VD: 5000000 hoặc 5040000 (0 = tính theo đơn giá/buổi)" oninput="onQuickBtBaseInput()" style="font-size: 15px; font-weight: 700; color: #065F46;">
+            <div style="display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="setQuickBtBaseSalary(4000000)">4tr</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="setQuickBtBaseSalary(4500000)">4.5tr</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="setQuickBtBaseSalary(5000000)">5tr</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="setQuickBtBaseSalary(5040000)">5.04tr</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="setQuickBtBaseSalary(5500000)">5.5tr</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="setQuickBtBaseSalary(6000000)">6tr</button>
+              <button type="button" class="btn btn-secondary btn-sm" style="color: #BE123C;" onclick="setQuickBtBaseSalary(0)">0đ (theo buổi)</button>
+            </div>
+          </div>
+
+          <div class="grid-2" style="gap: 10px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" style="font-size: 11.5px; color: #047857;">Chế độ ngày công chuẩn</label>
+              <select class="form-control" id="quick-bt-std-mode" onchange="onQuickBtStdModeChange()" style="font-size: 12px;">
+                <option value="AUTO_OFF_SUN">Tự động tháng — Nghỉ CN (T2–T7)</option>
+                <option value="AUTO_OFF_SAT_SUN">Tự động tháng — Nghỉ T7 &amp; CN</option>
+                <option value="AUTO_HALF_SAT">Tự động tháng — Nghỉ CN &amp; nửa T7</option>
+                <option value="FIXED">Cố định (nhập tay)</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" style="font-size: 11.5px; color: #047857;">Ngày chuẩn tháng này</label>
+              <input type="number" class="form-control" id="quick-bt-std-days" step="0.5" min="1" max="31" value="27" oninput="calcQuickBoardingLive()" style="font-weight: 700; color: #065F46;">
+            </div>
+          </div>
+        </div>
+
+        <!-- SỐ NGÀY BÁN TRÚ & ĐƠN GIÁ / NGÀY -->
+        <div class="grid-2" style="gap: 10px;">
+          <div class="form-group">
+            <label class="form-label" style="font-weight: 700; color: #065F46;">Số ngày/buổi Bán trú (hỗ trợ 0.5)</label>
+            <input type="number" class="form-control" id="quick-bt-days" step="0.5" min="0" placeholder="0" oninput="calcQuickBoardingLive()" style="font-size: 15px; font-weight: 700; color: #065F46;">
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-weight: 700; color: #047857;" id="quick-bt-rate-label">Đơn giá / ngày BT (VNĐ)</label>
+            <input type="number" class="form-control" id="quick-bt-rate" step="1000" min="0" placeholder="Tự chia hoặc nhập" oninput="onQuickBtRateDirectInput()" style="font-size: 15px; font-weight: 700; color: #047857;">
+          </div>
+        </div>
+
+        <div style="background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 6px; padding: 10px 14px; margin-bottom: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 13px; font-weight: 700; color: #065F46;">Thành tiền Bán trú dự kiến:</span>
+            <strong id="quick-bt-total-preview" style="font-size: 18px; color: #059669;">0 ₫</strong>
+          </div>
+          <div id="quick-bt-formula-preview" style="font-size: 11.5px; color: #047857; margin-top: 4px; text-align: right;"></div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #065F46; cursor: pointer;">
+            <input type="checkbox" id="quick-bt-ext-shifts" checked style="width: 15px; height: 15px; accent-color: #059669;">
+            <span>Bật Mở rộng ca (hiện nút chấm công Bán trú &amp; chọn ca nhanh)</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: #1E40AF; cursor: pointer;">
+            <input type="checkbox" id="quick-bt-save-profile" checked style="width: 15px; height: 15px; accent-color: #2563EB;">
+            <span>Lưu mức lương bán trú này vào Hồ sơ giáo viên làm mặc định</span>
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeQuickBoardingModal()">Hủy</button>
+        <button type="button" class="btn btn-accent" onclick="saveQuickBoarding()">
+          <i data-lucide="check"></i> Lưu Lương Bán Trú
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script src="../js/api.js"></script>
   <script src="../js/utils.js?v=20261206"></script>
   <script src="../js/auth.js"></script>
   <!-- Thư viện xuất Excel chuẩn đẹp chuyên nghiệp -->
   <script src="../js/libs/exceljs.min.js"></script>
   <script src="../js/libs/FileSaver.min.js"></script>
-  <script src="../js/excel-export.js?v=20261208"></script>
-  <script src="../js/tinh-luong.js?v=20261208"></script>
+  <script src="../js/excel-export.js?v=20261215"></script>
+  <script src="../js/tinh-luong.js?v=20261215c"></script>
 </body>
 </html>

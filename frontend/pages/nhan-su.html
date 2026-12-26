@@ -194,7 +194,7 @@
               </div>
               <div class="form-group" style="margin-bottom: 0;">
                 <label class="form-label">Ngày vào làm</label>
-                <input type="date" class="form-control" id="emp-form-start-date">
+                <input type="date" class="form-control" id="emp-form-start-date" onchange="onEmpStartDateChange()">
               </div>
               <div class="form-group" id="group-resigned-date" style="margin-bottom: 0; display: none;">
                 <label class="form-label" style="color: #BE123C; font-weight: 700;">Ngày nghỉ việc <span class="required">*</span></label>
@@ -247,17 +247,26 @@
                 </div>
               </div>
 
-              <div class="grid-2" style="background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 14px;">
-                <div class="form-group" style="margin-bottom: 0;">
-                  <label class="form-label" style="color: #475569;">Lương thử việc (VNĐ/tháng)</label>
-                  <input type="number" class="form-control" id="emp-form-probation-salary" placeholder="VD: 3800000, 5500000" step="100000">
-                  <span class="form-hint">Mức lương trong giai đoạn thử việc</span>
+              <div style="background: #FFFDF5; border: 1px dashed #F59E0B; border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 14px;">
+                <div style="font-size: 12px; font-weight: 700; color: #92400E; margin-bottom: 8px;">Chế độ Thử việc → Chính thức (tự tách 2 bảng lương theo Ngày vào làm)</div>
+                <div class="grid-2" style="gap: 10px;">
+                  <div class="form-group" style="margin-bottom: 8px;">
+                    <label class="form-label" style="color: #92400E;">Lương thử việc (VNĐ/tháng)</label>
+                    <input type="number" class="form-control" id="emp-form-probation-salary" placeholder="VD: 5000000" step="100000" oninput="onEmployeeProbationInputChange()">
+                    <span class="form-hint">Mức lương trong giai đoạn thử việc</span>
+                  </div>
+                  <div class="form-group" style="margin-bottom: 8px;">
+                    <label class="form-label" style="color: #065F46;">Lương chính thức (VNĐ/tháng)</label>
+                    <input type="number" class="form-control" id="emp-form-official-salary" placeholder="VD: 6000000" step="100000" oninput="onEmployeeProbationInputChange()">
+                    <span class="form-hint">Mức lương sau khi lên chính thức</span>
+                  </div>
                 </div>
                 <div class="form-group" style="margin-bottom: 0;">
-                  <label class="form-label" style="color: #475569;">Lương chính thức (VNĐ/tháng)</label>
-                  <input type="number" class="form-control" id="emp-form-official-salary" placeholder="VD: 4256000, 6000000" step="100000">
-                  <span class="form-hint">Mức lương sau khi lên chính thức</span>
+                  <label class="form-label" style="color: #475569;">Ngày kết thúc thử việc (mặc định = Ngày vào làm + 1 tháng, lên chính thức từ ngày hôm sau)</label>
+                  <input type="date" class="form-control" id="emp-form-fixed-probation-end-date" onchange="onEmpProbationEndDateManualChange('FIXED')">
+                  <span class="form-hint">Chỉ cần chọn Ngày vào làm + nhập lương thử việc &amp; chính thức, hệ thống tự điền ngày hết thử việc và tự chia 2 bảng lương.</span>
                 </div>
+                <div id="emp-fixed-probation-preview" style="display: none; margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: #FEF3C7; border: 1px solid #FCD34D; font-size: 12px; color: #78350F; line-height: 1.5;"></div>
               </div>
 
               <div class="grid-3">
@@ -329,48 +338,120 @@
                   <input type="number" class="form-control" id="emp-form-hourly-rate" placeholder="VD: 120000" step="5000">
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Phụ cấp Bán Trú mặc định / buổi (VNĐ)</label>
-                  <input type="number" class="form-control" id="emp-form-hourly-board-rate" placeholder="VD: 270000" step="5000">
-                  <span class="form-hint">Đơn giá hỗ trợ bán trú theo buổi</span>
+                  <label class="form-label">Thưởng đi lại / Xăng xe (VNĐ/tháng)</label>
+                  <input type="number" class="form-control" id="emp-form-hourly-travel-rate" placeholder="0" step="50000">
+                </div>
+              </div>
+
+              <!-- MỞ RỘNG CA: BÁN TRÚ & LUÂN CHUYỂN CA (SÁNG / CHIỀU / TỐI / BÁN TRÚ) -->
+              <div style="background: #ECFDF5; border: 1.5px dashed #10B981; border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 14px;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 700; color: #065F46; user-select: none;">
+                  <input type="checkbox" id="emp-form-has-extended-shifts" onchange="toggleHourlyExtendedBox(this.checked)" style="width: 16px; height: 16px; accent-color: #059669; cursor: pointer;">
+                  <span>🔄 Mở Rộng Ca (Làm thêm Bán trú &amp; Luân chuyển ca Sáng · Chiều · Tối)</span>
+                </label>
+                <div style="font-size: 11.5px; color: #047857; margin-top: 4px; line-height: 1.4;">
+                  Giáo viên vẫn giữ hình thức chính là <strong>Lương theo giờ</strong>. Khi bật sẽ có nút chấm công <strong>Bán trú</strong> &amp; chọn ca nhanh; sau này về lại ca giờ chỉ cần tắt hoặc không chấm bán trú, dữ liệu cũ vẫn giữ nguyên.
+                </div>
+
+                <div id="emp-hourly-extended-box" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #6EE7B7;">
+                  <!-- CÁCH 1: LƯƠNG CHUẨN BÁN TRÚ THÁNG ÷ NGÀY CÔNG CHUẨN TỪNG THÁNG -->
+                  <div style="background: #FFFFFF; border: 1.5px solid #34D399; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px;">
+                    <div style="font-size: 12px; font-weight: 700; color: #065F46; margin-bottom: 8px;">
+                      🍱 Cách 1 (Khuyên dùng): Lương chuẩn Bán trú / tháng — Tự chia Ngày công chuẩn từng tháng
+                    </div>
+                    <div class="grid-2" style="gap: 10px;">
+                      <div class="form-group" style="margin-bottom: 6px;">
+                        <label class="form-label" style="color: #065F46; font-weight: 700; font-size: 12px;">Lương chuẩn Bán trú / tháng (VNĐ)</label>
+                        <input type="number" class="form-control" id="emp-form-boarding-base-salary" placeholder="VD: 5000000 hoặc 5040000" step="100000" oninput="calcHourlyBoardDailyLive()">
+                        <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px;">
+                          <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpBoardingBaseSalary(4000000)">4tr</button>
+                          <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpBoardingBaseSalary(4500000)">4.5tr</button>
+                          <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpBoardingBaseSalary(5000000)">5tr</button>
+                          <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpBoardingBaseSalary(5040000)">5.04tr</button>
+                          <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpBoardingBaseSalary(5500000)">5.5tr</button>
+                          <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpBoardingBaseSalary(6000000)">6tr</button>
+                          <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px; color:#BE123C;" onclick="setEmpBoardingBaseSalary(0)">0đ</button>
+                        </div>
+                      </div>
+                      <div class="form-group" style="margin-bottom: 6px;">
+                        <label class="form-label" style="color: #047857; font-size: 12px;">Chế độ ngày công chuẩn để chia</label>
+                        <select class="form-control" id="emp-form-hourly-std-mode" onchange="onHourlyStdModeChange()" style="font-size: 12.5px;">
+                          <option value="AUTO_OFF_SUN">Tự động theo tháng — Nghỉ CN (T2–T7)</option>
+                          <option value="AUTO_OFF_SAT_SUN">Tự động theo tháng — Nghỉ T7 &amp; CN (T2–T6)</option>
+                          <option value="AUTO_HALF_SAT">Tự động theo tháng — Nghỉ CN &amp; nửa T7</option>
+                          <option value="FIXED">Cố định theo hợp đồng (nhập tay)</option>
+                        </select>
+                        <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
+                          <span style="font-size: 11.5px; color: #475569; white-space: nowrap;">Ngày chuẩn:</span>
+                          <input type="number" step="0.5" class="form-control" id="emp-form-hourly-std-days" value="26" style="width: 72px; padding: 3px 6px; font-size: 12.5px; text-align: center; font-weight: 700;" oninput="calcHourlyBoardDailyLive()">
+                          <span id="emp-form-hourly-board-daily-preview" style="font-size: 11.5px; font-weight: 700; color: #047857;"></span>
+                        </div>
+                      </div>
+                    </div>
+                    <div style="font-size: 11px; color: #047857; background: #ECFDF5; border-radius: 5px; padding: 5px 8px; line-height: 1.4;">
+                      Công thức: <strong>Tiền bán trú = (Lương chuẩn BT tháng ÷ Ngày chuẩn tháng) × Số ngày bán trú thực tế</strong> (VD: Tháng 11 chia 25 ngày, Tháng 12 chia 27 ngày; làm đủ tháng hưởng tròn 100%).
+                    </div>
+                  </div>
+
+                  <!-- CÁCH 2: ĐƠN GIÁ CỐ ĐỊNH / BUỔI (NẾU KHÔNG DÙNG LƯƠNG CHUẨN THÁNG) -->
+                  <div class="form-group" style="margin-bottom: 8px;">
+                    <label class="form-label" style="color: #475569; font-weight: 600; font-size: 12px;">Hoặc Cách 2: Đơn giá Bán trú cố định / buổi (chỉ dùng khi Lương chuẩn tháng = 0)</label>
+                    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                      <input type="number" class="form-control" id="emp-form-hourly-board-rate" placeholder="VD: 200000 hoặc 270000" step="10000" style="max-width: 210px;" oninput="onEmployeeProbationInputChange()">
+                      <div style="display: flex; flex-wrap: wrap; gap: 4px;">
+                        <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpHourlyBoardRate(150000)">150k</button>
+                        <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpHourlyBoardRate(200000)">200k</button>
+                        <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpHourlyBoardRate(250000)">250k</button>
+                        <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpHourlyBoardRate(270000)">270k</button>
+                        <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpHourlyBoardRate(350000)">350k</button>
+                        <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px; color:#BE123C;" onclick="setEmpHourlyBoardRate(0)">0đ</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="grid-2" style="gap: 10px; margin-top: 4px; padding-top: 8px; border-top: 1px dashed #A7F3D0;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" style="font-size: 11.5px; color: #92400E;">☀️ Đơn giá Ca Sáng riêng (nếu khác giá mặc định)</label>
+                      <input type="number" class="form-control" id="emp-form-morning-rate" placeholder="Để trống = dùng giá mặc định" step="5000">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label" style="font-size: 11.5px; color: #3730A3;">🌙 Đơn giá Ca Chiều/Tối riêng (nếu khác)</label>
+                      <input type="number" class="form-control" id="emp-form-evening-rate" placeholder="Để trống = dùng giá mặc định" step="5000">
+                    </div>
+                  </div>
                 </div>
               </div>
 
               <div style="background: #FFFDF5; border: 1px dashed #F59E0B; border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 14px;">
-                <div style="font-size: 12px; font-weight: 700; color: #92400E; margin-bottom: 8px;">Chế độ Thử việc → Chính thức (tự tách 2 bảng lương theo ngày)</div>
+                <div style="font-size: 12px; font-weight: 700; color: #92400E; margin-bottom: 8px;">Chế độ Thử việc → Chính thức (tự tách 2 bảng lương theo Ngày vào làm)</div>
                 <div class="grid-2" style="gap: 10px;">
                   <div class="form-group" style="margin-bottom: 8px;">
                     <label class="form-label" style="color: #92400E;">Đơn giá ca thử việc (VNĐ/ca)</label>
-                    <input type="number" class="form-control" id="emp-form-probation-hourly-rate" placeholder="VD: 120000" step="5000">
+                    <input type="number" class="form-control" id="emp-form-probation-hourly-rate" placeholder="VD: 100000" step="5000" oninput="onEmployeeProbationInputChange()">
                   </div>
                   <div class="form-group" style="margin-bottom: 8px;">
                     <label class="form-label" style="color: #065F46;">Đơn giá ca chính thức (VNĐ/ca)</label>
-                    <input type="number" class="form-control" id="emp-form-official-hourly-rate" placeholder="VD: 150000" step="5000">
+                    <input type="number" class="form-control" id="emp-form-official-hourly-rate" placeholder="VD: 120000" step="5000" oninput="onEmployeeProbationInputChange()">
                   </div>
                 </div>
                 <div class="grid-2" style="gap: 10px;">
                   <div class="form-group" style="margin-bottom: 8px;">
                     <label class="form-label" style="color: #92400E;">Bán trú thử việc (VNĐ/buổi)</label>
-                    <input type="number" class="form-control" id="emp-form-probation-boarding-rate" placeholder="VD: 270000" step="10000">
+                    <input type="number" class="form-control" id="emp-form-probation-boarding-rate" placeholder="VD: 270000 (bỏ trống nếu không)" step="10000" oninput="onEmployeeProbationInputChange()">
                   </div>
                   <div class="form-group" style="margin-bottom: 8px;">
                     <label class="form-label" style="color: #065F46;">Bán trú chính thức (VNĐ/buổi)</label>
-                    <input type="number" class="form-control" id="emp-form-official-boarding-rate" placeholder="VD: 350000" step="10000">
+                    <input type="number" class="form-control" id="emp-form-official-boarding-rate" placeholder="VD: 350000 (bỏ trống nếu không)" step="10000" oninput="onEmployeeProbationInputChange()">
                   </div>
                 </div>
                 <div class="form-group" style="margin-bottom: 0;">
-                  <label class="form-label" style="color: #475569;">Ngày kết thúc thử việc (tính lương chính thức từ ngày hôm sau)</label>
-                  <input type="date" class="form-control" id="emp-form-probation-end-date">
-                  <span class="form-hint">VD: Vào 21/10 → hết thử việc 21/11 → từ 22/11 tính lương chính thức</span>
+                  <label class="form-label" style="color: #475569;">Ngày kết thúc thử việc (tự động = Ngày vào làm + 1 tháng, lên chính thức từ ngày hôm sau)</label>
+                  <input type="date" class="form-control" id="emp-form-probation-end-date" onchange="onEmpProbationEndDateManualChange('HOURLY')">
+                  <span class="form-hint">VD: Vào 19/10 → hết thử việc 19/11 (100k) → từ 20/11 đến 30/11 tính lương chính thức (120k)</span>
                 </div>
+                <div id="emp-hourly-probation-preview" style="display: none; margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: #FEF3C7; border: 1px solid #FCD34D; font-size: 12px; color: #78350F; line-height: 1.5;"></div>
               </div>
 
-              <div class="grid-2">
-                <div class="form-group">
-                  <label class="form-label">Thưởng đi lại / Xăng xe (VNĐ/tháng)</label>
-                  <input type="number" class="form-control" id="emp-form-hourly-travel-rate" placeholder="0" step="50000">
-                </div>
-                <div></div>
-              </div>
               <input type="hidden" id="emp-form-hourly-att-rate" value="0">
             </div>
           </div>
@@ -489,7 +570,7 @@
   <!-- Thư viện xuất Excel chuẩn đẹp chuyên nghiệp -->
   <script src="../js/libs/exceljs.min.js"></script>
   <script src="../js/libs/FileSaver.min.js"></script>
-  <script src="../js/excel-export.js?v=20261207"></script>
-  <script src="../js/nhan-su.js?v=20261207"></script>
+  <script src="../js/excel-export.js?v=20261215"></script>
+  <script src="../js/nhan-su.js?v=20261215b"></script>
 </body>
 </html>

@@ -48,6 +48,18 @@ class Payroll {
             if (!in_array('substitute_days', $cols)) {
                 $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN substitute_days DECIMAL(4,1) DEFAULT 0 COMMENT 'Số ngày dạy thế (tháng 11 cho Linh, +1x để thành x2)' AFTER total_days_x");
             }
+            if (!in_array('probation_days_x', $cols)) {
+                $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN probation_days_x DECIMAL(5,1) DEFAULT 0 COMMENT 'Số ngày công X thử việc' AFTER total_days_x");
+            }
+            if (!in_array('official_days_x', $cols)) {
+                $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN official_days_x DECIMAL(5,1) DEFAULT 0 COMMENT 'Số ngày công X chính thức' AFTER probation_days_x");
+            }
+            if (!in_array('probation_ot_count', $cols)) {
+                $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN probation_ot_count DECIMAL(5,2) DEFAULT 0 COMMENT 'Số ca tăng ca thử việc' AFTER ot_count");
+            }
+            if (!in_array('official_ot_count', $cols)) {
+                $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN official_ot_count DECIMAL(5,2) DEFAULT 0 COMMENT 'Số ca tăng ca chính thức' AFTER probation_ot_count");
+            }
             if (!in_array('substitute_pay', $cols)) {
                 $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN substitute_pay DECIMAL(12,2) DEFAULT 0 COMMENT 'Tiền cộng thêm dạy thế (tháng 11 cho Linh)' AFTER salary_by_days");
             }
@@ -96,12 +108,24 @@ class Payroll {
             if (!in_array('evening_rate', $cols)) {
                 $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN evening_rate DECIMAL(12,2) DEFAULT 0 COMMENT 'Đơn giá ca chiều/tối áp dụng riêng cho kỳ lương' AFTER morning_rate");
             }
+            if (!in_array('boarding_rate', $cols)) {
+                $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN boarding_rate DECIMAL(12,2) DEFAULT 0 COMMENT 'Đơn giá bán trú áp dụng riêng cho kỳ lương' AFTER evening_rate");
+            }
+            if (!in_array('boarding_base_salary', $cols)) {
+                $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN boarding_base_salary DECIMAL(12,2) DEFAULT 0 COMMENT 'Lương chuẩn Bán trú theo tháng áp dụng cho kỳ lương' AFTER boarding_rate");
+            }
+            if (!in_array('boarding_std_days', $cols)) {
+                $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN boarding_std_days DECIMAL(4,1) DEFAULT 0 COMMENT 'Ngày công chuẩn dùng chia lương Bán trú kỳ lương (0 = tự động theo lịch)' AFTER boarding_base_salary");
+            }
             if (!in_array('custom_items', $cols)) {
                 $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN custom_items TEXT NULL COMMENT 'JSON các thành phần lương tùy chỉnh thêm (phát sinh, phụ cấp, khấu trừ)' AFTER uniform_fee");
             }
-            // Đảm bảo số ca và tăng ca hỗ trợ 2 số thập phân (ví dụ 0.67 ca, 1.33 ca)
+            // Đảm bảo số ca, tăng ca và số buổi bán trú hỗ trợ số thập phân (ví dụ 0.67 ca, 0.5 buổi bán trú)
             $this->db->exec("ALTER TABLE monthly_payroll MODIFY COLUMN ot_count DECIMAL(5,2) DEFAULT 0 COMMENT 'Số ca tăng ca'");
             $this->db->exec("ALTER TABLE monthly_payroll MODIFY COLUMN total_slots DECIMAL(6,2) DEFAULT 0 COMMENT 'Tổng số ca dạy'");
+            $this->db->exec("ALTER TABLE monthly_payroll MODIFY COLUMN total_boarding_days DECIMAL(5,1) DEFAULT 0 COMMENT 'Tổng số buổi bán trú (hỗ trợ 0.5)'");
+            $this->db->exec("ALTER TABLE monthly_payroll MODIFY COLUMN probation_boarding_days DECIMAL(5,1) DEFAULT 0 COMMENT 'Số buổi bán trú thử việc'");
+            $this->db->exec("ALTER TABLE monthly_payroll MODIFY COLUMN official_boarding_days DECIMAL(5,1) DEFAULT 0 COMMENT 'Số buổi bán trú chính thức'");
         } catch (Throwable $e) {}
     }
 
@@ -182,21 +206,99 @@ class Payroll {
     }
 
     /**
-     * Xác định cấu hình tách giai đoạn Thử việc / Chính thức cho giáo viên lương theo giờ (HOURLY)
-     * Ví dụ Cô Vui: vào ngày 21/10/2026 -> thử việc đến hết 21/11/2026 (120k/ca, 270k/bán trú),
-     * chính thức từ 22/11/2026 (150k/ca, 350k/bán trú).
+     * Xác định số ngày công chuẩn dùng để chia Lương chuẩn Bán trú tháng cho giáo viên làm thêm bán trú.
+     * - Ưu tiên số ngày chuẩn lưu riêng theo kỳ ($explicitStdDays > 0).
+     * - Nếu không truyền/bằng 0 -> tự động tính theo lịch thực tế tháng/năm & chế độ nghỉ (mặc định nghỉ CN: T11=25, T12=27).
      */
-    public static function resolveHourlyProbationConfig(array $emp, array $config = [], int $month = 0, int $year = 0): array {
-        $isVui = self::isCoVui($emp);
-        $defaultRate = (float)($emp['hourly_rate'] ?? $emp['emp_hourly_rate'] ?? ($config['default_slot_rate'] ?? 120000));
-        if ($defaultRate <= 0) $defaultRate = 120000.0;
-        $defaultBoardRate = (float)($emp['boarding_allowance'] ?? $emp['emp_boarding_allowance'] ?? 0);
+    public static function resolveBoardingStdDays(array $emp, int $month, int $year, float $explicitStdDays = 0.0, float $branchFallback = 26.0): float {
+        if ($explicitStdDays > 0) {
+            return round($explicitStdDays, 1);
+        }
+        if ($month > 0 && $year > 0) {
+            $std = WorkDaysHelper::calculateForEmployee($emp, $month, $year, $branchFallback);
+            if ($std > 0) {
+                return round($std, 1);
+            }
+        }
+        return $branchFallback > 0 ? round($branchFallback, 1) : 26.0;
+    }
 
-        $probHourly = (float)($emp['probation_hourly_rate'] ?? $emp['emp_probation_hourly_rate'] ?? 0);
-        $offHourly = (float)($emp['official_hourly_rate'] ?? $emp['emp_official_hourly_rate'] ?? 0);
-        $probBoard = (float)($emp['probation_boarding_rate'] ?? $emp['emp_probation_boarding_rate'] ?? 0);
-        $offBoard = (float)($emp['official_boarding_rate'] ?? $emp['emp_official_boarding_rate'] ?? 0);
-        $probEndDate = trim((string)($emp['probation_end_date'] ?? $emp['emp_probation_end_date'] ?? ''));
+    /**
+     * Tính tiền làm thêm Bán trú theo 1 trong 2 chế độ:
+     * 1) Lương chuẩn Bán trú tháng ($boardingBaseSalary > 0):
+     *    Tiền BT = (Lương chuẩn BT tháng / Ngày công chuẩn tháng) * Số ngày bán trú thực tế
+     *    (Nếu số ngày thực tế == ngày công chuẩn -> nhận tròn đúng 100% Lương chuẩn BT tháng, không lệch làm tròn)
+     * 2) Đơn giá cố định theo buổi ($boardingBaseSalary == 0):
+     *    Tiền BT = Số buổi bán trú * Đơn giá / buổi
+     */
+    public static function computeBoardingPay(
+        float $boardingDays,
+        float $boardingBaseSalary,
+        float $boardingStdDays,
+        float $flatBoardingRate
+    ): array {
+        $days = max(0.0, round($boardingDays, 1));
+        $base = max(0.0, round($boardingBaseSalary));
+
+        if ($base > 0) {
+            $std = $boardingStdDays > 0 ? round($boardingStdDays, 1) : 26.0;
+            $dailyRate = round($base / $std, 2);
+            if ($days <= 0) {
+                $pay = 0.0;
+            } elseif (abs($days - $std) < 0.01) {
+                $pay = $base;
+            } else {
+                $pay = round(($base / $std) * $days);
+            }
+            return [
+                'mode' => 'MONTHLY_BASE',
+                'boarding_base_salary' => $base,
+                'boarding_std_days' => $std,
+                'effective_boarding_rate' => $dailyRate,
+                'boarding_pay' => $pay
+            ];
+        }
+
+        $rate = max(0.0, round($flatBoardingRate, 2));
+        $pay = round($days * $rate);
+        return [
+            'mode' => 'FLAT_SESSION',
+            'boarding_base_salary' => 0.0,
+            'boarding_std_days' => 0.0,
+            'effective_boarding_rate' => $rate,
+            'boarding_pay' => $pay
+        ];
+    }
+
+    /**
+     * Xác định cấu hình tách giai đoạn Thử việc / Chính thức cho giáo viên lương theo giờ (HOURLY)
+     * Hỗ trợ tổng quát cho mọi nhân viên: chỉ cần chọn Ngày vào làm + Đơn giá thử việc + Đơn giá chính thức
+     * (tự tính ngày kết thúc thử việc = ngày vào làm + 1 tháng, chính thức từ ngày hôm sau).
+     * VD: Cô Kim Hương vào 19/10 -> TV 01/11–19/11 (100k), CT 20/11–30/11 (120k).
+     * VD: Cô Vui vào 21/10 -> TV 01/11–21/11 (120k/ca, 270k/BT), CT 22/11–30/11 (150k/ca, 350k/BT).
+     */
+    public static function resolveHourlyProbationConfig(array $emp, array $config = [], int $month = 0, int $year = 0, bool $preferEmployeeProfile = false): array {
+        $isVui = self::isCoVui($emp);
+        $defaultRate = (float)($emp['emp_hourly_rate'] ?? $emp['hourly_rate'] ?? ($config['default_slot_rate'] ?? 120000));
+        if ($defaultRate <= 0) $defaultRate = 120000.0;
+        $defaultBoardRate = (float)($emp['emp_boarding_allowance'] ?? $emp['boarding_allowance'] ?? 0);
+
+        if ($preferEmployeeProfile) {
+            $probHourly = (float)($emp['emp_probation_hourly_rate'] ?? $emp['probation_hourly_rate'] ?? 0);
+            $offHourly = (float)($emp['emp_official_hourly_rate'] ?? $emp['official_hourly_rate'] ?? 0);
+            $probBoard = (float)($emp['emp_probation_boarding_rate'] ?? $emp['probation_boarding_rate'] ?? 0);
+            $offBoard = (float)($emp['emp_official_boarding_rate'] ?? $emp['official_boarding_rate'] ?? 0);
+            $probEndDate = trim((string)($emp['emp_probation_end_date'] ?? $emp['probation_end_date'] ?? ''));
+        } else {
+            $probHourly = (float)($emp['probation_hourly_rate'] ?? $emp['emp_probation_hourly_rate'] ?? 0);
+            $offHourly = (float)($emp['official_hourly_rate'] ?? $emp['emp_official_hourly_rate'] ?? 0);
+            $probBoard = (float)($emp['probation_boarding_rate'] ?? $emp['emp_probation_boarding_rate'] ?? 0);
+            $offBoard = (float)($emp['official_boarding_rate'] ?? $emp['emp_official_boarding_rate'] ?? 0);
+            $probEndDate = trim((string)($emp['emp_probation_end_date'] ?? $emp['probation_end_date'] ?? ''));
+            if ($probEndDate === '') {
+                $probEndDate = trim((string)($emp['probation_end_date'] ?? ''));
+            }
+        }
         $startDate = trim((string)($emp['start_date'] ?? $emp['emp_start_date'] ?? ''));
 
         if ($isVui) {
@@ -207,24 +309,36 @@ class Payroll {
             if ($probBoard <= 0) $probBoard = 270000.0;
             if ($offBoard <= 0) $offBoard = 350000.0;
         } else {
-            // Với các giáo viên HOURLY khác: nếu có đơn giá TV khác CT và có start_date nhưng chưa điền probation_end_date -> tự tính +1 tháng
+            // Với mọi giáo viên HOURLY: nếu nhập đơn giá TV và CT khác nhau & có start_date mà chưa điền probation_end_date -> tự tính +1 tháng
+            if ($probHourly > 0 && $offHourly <= 0) {
+                $offHourly = $defaultRate;
+            }
+            if ($probBoard > 0 && $offBoard <= 0) {
+                $offBoard = $defaultBoardRate;
+            }
             $hasRateDiff = ($probHourly > 0 && $offHourly > 0 && abs($probHourly - $offHourly) > 0.01)
                         || ($probBoard > 0 && $offBoard > 0 && abs($probBoard - $offBoard) > 0.01);
             if ($probEndDate === '' && $hasRateDiff && $startDate !== '') {
-                $ts = strtotime($startDate . ' +1 month');
-                if ($ts !== false) {
-                    $probEndDate = date('Y-m-d', $ts);
+                $computedEnd = WorkDaysHelper::addOneMonth($startDate);
+                if ($computedEnd !== null) {
+                    $probEndDate = $computedEnd;
                 }
             }
             if ($probEndDate !== '') {
                 if ($probHourly <= 0) $probHourly = $defaultRate;
                 if ($offHourly <= 0) $offHourly = $defaultRate;
-                if ($probBoard <= 0) $probBoard = $defaultBoardRate;
-                if ($offBoard <= 0) $offBoard = $defaultBoardRate;
+                if ($probBoard <= 0 && $offBoard <= 0) {
+                    $probBoard = $defaultBoardRate;
+                    $offBoard = $defaultBoardRate;
+                }
             }
         }
 
-        if ($probEndDate === '' || $month <= 0 || $year <= 0) {
+        $hasActualDiff = $isVui
+            || ($probHourly > 0 && $offHourly > 0 && abs($probHourly - $offHourly) > 0.01)
+            || ($probBoard > 0 && $offBoard > 0 && abs($probBoard - $offBoard) > 0.01);
+
+        if ($probEndDate === '' || !$hasActualDiff || $month <= 0 || $year <= 0) {
             return [
                 'is_co_vui' => $isVui,
                 'period_mode' => 'NONE',
@@ -247,12 +361,15 @@ class Payroll {
         $daysInMonth = (int)date('t', strtotime($monthStart));
         $monthEnd = sprintf('%04d-%02d-%02d', $year, $month, $daysInMonth);
         $officialStartDate = date('Y-m-d', strtotime($probEndDate . ' +1 day'));
+        $probStartDisplay = ($startDate !== '' && $startDate > $monthStart && $startDate <= $probEndDate)
+            ? $startDate
+            : $monthStart;
 
         if ($monthEnd <= $probEndDate) {
             $periodMode = 'PROBATION_ONLY';
             $effectiveHourly = $probHourly;
             $effectiveBoarding = $probBoard;
-            $probLabel = date('d/m', strtotime($monthStart)) . ' – ' . date('d/m/Y', strtotime($monthEnd));
+            $probLabel = date('d/m', strtotime($probStartDisplay)) . ' – ' . date('d/m/Y', strtotime($monthEnd));
             $offLabel = '';
         } elseif ($monthStart > $probEndDate) {
             $periodMode = 'OFFICIAL_ONLY';
@@ -264,7 +381,7 @@ class Payroll {
             $periodMode = 'SPLIT';
             $effectiveHourly = $offHourly;
             $effectiveBoarding = $offBoard;
-            $probLabel = date('d/m', strtotime($monthStart)) . ' – ' . date('d/m/Y', strtotime($probEndDate));
+            $probLabel = date('d/m', strtotime($probStartDisplay)) . ' – ' . date('d/m/Y', strtotime($probEndDate));
             $offLabel = date('d/m', strtotime($officialStartDate)) . ' – ' . date('d/m/Y', strtotime($monthEnd));
         }
 
@@ -287,6 +404,357 @@ class Payroll {
     }
 
     /**
+     * Xác định cấu hình tách giai đoạn Thử việc / Chính thức cho giáo viên LƯƠNG CỨNG (FIXED)
+     * Tổng quát cho mọi nhân viên có Ngày vào làm + Lương thử việc + Lương chính thức.
+     */
+    public static function resolveFixedProbationConfig(array $emp, array $config = [], int $month = 0, int $year = 0, bool $preferEmployeeProfile = false): array {
+        $baseSal = (float)($emp['emp_base_salary'] ?? $emp['base_salary'] ?? 0);
+        if ($preferEmployeeProfile) {
+            $probSal = (float)($emp['emp_probation_salary'] ?? $emp['probation_salary'] ?? 0);
+            $offSal = (float)($emp['emp_official_salary'] ?? $emp['official_salary'] ?? 0);
+            $probEndDate = trim((string)($emp['emp_probation_end_date'] ?? $emp['probation_end_date'] ?? ''));
+            $probOtRate = (float)($emp['emp_probation_hourly_rate'] ?? $emp['probation_hourly_rate'] ?? 0);
+            $offOtRate = (float)($emp['emp_official_hourly_rate'] ?? $emp['official_hourly_rate'] ?? 0);
+        } else {
+            $probSal = (float)($emp['probation_salary'] ?? $emp['emp_probation_salary'] ?? 0);
+            $offSal = (float)($emp['official_salary'] ?? $emp['emp_official_salary'] ?? 0);
+            $probEndDate = trim((string)($emp['emp_probation_end_date'] ?? $emp['probation_end_date'] ?? ''));
+            if ($probEndDate === '') {
+                $probEndDate = trim((string)($emp['probation_end_date'] ?? ''));
+            }
+            $probOtRate = (float)($emp['probation_hourly_rate'] ?? $emp['emp_probation_hourly_rate'] ?? 0);
+            $offOtRate = (float)($emp['official_hourly_rate'] ?? $emp['emp_official_hourly_rate'] ?? 0);
+        }
+        $startDate = trim((string)($emp['start_date'] ?? $emp['emp_start_date'] ?? ''));
+        $defaultOtRate = (float)($emp['overtime_rate'] ?? $emp['emp_overtime_rate'] ?? ($config['default_ot_rate'] ?? 120000));
+        if ($defaultOtRate <= 0) $defaultOtRate = 120000.0;
+
+        if ($offSal <= 0) $offSal = $baseSal;
+        $hasSalDiff = ($probSal > 0 && $offSal > 0 && abs($probSal - $offSal) > 0.01);
+
+        if ($probEndDate === '' && $hasSalDiff && $startDate !== '') {
+            $computedEnd = WorkDaysHelper::addOneMonth($startDate);
+            if ($computedEnd !== null) {
+                $probEndDate = $computedEnd;
+            }
+        }
+
+        if ($probOtRate <= 0) $probOtRate = $defaultOtRate;
+        if ($offOtRate <= 0) $offOtRate = $defaultOtRate;
+
+        if ($probEndDate === '' || !$hasSalDiff || $month <= 0 || $year <= 0) {
+            return [
+                'period_mode' => 'NONE',
+                'has_probation_split' => false,
+                'start_date' => $startDate,
+                'probation_end_date' => $probEndDate ?: null,
+                'official_start_date' => null,
+                'probation_salary' => $probSal,
+                'official_salary' => $offSal,
+                'effective_base_salary' => $baseSal > 0 ? $baseSal : $offSal,
+                'probation_ot_rate' => $probOtRate,
+                'official_ot_rate' => $offOtRate,
+                'effective_ot_rate' => $defaultOtRate,
+                'probation_period_label' => '',
+                'official_period_label' => ''
+            ];
+        }
+
+        $monthStart = sprintf('%04d-%02d-01', $year, $month);
+        $daysInMonth = (int)date('t', strtotime($monthStart));
+        $monthEnd = sprintf('%04d-%02d-%02d', $year, $month, $daysInMonth);
+        $officialStartDate = date('Y-m-d', strtotime($probEndDate . ' +1 day'));
+        $probStartDisplay = ($startDate !== '' && $startDate > $monthStart && $startDate <= $probEndDate)
+            ? $startDate
+            : $monthStart;
+
+        if ($monthEnd <= $probEndDate) {
+            $periodMode = 'PROBATION_ONLY';
+            $effectiveBase = $probSal;
+            $effectiveOt = $probOtRate;
+            $probLabel = date('d/m', strtotime($probStartDisplay)) . ' – ' . date('d/m/Y', strtotime($monthEnd));
+            $offLabel = '';
+        } elseif ($monthStart > $probEndDate) {
+            $periodMode = 'OFFICIAL_ONLY';
+            $effectiveBase = $offSal;
+            $effectiveOt = $offOtRate;
+            $probLabel = '';
+            $offLabel = date('d/m', strtotime($monthStart)) . ' – ' . date('d/m/Y', strtotime($monthEnd));
+        } else {
+            $periodMode = 'SPLIT';
+            $effectiveBase = $offSal;
+            $effectiveOt = $offOtRate;
+            $probLabel = date('d/m', strtotime($probStartDisplay)) . ' – ' . date('d/m/Y', strtotime($probEndDate));
+            $offLabel = date('d/m', strtotime($officialStartDate)) . ' – ' . date('d/m/Y', strtotime($monthEnd));
+        }
+
+        return [
+            'period_mode' => $periodMode,
+            'has_probation_split' => ($periodMode === 'SPLIT'),
+            'start_date' => $startDate,
+            'probation_end_date' => $probEndDate,
+            'official_start_date' => $officialStartDate,
+            'probation_salary' => $probSal,
+            'official_salary' => $offSal,
+            'effective_base_salary' => $effectiveBase,
+            'probation_ot_rate' => $probOtRate,
+            'official_ot_rate' => $offOtRate,
+            'effective_ot_rate' => $effectiveOt,
+            'probation_period_label' => $probLabel,
+            'official_period_label' => $offLabel
+        ];
+    }
+
+    /**
+     * Tạo ghi chú minh bạch cho nhân viên Lương cứng tách 2 bảng lương Thử việc & Chính thức
+     */
+    public static function buildFixedProbationSplitNote(array $bd): string {
+        $pDays = round((float)($bd['probation_days_x'] ?? 0), 1);
+        $oDays = round((float)($bd['official_days_x'] ?? 0), 1);
+        $stdDays = (float)($bd['standard_work_days'] ?? 26.0);
+        if ($stdDays <= 0) $stdDays = 26.0;
+        $pSal = (float)($bd['probation_salary'] ?? 0);
+        $oSal = (float)($bd['official_salary'] ?? 0);
+        $pSalPay = round((float)($bd['probation_salary_by_days'] ?? 0));
+        $oSalPay = round((float)($bd['official_salary_by_days'] ?? 0));
+        $pOt = round((float)($bd['probation_ot_count'] ?? 0), 2);
+        $oOt = round((float)($bd['official_ot_count'] ?? 0), 2);
+        $pOtPay = round((float)($bd['probation_ot_pay'] ?? 0));
+        $oOtPay = round((float)($bd['official_ot_pay'] ?? 0));
+        $pLunch = round((float)($bd['probation_lunch_pay'] ?? 0));
+        $oLunch = round((float)($bd['official_lunch_pay'] ?? 0));
+        $pSub = $pSalPay + $pOtPay + $pLunch;
+        $oSub = $oSalPay + $oOtPay + $oLunch;
+
+        $pLabel = $bd['probation_period_label'] ?? '';
+        $oLabel = $bd['official_period_label'] ?? '';
+        $fmtN = static function(float $v): string {
+            return rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.');
+        };
+
+        $pPart = "Bảng 1 — Thử việc ({$pLabel}): {$fmtN($pDays)}/{$fmtN($stdDays)} ngày × " . number_format($pSal, 0, ',', '.') . "đ = " . number_format($pSalPay, 0, ',', '.') . "đ";
+        if ($pOt > 0) $pPart .= "; TC {$fmtN($pOt)} ca = " . number_format($pOtPay, 0, ',', '.') . "đ";
+        if ($pLunch > 0) $pPart .= "; Cơm = " . number_format($pLunch, 0, ',', '.') . "đ";
+        $pPart .= " (Cộng TV: " . number_format($pSub, 0, ',', '.') . "đ)";
+
+        $oPart = "Bảng 2 — Chính thức ({$oLabel}): {$fmtN($oDays)}/{$fmtN($stdDays)} ngày × " . number_format($oSal, 0, ',', '.') . "đ = " . number_format($oSalPay, 0, ',', '.') . "đ";
+        if ($oOt > 0) $oPart .= "; TC {$fmtN($oOt)} ca = " . number_format($oOtPay, 0, ',', '.') . "đ";
+        if ($oLunch > 0) $oPart .= "; Cơm = " . number_format($oLunch, 0, ',', '.') . "đ";
+        $oPart .= " (Cộng CT: " . number_format($oSub, 0, ',', '.') . "đ)";
+
+        return "[2 bảng lương] {$pPart}. {$oPart}.";
+    }
+
+    /**
+     * Tổng hợp công ngày (X), tăng ca, đi trễ, tiền cơm và tách 2 giai đoạn Thử việc / Chính thức cho Lương cứng (FIXED)
+     */
+    public static function calculateFixedWorkSplit(
+        array $attendanceList,
+        array $emp,
+        array $config,
+        int $month,
+        int $year,
+        float $empStdDays,
+        bool $isOnlineOrExempt,
+        bool $preferEmployeeProfile = false
+    ): array {
+        if ($empStdDays <= 0) $empStdDays = 26.0;
+        $probCfg = self::resolveFixedProbationConfig($emp, $config, $month, $year, $preferEmployeeProfile);
+        $periodMode = $probCfg['period_mode'];
+        $probEndDate = $probCfg['probation_end_date'];
+
+        $lunchRate = (float)($config['lunch_allowance'] ?? 25000);
+        $isTanNhut = ((int)($emp['branch_id'] ?? 0) === 2);
+        $hasLunch = !$isTanNhut && (!isset($emp['has_lunch_allowance']) || (int)$emp['has_lunch_allowance'] === 1);
+
+        $totalDaysX = 0.0;
+        $probDaysX = 0.0;
+        $offDaysX = 0.0;
+        $totalOtHours = 0.0;
+        $otCount = 0.0;
+        $probOtCount = 0.0;
+        $offOtCount = 0.0;
+        $lateCount = 0;
+        $totalLateMinutes = 0;
+
+        if ($isOnlineOrExempt) {
+            if ($periodMode === 'SPLIT' && $probEndDate !== null) {
+                $monthStart = sprintf('%04d-%02d-01', $year, $month);
+                $daysInMonth = (int)date('t', strtotime($monthStart));
+                $monthEnd = sprintf('%04d-%02d-%02d', $year, $month, $daysInMonth);
+                $pRangeStart = ($probCfg['start_date'] !== '' && $probCfg['start_date'] > $monthStart && $probCfg['start_date'] <= $probEndDate)
+                    ? $probCfg['start_date']
+                    : $monthStart;
+                $probDaysX = WorkDaysHelper::countWorkDaysInRange($emp, $pRangeStart, $probEndDate);
+                $offDaysX = WorkDaysHelper::countWorkDaysInRange($emp, $probCfg['official_start_date'], $monthEnd);
+                $totalDaysX = round($probDaysX + $offDaysX, 1);
+            } else {
+                $totalDaysX = $empStdDays;
+                if ($periodMode === 'PROBATION_ONLY') $probDaysX = $empStdDays;
+                elseif ($periodMode === 'OFFICIAL_ONLY') $offDaysX = $empStdDays;
+            }
+        } else {
+            foreach ($attendanceList as $a) {
+                $rawWork = trim($a['work_symbol'] ?? '');
+                $rawSal = trim($a['salary_symbol'] ?? '');
+                $sym = ($rawWork !== '' && $rawWork !== '-') ? $rawWork : ($rawSal ?: '-');
+
+                $dayVal = 0.0;
+                if (WorkDaysHelper::isFullWorkSymbol($sym)) {
+                    $dayVal = 1.0;
+                } elseif (WorkDaysHelper::isHalfWorkSymbol($sym)) {
+                    $dayVal = 0.5;
+                }
+                $totalDaysX += $dayVal;
+
+                $otH = (float)(($a['ot_salary_hours'] ?? 0) ?: ($a['ot_hours'] ?? 0));
+                $hasOtSymbol = WorkDaysHelper::hasOtSymbol($sym);
+                $isRowOt = $hasOtSymbol || (!empty($a['is_overtime']) && $otH > 0) || (!empty($a['is_overtime']) && !in_array($sym, ['P', 'K', 'Thiếu', '-', 'L']));
+                $slotsInDay = 0.0;
+                if ($isRowOt) {
+                    if ($otH <= 0) $otH = 1.50;
+                    $slotsInDay = round($otH / 1.5, 2);
+                    if ($slotsInDay < 0.5) $slotsInDay = 1.0;
+                    $otCount += $slotsInDay;
+                    $totalOtHours += $otH;
+                }
+
+                $lateM = (int)($a['late_minutes'] ?? 0);
+                if ($lateM > 0) {
+                    $lateCount++;
+                    $totalLateMinutes += $lateM;
+                }
+
+                if ($periodMode === 'SPLIT' && $probEndDate !== null) {
+                    $wDate = substr((string)($a['work_date'] ?? ''), 0, 10);
+                    if ($wDate !== '' && $wDate <= $probEndDate) {
+                        $probDaysX += $dayVal;
+                        $probOtCount += $slotsInDay;
+                    } else {
+                        $offDaysX += $dayVal;
+                        $offOtCount += $slotsInDay;
+                    }
+                } elseif ($periodMode === 'PROBATION_ONLY') {
+                    $probDaysX += $dayVal;
+                    $probOtCount += $slotsInDay;
+                } elseif ($periodMode === 'OFFICIAL_ONLY') {
+                    $offDaysX += $dayVal;
+                    $offOtCount += $slotsInDay;
+                }
+            }
+        }
+
+        $totalDaysX = round($totalDaysX, 1);
+        $probDaysX = round($probDaysX, 1);
+        $offDaysX = round($offDaysX, 1);
+        $otCount = round($otCount, 2);
+        $probOtCount = round($probOtCount, 2);
+        $offOtCount = round($offOtCount, 2);
+
+        $effectiveBase = (float)$probCfg['effective_base_salary'];
+        $dailySalaryRate = round($effectiveBase / $empStdDays, 2);
+        $probDailyRate = $probCfg['probation_salary'] > 0 ? round($probCfg['probation_salary'] / $empStdDays, 2) : $dailySalaryRate;
+        $offDailyRate = $probCfg['official_salary'] > 0 ? round($probCfg['official_salary'] / $empStdDays, 2) : $dailySalaryRate;
+
+        $probSalaryByDays = 0.0;
+        $offSalaryByDays = 0.0;
+        $probOtPay = 0.0;
+        $offOtPay = 0.0;
+        $probLunchPay = 0.0;
+        $offLunchPay = 0.0;
+        $splitNote = '';
+
+        if ($periodMode === 'SPLIT') {
+            $probSalaryByDays = round(($probCfg['probation_salary'] / $empStdDays) * $probDaysX);
+            $offSalaryByDays = round(($probCfg['official_salary'] / $empStdDays) * $offDaysX);
+            $salaryByDays = $probSalaryByDays + $offSalaryByDays;
+
+            $probOtPay = round($probOtCount * $probCfg['probation_ot_rate']);
+            $offOtPay = round($offOtCount * $probCfg['official_ot_rate']);
+            $otPay = $probOtPay + $offOtPay;
+
+            $probLunchPay = $hasLunch ? round($probDaysX * $lunchRate) : 0.0;
+            $offLunchPay = $hasLunch ? round($offDaysX * $lunchRate) : 0.0;
+            $lunchPay = $probLunchPay + $offLunchPay;
+
+            $splitNote = self::buildFixedProbationSplitNote([
+                'probation_days_x' => $probDaysX,
+                'official_days_x' => $offDaysX,
+                'standard_work_days' => $empStdDays,
+                'probation_salary' => $probCfg['probation_salary'],
+                'official_salary' => $probCfg['official_salary'],
+                'probation_salary_by_days' => $probSalaryByDays,
+                'official_salary_by_days' => $offSalaryByDays,
+                'probation_ot_count' => $probOtCount,
+                'official_ot_count' => $offOtCount,
+                'probation_ot_pay' => $probOtPay,
+                'official_ot_pay' => $offOtPay,
+                'probation_lunch_pay' => $probLunchPay,
+                'official_lunch_pay' => $offLunchPay,
+                'probation_period_label' => $probCfg['probation_period_label'],
+                'official_period_label' => $probCfg['official_period_label']
+            ]);
+        } else {
+            $salaryByDays = ($totalDaysX == $empStdDays)
+                ? $effectiveBase
+                : round(($effectiveBase / $empStdDays) * $totalDaysX);
+            $otPay = round($otCount * $probCfg['effective_ot_rate']);
+            $lunchPay = $hasLunch ? round($totalDaysX * $lunchRate) : 0.0;
+
+            if ($periodMode === 'PROBATION_ONLY') {
+                $probSalaryByDays = $salaryByDays;
+                $probOtPay = $otPay;
+                $probLunchPay = $lunchPay;
+            } elseif ($periodMode === 'OFFICIAL_ONLY') {
+                $offSalaryByDays = $salaryByDays;
+                $offOtPay = $otPay;
+                $offLunchPay = $lunchPay;
+            }
+        }
+
+        return [
+            'period_mode' => $periodMode,
+            'has_probation_split' => ($periodMode === 'SPLIT'),
+            'start_date' => $probCfg['start_date'],
+            'probation_end_date' => $probCfg['probation_end_date'],
+            'official_start_date' => $probCfg['official_start_date'],
+            'probation_period_label' => $probCfg['probation_period_label'],
+            'official_period_label' => $probCfg['official_period_label'],
+            'probation_salary' => $probCfg['probation_salary'],
+            'official_salary' => $probCfg['official_salary'],
+            'effective_base_salary' => $effectiveBase,
+            'standard_work_days' => $empStdDays,
+            'daily_salary_rate' => $dailySalaryRate,
+            'probation_daily_rate' => $probDailyRate,
+            'official_daily_rate' => $offDailyRate,
+            'total_days_x' => $totalDaysX,
+            'probation_days_x' => $probDaysX,
+            'official_days_x' => $offDaysX,
+            'salary_by_days' => $salaryByDays,
+            'probation_salary_by_days' => $probSalaryByDays,
+            'official_salary_by_days' => $offSalaryByDays,
+            'total_ot_hours' => $totalOtHours,
+            'ot_count' => $otCount,
+            'probation_ot_count' => $probOtCount,
+            'official_ot_count' => $offOtCount,
+            'probation_ot_rate' => $probCfg['probation_ot_rate'],
+            'official_ot_rate' => $probCfg['official_ot_rate'],
+            'effective_ot_rate' => $probCfg['effective_ot_rate'],
+            'ot_pay' => $otPay,
+            'probation_ot_pay' => $probOtPay,
+            'official_ot_pay' => $offOtPay,
+            'lunch_allowance' => $lunchPay,
+            'probation_lunch_pay' => $probLunchPay,
+            'official_lunch_pay' => $offLunchPay,
+            'probation_subtotal' => $probSalaryByDays + $probOtPay + $probLunchPay,
+            'official_subtotal' => $offSalaryByDays + $offOtPay + $offLunchPay,
+            'late_count' => $lateCount,
+            'total_late_minutes' => $totalLateMinutes,
+            'split_note' => $splitNote
+        ];
+    }
+
+    /**
      * Tạo chuỗi mô tả tóm tắt minh bạch cho bảng lương tách 2 giai đoạn (Thử việc & Chính thức)
      */
     public static function buildProbationSplitNote(array $bd): string {
@@ -297,12 +765,19 @@ class Payroll {
         $pSlotPay = round($pSlots * $pRate);
         $oSlotPay = round($oSlots * $oRate);
 
-        $pBoardDays = (int)($bd['probation_boarding_days'] ?? 0);
-        $oBoardDays = (int)($bd['official_boarding_days'] ?? 0);
+        $pBoardDays = round((float)($bd['probation_boarding_days'] ?? 0), 1);
+        $oBoardDays = round((float)($bd['official_boarding_days'] ?? 0), 1);
+        $boardBaseSal = (float)($bd['boarding_base_salary'] ?? 0);
+        $boardStdDays = (float)($bd['boarding_std_days'] ?? 0);
         $pBoardRate = (float)($bd['probation_boarding_rate'] ?? 270000);
         $oBoardRate = (float)($bd['official_boarding_rate'] ?? 350000);
-        $pBoardPay = round($pBoardDays * $pBoardRate);
-        $oBoardPay = round($oBoardDays * $oBoardRate);
+        if ($boardBaseSal > 0 && $boardStdDays > 0) {
+            $pBoardPay = isset($bd['probation_boarding_pay']) ? round((float)$bd['probation_boarding_pay']) : round(($boardBaseSal / $boardStdDays) * $pBoardDays);
+            $oBoardPay = isset($bd['official_boarding_pay']) ? round((float)$bd['official_boarding_pay']) : round(($boardBaseSal / $boardStdDays) * $oBoardDays);
+        } else {
+            $pBoardPay = round($pBoardDays * $pBoardRate);
+            $oBoardPay = round($oBoardDays * $oBoardRate);
+        }
 
         $pSub = $pSlotPay + $pBoardPay;
         $oSub = $oSlotPay + $oBoardPay;
@@ -312,16 +787,27 @@ class Payroll {
 
         $pSlotsStr = rtrim(rtrim(number_format($pSlots, 2, '.', ''), '0'), '.');
         $oSlotsStr = rtrim(rtrim(number_format($oSlots, 2, '.', ''), '0'), '.');
+        $pBoardStr = rtrim(rtrim(number_format($pBoardDays, 1, '.', ''), '0'), '.');
+        $oBoardStr = rtrim(rtrim(number_format($oBoardDays, 1, '.', ''), '0'), '.');
+        $stdStr = rtrim(rtrim(number_format($boardStdDays, 1, '.', ''), '0'), '.');
 
         $pPart = "Bảng 1 — Thử việc ({$pLabel}): {$pSlotsStr} ca × " . number_format($pRate, 0, ',', '.') . "đ = " . number_format($pSlotPay, 0, ',', '.') . "đ";
         if ($pBoardDays > 0) {
-            $pPart .= "; Bán trú {$pBoardDays} buổi × " . number_format($pBoardRate, 0, ',', '.') . "đ = " . number_format($pBoardPay, 0, ',', '.') . "đ";
+            if ($boardBaseSal > 0 && $boardStdDays > 0) {
+                $pPart .= "; Bán trú {$pBoardStr}/{$stdStr} ngày × " . number_format($boardBaseSal, 0, ',', '.') . "đ = " . number_format($pBoardPay, 0, ',', '.') . "đ";
+            } else {
+                $pPart .= "; Bán trú {$pBoardStr} buổi × " . number_format($pBoardRate, 0, ',', '.') . "đ = " . number_format($pBoardPay, 0, ',', '.') . "đ";
+            }
         }
         $pPart .= " (Cộng TV: " . number_format($pSub, 0, ',', '.') . "đ)";
 
         $oPart = "Bảng 2 — Chính thức ({$oLabel}): {$oSlotsStr} ca × " . number_format($oRate, 0, ',', '.') . "đ = " . number_format($oSlotPay, 0, ',', '.') . "đ";
         if ($oBoardDays > 0) {
-            $oPart .= "; Bán trú {$oBoardDays} buổi × " . number_format($oBoardRate, 0, ',', '.') . "đ = " . number_format($oBoardPay, 0, ',', '.') . "đ";
+            if ($boardBaseSal > 0 && $boardStdDays > 0) {
+                $oPart .= "; Bán trú {$oBoardStr}/{$stdStr} ngày × " . number_format($boardBaseSal, 0, ',', '.') . "đ = " . number_format($oBoardPay, 0, ',', '.') . "đ";
+            } else {
+                $oPart .= "; Bán trú {$oBoardStr} buổi × " . number_format($oBoardRate, 0, ',', '.') . "đ = " . number_format($oBoardPay, 0, ',', '.') . "đ";
+            }
         }
         $oPart .= " (Cộng CT: " . number_format($oSub, 0, ',', '.') . "đ)";
 
@@ -373,10 +859,10 @@ class Payroll {
             ]);
             $attendanceList = $attStmt->fetchAll();
 
-            // Lấy thông tin điều chỉnh lương (thưởng / khấu trừ / tiền áo / dạy thế / nhận xét / chuyên cần / hiệu quả / đơn giá ca / thành phần tùy chỉnh) nếu đã lưu trước đó
-            $prevStmt = $this->db->prepare("SELECT bonus, deductions, uniform_fee, substitute_days, substitute_pay, note, director_review, attendance_allowance, efficiency_bonus, hourly_rate, morning_rate, evening_rate, custom_items FROM monthly_payroll WHERE employee_id = :emp_id AND month = :m AND year = :y");
+            // Lấy thông tin điều chỉnh lương (thưởng / khấu trừ / tiền áo / dạy thế / nhận xét / chuyên cần / hiệu quả / đơn giá ca / lương chuẩn & đơn giá bán trú / thành phần tùy chỉnh) nếu đã lưu trước đó
+            $prevStmt = $this->db->prepare("SELECT bonus, deductions, uniform_fee, substitute_days, substitute_pay, note, director_review, attendance_allowance, efficiency_bonus, hourly_rate, morning_rate, evening_rate, boarding_rate, boarding_base_salary, boarding_std_days, custom_items FROM monthly_payroll WHERE employee_id = :emp_id AND month = :m AND year = :y");
             $prevStmt->execute([':emp_id' => $empId, ':m' => $month, ':y' => $year]);
-            $prevPayroll = $prevStmt->fetch() ?: ['bonus' => 0, 'deductions' => 0, 'uniform_fee' => 0, 'substitute_days' => 0, 'substitute_pay' => 0, 'note' => '', 'director_review' => '', 'attendance_allowance' => null, 'efficiency_bonus' => null, 'hourly_rate' => 0, 'morning_rate' => 0, 'evening_rate' => 0, 'custom_items' => '[]'];
+            $prevPayroll = $prevStmt->fetch() ?: ['bonus' => 0, 'deductions' => 0, 'uniform_fee' => 0, 'substitute_days' => 0, 'substitute_pay' => 0, 'note' => '', 'director_review' => '', 'attendance_allowance' => null, 'efficiency_bonus' => null, 'hourly_rate' => 0, 'morning_rate' => 0, 'evening_rate' => 0, 'boarding_rate' => 0, 'boarding_base_salary' => 0, 'boarding_std_days' => 0, 'custom_items' => '[]'];
 
             $bonus = (float)($prevPayroll['bonus'] ?? 0);
             $deductions = (float)($prevPayroll['deductions'] ?? 0);
@@ -409,7 +895,7 @@ class Payroll {
             }
 
             if ($emp['salary_type'] === 'FIXED') {
-                // TỔNG HỢP LƯƠNG CỐ ĐỊNH
+                // TỔNG HỢP LƯƠNG CỐ ĐỊNH (Hỗ trợ tự động tách 2 bảng lương Thử việc / Chính thức theo Ngày vào làm)
                 $isOnlineOrExempt = ($emp['employee_code'] === 'NV001')
                                  || ((int)$emp['id'] === 25)
                                  || (stripos($emp['full_name'] ?? '', 'Kiều Trân') !== false)
@@ -418,73 +904,43 @@ class Payroll {
                                  || (stripos($emp['notes'] ?? '', 'khoán') !== false)
                                  || (stripos($emp['notes'] ?? '', 'không chấm') !== false);
 
-                $baseSalary = (float)$emp['base_salary'];
                 // Tự động tính ngày công chuẩn theo lịch thực tế tháng/năm & chế độ nghỉ của nhân sự (Cách A: giữ nguyên khi có ngày lễ)
                 $empStdDays = WorkDaysHelper::calculateForEmployee($emp, $month, $year, $branchStdDays);
                 if ($empStdDays <= 0) $empStdDays = 26.0;
 
-                // Lương 1 ngày: (Lương cơ bản / Ngày chuẩn riêng)
-                $dailySalaryRate = round($baseSalary / $empStdDays, 2);
+                $fixedBd = self::calculateFixedWorkSplit($attendanceList, $emp, $config, $month, $year, $empStdDays, $isOnlineOrExempt, true);
+                $baseSalary = $fixedBd['effective_base_salary'];
+                $dailySalaryRate = $fixedBd['daily_salary_rate'];
+                $totalDaysX = $fixedBd['total_days_x'];
+                $salaryByDays = $fixedBd['salary_by_days'];
+                $totalOtHours = $fixedBd['total_ot_hours'];
+                $otCount = $fixedBd['ot_count'];
+                $otPay = $fixedBd['ot_pay'];
+                $lunchPay = $fixedBd['lunch_allowance'];
+                $lateCount = $fixedBd['late_count'];
+                $totalLateMinutes = $fixedBd['total_late_minutes'];
 
-                $totalDaysX = 0.0;
-                $totalOtHours = 0.0;
-                $otCount = 0;
-                $lateCount = 0;
-                $totalLateMinutes = 0;
                 $isDual = !empty($emp['has_hourly_work']);
                 $totalSlots = 0.0;
                 $hourlyRate = 0.0;
                 $salaryBySlots = 0.0;
 
-                if ($isOnlineOrExempt) {
-                    // Nhân sự kỹ thuật / quản lý online hoặc lương khoán trọn tháng: hưởng đủ ngày chuẩn trọn tháng, không cần chấm công hành chính ban ngày
-                    $totalDaysX = $empStdDays;
-                    $salaryByDays = $baseSalary;
-                    if (empty($note)) {
-                        if ($isDual) {
-                            $note = 'Lương cứng online trọn tháng + Lương giờ (1 ca 90p · 17:30 – 19:00).';
-                        } else {
-                            $note = ((int)$emp['id'] === 25 || stripos($emp['full_name'] ?? '', 'Kiều Trân') !== false)
-                                ? 'Lương khoán thỏa thuận trọn tháng (không cần chấm công).'
-                                : 'Nhân sự làm online / khoán trọn tháng (không cần chấm công).';
-                        }
+                if ($fixedBd['has_probation_split']) {
+                    $splitNote = $fixedBd['split_note'];
+                    if (empty($note) || stripos($note, '[2 bảng lương]') !== false || stripos($note, 'thử việc') !== false) {
+                        $note = $splitNote;
                     }
-                } else {
-                    foreach ($attendanceList as $a) {
-                        $rawWork = trim($a['work_symbol'] ?? '');
-                        $rawSal = trim($a['salary_symbol'] ?? '');
-                        $sym = ($rawWork !== '' && $rawWork !== '-') ? $rawWork : ($rawSal ?: '-');
-                        if (WorkDaysHelper::isFullWorkSymbol($sym)) {
-                            $totalDaysX += 1.0;
-                        } elseif (WorkDaysHelper::isHalfWorkSymbol($sym)) {
-                            $totalDaysX += 0.5;
-                        }
-
-                        // TĂNG CA / CA TỐI:
-                        // Hỗ trợ cả trường hợp giáo viên nghỉ bán trú ban ngày nhưng tối vẫn đến dạy 1 ca (ký hiệu: CT, TC, P + CT, P + TC)
-                        $otH = (float)($a['ot_salary_hours'] ?: $a['ot_hours']);
-                        $hasOtSymbol = WorkDaysHelper::hasOtSymbol($sym);
-                        $isRowOt = $hasOtSymbol || (!empty($a['is_overtime']) && $otH > 0) || (!empty($a['is_overtime']) && !in_array($sym, ['P', 'K', 'Thiếu', '-', 'L']));
-
-                        if ($isRowOt) {
-                            if ($otH <= 0) {
-                                $otH = 1.50; // Mặc định 1 ca = 1.50h (90 phút)
-                            }
-                            // Quy đổi số ca TC: 1.5h = 1 ca, 3h = 2 ca
-                            $slotsInDay = round($otH / 1.5, 2);
-                            if ($slotsInDay < 0.5) $slotsInDay = 1.0;
-                            $otCount += $slotsInDay;
-                            $totalOtHours += $otH;
-                        }
-                        $lateM = (int)($a['late_minutes'] ?? 0);
-                        if ($lateM > 0) {
-                            $lateCount++;
-                            $totalLateMinutes += $lateM;
-                        }
+                    if (empty($directorReview) || stripos($directorReview, '[2 bảng lương]') !== false || stripos($directorReview, 'thử việc') !== false) {
+                        $directorReview = $splitNote;
                     }
-
-                    // Lương theo ngày công thực tế (X): nếu làm đủ ngày chuẩn thì = đúng Lương cơ bản
-                    $salaryByDays = ($totalDaysX == $empStdDays) ? $baseSalary : round(($baseSalary / $empStdDays) * $totalDaysX);
+                } elseif ($isOnlineOrExempt && empty($note)) {
+                    if ($isDual) {
+                        $note = 'Lương cứng online trọn tháng + Lương giờ (1 ca 90p · 17:30 – 19:00).';
+                    } else {
+                        $note = ((int)$emp['id'] === 25 || stripos($emp['full_name'] ?? '', 'Kiều Trân') !== false)
+                            ? 'Lương khoán thỏa thuận trọn tháng (không cần chấm công).'
+                            : 'Nhân sự làm online / khoán trọn tháng (không cần chấm công).';
+                    }
                 }
 
                 // PHẦN LƯƠNG GIỜ (90 phút = 1 ca) cho nhân sự vừa làm Lương cứng vừa làm Lương giờ (has_hourly_work = 1)
@@ -508,15 +964,6 @@ class Payroll {
                     $salaryBySlots = round($totalSlots * $hourlyRate);
                 }
 
-                // Tiền tăng ca: Số ca TC * Đơn giá ca (mặc định 120.000đ/ca hoặc cấu hình riêng theo cô, ví dụ cô Hiền 100k/ca = 200k/2 ca)
-                $otRate = (float)($emp['overtime_rate'] ?: ($config['default_ot_rate'] ?? 120000));
-                $otPay = round($otCount * $otRate);
-
-                // Phụ cấp cơm: 25k * số ngày công X (nếu có hưởng cơm, ngược lại 0đ). Lưu ý: Chi nhánh Tân Nhựt (branch_id = 2) không có phụ cấp cơm
-                $isTanNhut = ((int)($emp['branch_id'] ?? 0) === 2);
-                $hasLunch = !$isTanNhut && (!isset($emp['has_lunch_allowance']) || (int)$emp['has_lunch_allowance'] === 1);
-                $lunchPay = $hasLunch ? round($totalDaysX * $lunchRate) : 0;
-
                 // Các khoản đãi ngộ cố định theo hồ sơ (Chuyên cần $attAllowance lấy từ đánh giá tháng)
                 $travelAllowance = (float)($emp['travel_allowance'] ?? 0);
                 $boardPay = (float)($emp['boarding_allowance'] ?? 0);
@@ -535,9 +982,13 @@ class Payroll {
                     'month' => $month,
                     'year' => $year,
                     'total_days_x' => $totalDaysX,
+                    'probation_days_x' => $fixedBd['probation_days_x'],
+                    'official_days_x' => $fixedBd['official_days_x'],
                     'substitute_days' => $substituteDays,
                     'total_ot_hours' => $totalOtHours,
                     'ot_count' => $otCount,
+                    'probation_ot_count' => $fixedBd['probation_ot_count'],
+                    'official_ot_count' => $fixedBd['official_ot_count'],
                     'total_slots' => $totalSlots,
                     'total_boarding_days' => 0,
                     'late_count' => $lateCount,
@@ -545,8 +996,11 @@ class Payroll {
                     'standard_work_days' => $empStdDays,
                     'std_days_manual' => 0,
                     'base_salary' => $baseSalary,
-                    'probation_salary' => (float)($emp['probation_salary'] ?? 0),
-                    'official_salary' => (float)($emp['official_salary'] ?? $baseSalary),
+                    'probation_salary' => $fixedBd['probation_salary'],
+                    'official_salary' => $fixedBd['official_salary'],
+                    'probation_hourly_rate' => (float)($emp['probation_hourly_rate'] ?? 0),
+                    'official_hourly_rate' => (float)($emp['official_hourly_rate'] ?? 0),
+                    'probation_end_date' => $fixedBd['probation_end_date'],
                     'hourly_rate' => $hourlyRate,
                     'salary_by_days' => $salaryByDays,
                     'substitute_pay' => $substitutePay,
@@ -569,6 +1023,31 @@ class Payroll {
                 ]);
 
                 $results[] = array_merge($emp, [
+                    'base_salary' => $baseSalary,
+                    'period_mode' => $fixedBd['period_mode'],
+                    'has_probation_split' => $fixedBd['has_probation_split'],
+                    'probation_end_date' => $fixedBd['probation_end_date'],
+                    'official_start_date' => $fixedBd['official_start_date'],
+                    'probation_period_label' => $fixedBd['probation_period_label'],
+                    'official_period_label' => $fixedBd['official_period_label'],
+                    'probation_salary' => $fixedBd['probation_salary'],
+                    'official_salary' => $fixedBd['official_salary'],
+                    'probation_daily_rate' => $fixedBd['probation_daily_rate'],
+                    'official_daily_rate' => $fixedBd['official_daily_rate'],
+                    'probation_days_x' => $fixedBd['probation_days_x'],
+                    'official_days_x' => $fixedBd['official_days_x'],
+                    'probation_salary_by_days' => $fixedBd['probation_salary_by_days'],
+                    'official_salary_by_days' => $fixedBd['official_salary_by_days'],
+                    'probation_ot_count' => $fixedBd['probation_ot_count'],
+                    'official_ot_count' => $fixedBd['official_ot_count'],
+                    'probation_ot_rate' => $fixedBd['probation_ot_rate'],
+                    'official_ot_rate' => $fixedBd['official_ot_rate'],
+                    'probation_ot_pay' => $fixedBd['probation_ot_pay'],
+                    'official_ot_pay' => $fixedBd['official_ot_pay'],
+                    'probation_lunch_pay' => $fixedBd['probation_lunch_pay'],
+                    'official_lunch_pay' => $fixedBd['official_lunch_pay'],
+                    'probation_subtotal' => $fixedBd['probation_subtotal'],
+                    'official_subtotal' => $fixedBd['official_subtotal'],
                     'total_days_x' => $totalDaysX,
                     'substitute_days' => $substituteDays,
                     'substitute_pay' => $substitutePay,
@@ -593,18 +1072,29 @@ class Payroll {
                     'uniform_fee' => $uniformFee,
                     'custom_items' => $customItems,
                     'net_salary' => $netSalary,
+                    'note' => $note,
                     'director_review' => $directorReview
                 ]);
             } else {
                 // TỔNG HỢP LƯƠNG THEO GIỜ / THEO CA
                 $empCalc = $emp;
+                $preProbCfg = self::resolveHourlyProbationConfig($emp, $config, $month, $year, true);
                 if (!empty($prevPayroll['morning_rate']) && (float)$prevPayroll['morning_rate'] > 0) {
                     $empCalc['morning_rate'] = (float)$prevPayroll['morning_rate'];
                 }
                 if (!empty($prevPayroll['evening_rate']) && (float)$prevPayroll['evening_rate'] > 0) {
                     $empCalc['evening_rate'] = (float)$prevPayroll['evening_rate'];
                 }
-                if (!empty($prevPayroll['hourly_rate']) && (float)$prevPayroll['hourly_rate'] > 0) {
+                if (!empty($prevPayroll['boarding_rate']) && (float)$prevPayroll['boarding_rate'] > 0) {
+                    $empCalc['boarding_rate'] = (float)$prevPayroll['boarding_rate'];
+                }
+                if (!empty($prevPayroll['boarding_base_salary']) && (float)$prevPayroll['boarding_base_salary'] > 0) {
+                    $empCalc['boarding_base_salary'] = (float)$prevPayroll['boarding_base_salary'];
+                }
+                if (!empty($prevPayroll['boarding_std_days']) && (float)$prevPayroll['boarding_std_days'] > 0) {
+                    $empCalc['boarding_std_days'] = (float)$prevPayroll['boarding_std_days'];
+                }
+                if ($preProbCfg['period_mode'] === 'NONE' && !empty($prevPayroll['hourly_rate']) && (float)$prevPayroll['hourly_rate'] > 0) {
                     $empCalc['hourly_rate'] = (float)$prevPayroll['hourly_rate'];
                 }
                 $slotBreakdown = self::calculateHourlySlots($attendanceList, $empCalc, $config, $month, $year);
@@ -662,6 +1152,9 @@ class Payroll {
                     'hourly_rate' => $slotBreakdown['effective_hourly_rate'],
                     'morning_rate' => $slotBreakdown['has_diff_rates'] ? $slotBreakdown['morning_rate'] : 0,
                     'evening_rate' => $slotBreakdown['has_diff_rates'] ? $slotBreakdown['evening_rate'] : 0,
+                    'boarding_rate' => $slotBreakdown['effective_boarding_rate'],
+                    'boarding_base_salary' => $slotBreakdown['boarding_base_salary'],
+                    'boarding_std_days' => $slotBreakdown['boarding_std_days'],
                     'probation_boarding_rate' => $slotBreakdown['probation_boarding_rate'],
                     'official_boarding_rate' => $slotBreakdown['official_boarding_rate'],
                     'probation_end_date' => $slotBreakdown['probation_end_date'],
@@ -687,6 +1180,8 @@ class Payroll {
                     'hourly_rate' => $slotBreakdown['effective_hourly_rate'],
                     'effective_hourly_rate' => $slotBreakdown['effective_hourly_rate'],
                     'effective_boarding_rate' => $slotBreakdown['effective_boarding_rate'],
+                    'boarding_base_salary' => $slotBreakdown['boarding_base_salary'],
+                    'boarding_std_days' => $slotBreakdown['boarding_std_days'],
                     'has_diff_rates' => $slotBreakdown['has_diff_rates'],
                     'morning_slots' => $slotBreakdown['morning_slots'],
                     'evening_slots' => $slotBreakdown['evening_slots'],
@@ -744,12 +1239,12 @@ class Payroll {
         $totalSlots = 0.0;
         $morningSlots = 0.0;
         $eveningSlots = 0.0;
-        $boardingDays = 0;
+        $boardingDays = 0.0;
 
         $probSlots = 0.0;
         $officialSlots = 0.0;
-        $probBoardingDays = 0;
-        $officialBoardingDays = 0;
+        $probBoardingDays = 0.0;
+        $officialBoardingDays = 0.0;
 
         // Suy luận tháng/năm từ dữ liệu chấm công nếu caller không truyền vào
         if (($month <= 0 || $year <= 0) && !empty($attendanceList)) {
@@ -762,9 +1257,10 @@ class Payroll {
 
         // CHỈ RIÊNG CÔ NGỌC (GV010) HOẶC GV CÓ CẤU HÌNH ĐƠN GIÁ SÁNG/TỐI RIÊNG MỚI TÁCH SÁNG & CHIỀU/TỐI
         $isCoNgoc = self::isCoNgoc($emp);
-        $empMorningRate = (float)($emp['morning_rate'] ?? 0);
-        $empEveningRate = (float)($emp['evening_rate'] ?? 0);
+        $empMorningRate = (float)($emp['morning_rate'] ?? $emp['emp_morning_rate'] ?? 0);
+        $empEveningRate = (float)($emp['evening_rate'] ?? $emp['emp_evening_rate'] ?? 0);
         $hasCustomDiffRate = ($empMorningRate > 0 && $empEveningRate > 0 && abs($empMorningRate - $empEveningRate) > 0.01);
+        $overrideBoardRate = (float)($emp['boarding_rate'] ?? 0);
 
         $probCfg = ($isCoNgoc || $hasCustomDiffRate)
             ? [
@@ -778,7 +1274,7 @@ class Payroll {
                 'probation_boarding_rate' => 0.0,
                 'official_boarding_rate' => 0.0,
                 'effective_hourly_rate' => $empEveningRate > 0 ? $empEveningRate : 100000.0,
-                'effective_boarding_rate' => (float)($emp['boarding_allowance'] ?? 0),
+                'effective_boarding_rate' => $overrideBoardRate > 0 ? $overrideBoardRate : (float)($emp['boarding_allowance'] ?? $emp['emp_boarding_allowance'] ?? 0),
                 'probation_period_label' => '',
                 'official_period_label' => ''
             ]
@@ -799,10 +1295,36 @@ class Payroll {
         $periodMode = $probCfg['period_mode'];
         $probEndDate = $probCfg['probation_end_date'];
 
+        // Đơn giá bán trú áp dụng:
+        // 1) Nếu có Lương chuẩn Bán trú tháng (boarding_base_salary > 0) -> chia theo Ngày công chuẩn thực tế của tháng
+        // 2) Nếu không (= 0) -> giữ nguyên tính theo đơn giá cố định / buổi (VD Cô Vui 270k/350k)
+        $boardingBaseSalary = (float)($emp['boarding_base_salary'] ?? 0);
+        if ($boardingBaseSalary <= 0 && !empty($emp['emp_boarding_base_salary'])) {
+            $boardingBaseSalary = (float)$emp['emp_boarding_base_salary'];
+        }
+        $boardingBaseSalary = max(0.0, round($boardingBaseSalary));
+
+        $boardingStdDays = 0.0;
+        if ($boardingBaseSalary > 0) {
+            $explicitBoardStd = (float)($emp['boarding_std_days'] ?? 0);
+            $branchFallback = (float)($config['standard_work_days'] ?? 26.0);
+            $boardingStdDays = self::resolveBoardingStdDays($emp, $month, $year, $explicitBoardStd, $branchFallback);
+            $effectiveBoardRate = round($boardingBaseSalary / $boardingStdDays, 2);
+        } else {
+            $effectiveBoardRate = $overrideBoardRate > 0
+                ? $overrideBoardRate
+                : (float)($probCfg['effective_boarding_rate'] ?: ($emp['boarding_allowance'] ?? $emp['emp_boarding_allowance'] ?? 0));
+        }
+
         foreach ($attendanceList as $a) {
-            $hasBoard = !empty($a['has_boarding']);
-            if ($hasBoard) {
-                $boardingDays++;
+            $bUnit = 0.0;
+            if (isset($a['boarding_unit']) && $a['boarding_unit'] !== null && $a['boarding_unit'] !== '' && (float)$a['boarding_unit'] > 0) {
+                $bUnit = round((float)$a['boarding_unit'], 1);
+            } elseif (!empty($a['has_boarding'])) {
+                $bUnit = 1.0;
+            }
+            if ($bUnit > 0) {
+                $boardingDays += $bUnit;
             }
 
             $rawAct = ($a['actual_slots'] !== null && $a['actual_slots'] !== '') ? (float)str_replace(',', '.', (string)$a['actual_slots']) : null;
@@ -814,8 +1336,10 @@ class Payroll {
             $dayE = 0.0;
 
             if ($hasDiffRates) {
-                // 1. Chuẩn hóa và bóc tách theo ký hiệu công / ghi chú (1S, 1C, 1T, 1S+1T...)
-                $clean = preg_replace('/\bCA\b/u', '', $combineText);
+                // 1. Chuẩn hóa và bóc tách theo ký hiệu công / ghi chú (1S, 1C, 1T, 1S+1T...), loại bỏ ký hiệu BT để không nhầm với T
+                $clean = preg_replace('/\b\d*(?:\.\d+)?\s*BT\b/u', '', $combineText);
+                $clean = preg_replace('/BÁN\s*TRÚ/u', '', $clean);
+                $clean = preg_replace('/\bCA\b/u', '', $clean);
                 $clean = preg_replace('/CHIỀU\s*[\+\&\,]?\s*TỐI/u', 'CT', $clean);
                 $clean = preg_replace('/SÁNG/u', 'S', $clean);
                 $clean = preg_replace('/CHIỀU/u', 'C', $clean);
@@ -852,6 +1376,26 @@ class Payroll {
                 }
 
                 if ($dayM > 0 || $dayE > 0) {
+                    // Đồng bộ theo Số ca thực tế (actual_slots) đã xác nhận trong ngày để khớp 100% với Ma trận chấm công (VD: 2.33 ca)
+                    if ($rawAct !== null) {
+                        $actVal = max(0.0, round($rawAct, 2));
+                        if ($actVal <= 0) {
+                            $dayM = 0.0;
+                            $dayE = 0.0;
+                        } elseif ($dayM > 0 && $dayE == 0) {
+                            $dayM = $actVal;
+                        } elseif ($dayM == 0 && $dayE > 0) {
+                            $dayE = $actVal;
+                        } elseif (abs(($dayM + $dayE) - $actVal) > 0.01) {
+                            // Có cả ca sáng lẫn chiều/tối và quản lý chỉnh tay tổng ca thực tế -> giữ số ca sáng, dồn phần chênh vào chiều/tối
+                            if ($actVal >= $dayM) {
+                                $dayE = round($actVal - $dayM, 2);
+                            } else {
+                                $dayM = $actVal;
+                                $dayE = 0.0;
+                            }
+                        }
+                    }
                     $morningSlots += $dayM;
                     $eveningSlots += $dayE;
                     $totalSlots += ($dayM + $dayE);
@@ -877,17 +1421,17 @@ class Payroll {
                 $wDate = substr((string)($a['work_date'] ?? ''), 0, 10);
                 if ($wDate !== '' && $wDate <= $probEndDate) {
                     $probSlots += $slots;
-                    if ($hasBoard) $probBoardingDays++;
+                    if ($bUnit > 0) $probBoardingDays += $bUnit;
                 } else {
                     $officialSlots += $slots;
-                    if ($hasBoard) $officialBoardingDays++;
+                    if ($bUnit > 0) $officialBoardingDays += $bUnit;
                 }
             } elseif ($periodMode === 'PROBATION_ONLY') {
                 $probSlots += $slots;
-                if ($hasBoard) $probBoardingDays++;
+                if ($bUnit > 0) $probBoardingDays += $bUnit;
             } elseif ($periodMode === 'OFFICIAL_ONLY') {
                 $officialSlots += $slots;
-                if ($hasBoard) $officialBoardingDays++;
+                if ($bUnit > 0) $officialBoardingDays += $bUnit;
             }
         }
 
@@ -896,6 +1440,9 @@ class Payroll {
         $eveningSlots = round($eveningSlots, 2);
         $probSlots = round($probSlots, 2);
         $officialSlots = round($officialSlots, 2);
+        $boardingDays = round($boardingDays, 1);
+        $probBoardingDays = round($probBoardingDays, 1);
+        $officialBoardingDays = round($officialBoardingDays, 1);
 
         $morningPay = round($morningSlots * $morningRate);
         $eveningPay = round($eveningSlots * $eveningRate);
@@ -909,10 +1456,25 @@ class Payroll {
         if ($periodMode === 'SPLIT') {
             $probSlotPay = round($probSlots * $probCfg['probation_hourly_rate']);
             $officialSlotPay = round($officialSlots * $probCfg['official_hourly_rate']);
-            $probBoardingPay = round($probBoardingDays * $probCfg['probation_boarding_rate']);
-            $officialBoardingPay = round($officialBoardingDays * $probCfg['official_boarding_rate']);
             $salaryBySlots = $probSlotPay + $officialSlotPay;
-            $boardingPay = $probBoardingPay + $officialBoardingPay;
+
+            if ($boardingBaseSalary > 0 && $boardingStdDays > 0) {
+                $pBR = $effectiveBoardRate;
+                $oBR = $effectiveBoardRate;
+                $probBoardingPay = round(($boardingBaseSalary / $boardingStdDays) * $probBoardingDays);
+                if ($boardingDays > 0 && abs($boardingDays - $boardingStdDays) < 0.01) {
+                    $officialBoardingPay = max(0.0, $boardingBaseSalary - $probBoardingPay);
+                } else {
+                    $officialBoardingPay = round(($boardingBaseSalary / $boardingStdDays) * $officialBoardingDays);
+                }
+                $boardingPay = $probBoardingPay + $officialBoardingPay;
+            } else {
+                $pBR = (float)($probCfg['probation_boarding_rate'] ?: $effectiveBoardRate);
+                $oBR = (float)($probCfg['official_boarding_rate'] ?: $effectiveBoardRate);
+                $probBoardingPay = round($probBoardingDays * $pBR);
+                $officialBoardingPay = round($officialBoardingDays * $oBR);
+                $boardingPay = $probBoardingPay + $officialBoardingPay;
+            }
             $splitNote = self::buildProbationSplitNote([
                 'probation_slots' => $probSlots,
                 'official_slots' => $officialSlots,
@@ -920,19 +1482,39 @@ class Payroll {
                 'official_hourly_rate' => $probCfg['official_hourly_rate'],
                 'probation_boarding_days' => $probBoardingDays,
                 'official_boarding_days' => $officialBoardingDays,
-                'probation_boarding_rate' => $probCfg['probation_boarding_rate'],
-                'official_boarding_rate' => $probCfg['official_boarding_rate'],
+                'probation_boarding_rate' => $pBR,
+                'official_boarding_rate' => $oBR,
+                'probation_boarding_pay' => $probBoardingPay,
+                'official_boarding_pay' => $officialBoardingPay,
+                'boarding_base_salary' => $boardingBaseSalary,
+                'boarding_std_days' => $boardingStdDays,
                 'probation_period_label' => $probCfg['probation_period_label'],
                 'official_period_label' => $probCfg['official_period_label']
             ]);
         } elseif ($periodMode === 'PROBATION_ONLY') {
             $probSlotPay = round($totalSlots * $probCfg['probation_hourly_rate']);
-            $probBoardingPay = round($boardingDays * $probCfg['probation_boarding_rate']);
+            if ($boardingBaseSalary > 0 && $boardingStdDays > 0) {
+                $bCalc = self::computeBoardingPay($boardingDays, $boardingBaseSalary, $boardingStdDays, 0.0);
+                $effectiveBoardRate = $bCalc['effective_boarding_rate'];
+                $probBoardingPay = $bCalc['boarding_pay'];
+            } else {
+                $useBR = $overrideBoardRate > 0 ? $overrideBoardRate : (float)($probCfg['probation_boarding_rate'] ?: $effectiveBoardRate);
+                $effectiveBoardRate = $useBR;
+                $probBoardingPay = round($boardingDays * $useBR);
+            }
             $salaryBySlots = $probSlotPay;
             $boardingPay = $probBoardingPay;
         } elseif ($periodMode === 'OFFICIAL_ONLY') {
             $officialSlotPay = round($totalSlots * $probCfg['official_hourly_rate']);
-            $officialBoardingPay = round($boardingDays * $probCfg['official_boarding_rate']);
+            if ($boardingBaseSalary > 0 && $boardingStdDays > 0) {
+                $bCalc = self::computeBoardingPay($boardingDays, $boardingBaseSalary, $boardingStdDays, 0.0);
+                $effectiveBoardRate = $bCalc['effective_boarding_rate'];
+                $officialBoardingPay = $bCalc['boarding_pay'];
+            } else {
+                $useBR = $overrideBoardRate > 0 ? $overrideBoardRate : (float)($probCfg['official_boarding_rate'] ?: $effectiveBoardRate);
+                $effectiveBoardRate = $useBR;
+                $officialBoardingPay = round($boardingDays * $useBR);
+            }
             $salaryBySlots = $officialSlotPay;
             $boardingPay = $officialBoardingPay;
         } else {
@@ -941,8 +1523,13 @@ class Payroll {
             } else {
                 $salaryBySlots = round($totalSlots * $defaultRate);
             }
-            $boardRate = (float)($emp['boarding_allowance'] ?? $emp['emp_boarding_allowance'] ?? 0);
-            $boardingPay = round($boardingDays * $boardRate);
+            if ($boardingBaseSalary > 0 && $boardingStdDays > 0) {
+                $bCalc = self::computeBoardingPay($boardingDays, $boardingBaseSalary, $boardingStdDays, 0.0);
+                $effectiveBoardRate = $bCalc['effective_boarding_rate'];
+                $boardingPay = $bCalc['boarding_pay'];
+            } else {
+                $boardingPay = round($boardingDays * $effectiveBoardRate);
+            }
         }
 
         return [
@@ -956,6 +1543,8 @@ class Payroll {
             'salary_by_slots' => $salaryBySlots,
             'boarding_days' => $boardingDays,
             'boarding_pay' => $boardingPay,
+            'boarding_base_salary' => $boardingBaseSalary,
+            'boarding_std_days' => $boardingStdDays,
             'has_diff_rates' => $hasDiffRates,
             'period_mode' => $periodMode,
             'has_probation_split' => ($periodMode === 'SPLIT'),
@@ -968,7 +1557,7 @@ class Payroll {
             'probation_boarding_rate' => $probCfg['probation_boarding_rate'],
             'official_boarding_rate' => $probCfg['official_boarding_rate'],
             'effective_hourly_rate' => $probCfg['effective_hourly_rate'],
-            'effective_boarding_rate' => $probCfg['effective_boarding_rate'],
+            'effective_boarding_rate' => $effectiveBoardRate,
             'probation_slots' => $probSlots,
             'official_slots' => $officialSlots,
             'probation_slot_pay' => $probSlotPay,
@@ -985,24 +1574,28 @@ class Payroll {
 
     private function savePayrollRecord(array $d): void {
         $sql = "INSERT INTO monthly_payroll (
-            employee_id, month, year, total_days_x, substitute_days, total_ot_hours, ot_count,
+            employee_id, month, year, total_days_x, probation_days_x, official_days_x, substitute_days, total_ot_hours, ot_count, probation_ot_count, official_ot_count,
             total_slots, probation_slots, official_slots, morning_slots, evening_slots, total_boarding_days, probation_boarding_days, official_boarding_days, late_count, total_late_minutes,
-            standard_work_days, std_days_manual, base_salary, probation_salary, official_salary, probation_hourly_rate, official_hourly_rate, hourly_rate, morning_rate, evening_rate,
+            standard_work_days, std_days_manual, base_salary, probation_salary, official_salary, probation_hourly_rate, official_hourly_rate, hourly_rate, morning_rate, evening_rate, boarding_rate, boarding_base_salary, boarding_std_days,
             probation_boarding_rate, official_boarding_rate, probation_end_date,
             salary_by_days, substitute_pay, daily_salary_rate, salary_by_slots, ot_pay, boarding_pay,
             attendance_allowance, efficiency_bonus, lunch_allowance, travel_allowance, bonus, total_income, deductions, uniform_fee, custom_items, net_salary, note, director_review
         ) VALUES (
-            :employee_id, :month, :year, :total_days_x, :substitute_days, :total_ot_hours, :ot_count,
+            :employee_id, :month, :year, :total_days_x, :probation_days_x, :official_days_x, :substitute_days, :total_ot_hours, :ot_count, :probation_ot_count, :official_ot_count,
             :total_slots, :probation_slots, :official_slots, :morning_slots, :evening_slots, :total_boarding_days, :probation_boarding_days, :official_boarding_days, :late_count, :total_late_minutes,
-            :standard_work_days, :std_days_manual, :base_salary, :probation_salary, :official_salary, :probation_hourly_rate, :official_hourly_rate, :hourly_rate, :morning_rate, :evening_rate,
+            :standard_work_days, :std_days_manual, :base_salary, :probation_salary, :official_salary, :probation_hourly_rate, :official_hourly_rate, :hourly_rate, :morning_rate, :evening_rate, :boarding_rate, :boarding_base_salary, :boarding_std_days,
             :probation_boarding_rate, :official_boarding_rate, :probation_end_date,
             :salary_by_days, :substitute_pay, :daily_salary_rate, :salary_by_slots, :ot_pay, :boarding_pay,
             :attendance_allowance, :efficiency_bonus, :lunch_allowance, :travel_allowance, :bonus, :total_income, :deductions, :uniform_fee, :custom_items, :net_salary, :note, :director_review
         ) ON DUPLICATE KEY UPDATE
             total_days_x = VALUES(total_days_x),
+            probation_days_x = VALUES(probation_days_x),
+            official_days_x = VALUES(official_days_x),
             substitute_days = VALUES(substitute_days),
             total_ot_hours = VALUES(total_ot_hours),
             ot_count = VALUES(ot_count),
+            probation_ot_count = VALUES(probation_ot_count),
+            official_ot_count = VALUES(official_ot_count),
             total_slots = VALUES(total_slots),
             probation_slots = VALUES(probation_slots),
             official_slots = VALUES(official_slots),
@@ -1023,6 +1616,9 @@ class Payroll {
             hourly_rate = VALUES(hourly_rate),
             morning_rate = VALUES(morning_rate),
             evening_rate = VALUES(evening_rate),
+            boarding_rate = VALUES(boarding_rate),
+            boarding_base_salary = VALUES(boarding_base_salary),
+            boarding_std_days = VALUES(boarding_std_days),
             probation_boarding_rate = VALUES(probation_boarding_rate),
             official_boarding_rate = VALUES(official_boarding_rate),
             probation_end_date = VALUES(probation_end_date),
@@ -1051,9 +1647,13 @@ class Payroll {
             ':month' => $d['month'],
             ':year' => $d['year'],
             ':total_days_x' => $d['total_days_x'],
+            ':probation_days_x' => $d['probation_days_x'] ?? 0,
+            ':official_days_x' => $d['official_days_x'] ?? 0,
             ':substitute_days' => $d['substitute_days'] ?? 0,
             ':total_ot_hours' => $d['total_ot_hours'],
             ':ot_count' => $d['ot_count'],
+            ':probation_ot_count' => $d['probation_ot_count'] ?? 0,
+            ':official_ot_count' => $d['official_ot_count'] ?? 0,
             ':total_slots' => $d['total_slots'],
             ':probation_slots' => $d['probation_slots'] ?? 0,
             ':official_slots' => $d['official_slots'] ?? 0,
@@ -1074,6 +1674,9 @@ class Payroll {
             ':hourly_rate' => $d['hourly_rate'] ?? 0,
             ':morning_rate' => $d['morning_rate'] ?? 0,
             ':evening_rate' => $d['evening_rate'] ?? 0,
+            ':boarding_rate' => $d['boarding_rate'] ?? 0,
+            ':boarding_base_salary' => $d['boarding_base_salary'] ?? 0,
+            ':boarding_std_days' => $d['boarding_std_days'] ?? 0,
             ':probation_boarding_rate' => $d['probation_boarding_rate'] ?? 0,
             ':official_boarding_rate' => $d['official_boarding_rate'] ?? 0,
             ':probation_end_date' => !empty($d['probation_end_date']) ? $d['probation_end_date'] : null,
@@ -1233,7 +1836,199 @@ class Payroll {
     }
 
     /**
-     * Tự động đồng bộ và gắn chi tiết 2 bảng lương Thử việc / Chính thức cho giáo viên HOURLY (VD: Cô Vui tháng 11/2026)
+     * Tự động đồng bộ và gắn chi tiết 2 bảng lương Thử việc / Chính thức cho giáo viên LƯƠNG CỨNG (FIXED)
+     */
+    private function syncRowFixedProbationSplit(array &$r, int $month, int $year): void {
+        if (($r['salary_type'] ?? '') !== 'FIXED') {
+            return;
+        }
+        $customItems = self::parseCustomItems($r['custom_items'] ?? '[]');
+        $customSums = self::sumCustomItems($customItems);
+        $r['custom_items'] = $customItems;
+
+        $savedProbEnd = trim((string)($r['saved_probation_end_date'] ?? ''));
+        $empProbEnd = trim((string)($r['emp_probation_end_date'] ?? ''));
+        $preferProfile = ($savedProbEnd === '' || ($empProbEnd !== '' && $savedProbEnd !== $empProbEnd));
+
+        $probCfg = self::resolveFixedProbationConfig($r, [], $month, $year, $preferProfile);
+        $r['period_mode'] = $probCfg['period_mode'];
+        $r['has_probation_split'] = $probCfg['has_probation_split'];
+        $r['probation_end_date'] = $probCfg['probation_end_date'];
+        $r['official_start_date'] = $probCfg['official_start_date'];
+        $r['probation_period_label'] = $probCfg['probation_period_label'];
+        $r['official_period_label'] = $probCfg['official_period_label'];
+        $r['probation_salary'] = $probCfg['probation_salary'];
+        $r['official_salary'] = $probCfg['official_salary'];
+        $r['probation_ot_rate'] = $probCfg['probation_ot_rate'];
+        $r['official_ot_rate'] = $probCfg['official_ot_rate'];
+
+        if ($probCfg['period_mode'] === 'NONE') {
+            return;
+        }
+
+        $empId = (int)($r['employee_id'] ?? $r['id'] ?? 0);
+        $stdDays = (float)($r['standard_work_days'] ?? 0);
+        if ($stdDays <= 0) {
+            $stdDays = WorkDaysHelper::calculateForEmployee($r, $month, $year, 26.0);
+        }
+        $r['probation_daily_rate'] = $probCfg['probation_salary'] > 0 ? round($probCfg['probation_salary'] / $stdDays, 2) : 0.0;
+        $r['official_daily_rate'] = $probCfg['official_salary'] > 0 ? round($probCfg['official_salary'] / $stdDays, 2) : 0.0;
+
+        $savedProbDays = (float)($r['probation_days_x'] ?? 0);
+        $savedOffDays = (float)($r['official_days_x'] ?? 0);
+        $savedProbOt = (float)($r['probation_ot_count'] ?? 0);
+        $savedOffOt = (float)($r['official_ot_count'] ?? 0);
+        $isSyncedWithProbEnd = ($savedProbEnd !== '' && $savedProbEnd === $probCfg['probation_end_date']);
+        $hasSavedSplit = $isSyncedWithProbEnd
+            && ($probCfg['period_mode'] !== 'SPLIT' || $savedProbDays > 0 || $savedOffDays > 0 || $savedProbOt > 0 || $savedOffOt > 0);
+
+        if (!$hasSavedSplit && $empId > 0) {
+            $startDate = sprintf('%04d-%02d-01', $year, $month);
+            $daysInMonth = (int)date('t', strtotime($startDate));
+            $endDate = sprintf('%04d-%02d-%02d', $year, $month, $daysInMonth);
+            $attStmt = $this->db->prepare("SELECT * FROM daily_attendance WHERE employee_id = :emp_id AND work_date BETWEEN :start AND :end");
+            $attStmt->execute([':emp_id' => $empId, ':start' => $startDate, ':end' => $endDate]);
+            $attList = $attStmt->fetchAll();
+
+            $cfgStmt = $this->db->prepare("SELECT * FROM system_config WHERE branch_id = :bid LIMIT 1");
+            $cfgStmt->execute([':bid' => (int)($r['branch_id'] ?? 1)]);
+            $cfg = $cfgStmt->fetch() ?: ['lunch_allowance' => 25000, 'default_ot_rate' => 120000];
+
+            $isOnlineOrExempt = (($r['employee_code'] ?? '') === 'NV001')
+                             || ($empId === 25)
+                             || (stripos($r['full_name'] ?? '', 'Kiều Trân') !== false)
+                             || (stripos($r['position'] ?? '', 'online') !== false)
+                             || (stripos($r['emp_notes'] ?? '', 'online') !== false)
+                             || (stripos($r['emp_notes'] ?? '', 'khoán') !== false)
+                             || (stripos($r['emp_notes'] ?? '', 'không chấm') !== false);
+
+            $bd = self::calculateFixedWorkSplit($attList, $r, $cfg, $month, $year, $stdDays, $isOnlineOrExempt, $preferProfile);
+
+            $r['base_salary'] = $bd['effective_base_salary'];
+            $r['daily_salary_rate'] = $bd['daily_salary_rate'];
+            $r['total_days_x'] = $bd['total_days_x'];
+            $r['probation_days_x'] = $bd['probation_days_x'];
+            $r['official_days_x'] = $bd['official_days_x'];
+            $r['salary_by_days'] = $bd['salary_by_days'];
+            $r['probation_salary_by_days'] = $bd['probation_salary_by_days'];
+            $r['official_salary_by_days'] = $bd['official_salary_by_days'];
+            $r['ot_count'] = $bd['ot_count'];
+            $r['total_ot_hours'] = $bd['total_ot_hours'];
+            $r['probation_ot_count'] = $bd['probation_ot_count'];
+            $r['official_ot_count'] = $bd['official_ot_count'];
+            $r['ot_pay'] = $bd['ot_pay'];
+            $r['probation_ot_pay'] = $bd['probation_ot_pay'];
+            $r['official_ot_pay'] = $bd['official_ot_pay'];
+            $r['lunch_allowance'] = $bd['lunch_allowance'];
+            $r['probation_lunch_pay'] = $bd['probation_lunch_pay'];
+            $r['official_lunch_pay'] = $bd['official_lunch_pay'];
+            $r['probation_subtotal'] = $bd['probation_subtotal'];
+            $r['official_subtotal'] = $bd['official_subtotal'];
+
+            $uFee = ($month === 11) ? (float)($r['uniform_fee'] ?? 0) : 0.0;
+            $subPay = ($month === 11) ? (float)($r['substitute_pay'] ?? 0) : 0.0;
+            $totalIncome = $bd['salary_by_days']
+                         + $subPay
+                         + (float)($r['salary_by_slots'] ?? 0)
+                         + $bd['ot_pay']
+                         + (float)($r['boarding_pay'] ?? 0)
+                         + (float)($r['attendance_allowance'] ?? 0)
+                         + (float)($r['efficiency_bonus'] ?? 0)
+                         + $bd['lunch_allowance']
+                         + (float)($r['travel_allowance'] ?? 0)
+                         + (float)($r['bonus'] ?? 0)
+                         + $uFee
+                         + $customSums['add'];
+            $netSalary = max(0, $totalIncome - (float)($r['deductions'] ?? 0) - $customSums['deduct']);
+            $r['total_income'] = $totalIncome;
+            $r['net_salary'] = $netSalary;
+
+            if ($bd['has_probation_split']) {
+                if (empty($r['note']) || stripos($r['note'], '[2 bảng lương]') !== false || stripos($r['note'], 'thử việc') !== false) {
+                    $r['note'] = $bd['split_note'];
+                }
+                if (empty($r['director_review']) || stripos($r['director_review'], '[2 bảng lương]') !== false || stripos($r['director_review'], 'thử việc') !== false) {
+                    $r['director_review'] = $bd['split_note'];
+                }
+            }
+
+            try {
+                $upd = $this->db->prepare("
+                    UPDATE monthly_payroll SET
+                        base_salary = :base_sal,
+                        probation_salary = :p_sal,
+                        official_salary = :o_sal,
+                        probation_end_date = :p_end,
+                        daily_salary_rate = :d_rate,
+                        total_days_x = :days_x,
+                        probation_days_x = :p_days,
+                        official_days_x = :o_days,
+                        salary_by_days = :sal_days,
+                        ot_count = :ot_cnt,
+                        total_ot_hours = :ot_h,
+                        probation_ot_count = :p_ot,
+                        official_ot_count = :o_ot,
+                        ot_pay = :ot_pay,
+                        lunch_allowance = :lunch,
+                        total_income = :ti,
+                        net_salary = :ns,
+                        note = :note,
+                        director_review = :rev
+                    WHERE employee_id = :eid AND month = :m AND year = :y
+                ");
+                $upd->execute([
+                    ':base_sal' => $r['base_salary'],
+                    ':p_sal' => $r['probation_salary'],
+                    ':o_sal' => $r['official_salary'],
+                    ':p_end' => $probCfg['probation_end_date'],
+                    ':d_rate' => $r['daily_salary_rate'],
+                    ':days_x' => $r['total_days_x'],
+                    ':p_days' => $r['probation_days_x'],
+                    ':o_days' => $r['official_days_x'],
+                    ':sal_days' => $r['salary_by_days'],
+                    ':ot_cnt' => $r['ot_count'],
+                    ':ot_h' => $r['total_ot_hours'],
+                    ':p_ot' => $r['probation_ot_count'],
+                    ':o_ot' => $r['official_ot_count'],
+                    ':ot_pay' => $r['ot_pay'],
+                    ':lunch' => $r['lunch_allowance'],
+                    ':ti' => $totalIncome,
+                    ':ns' => $netSalary,
+                    ':note' => $r['note'],
+                    ':rev' => $r['director_review'],
+                    ':eid' => $empId,
+                    ':m' => $month,
+                    ':y' => $year
+                ]);
+            } catch (Throwable $e) {}
+        } elseif ($probCfg['period_mode'] === 'SPLIT') {
+            $pSalPay = round(($probCfg['probation_salary'] / $stdDays) * $savedProbDays);
+            $oSalPay = round(($probCfg['official_salary'] / $stdDays) * $savedOffDays);
+            $pOtPay = round($savedProbOt * $probCfg['probation_ot_rate']);
+            $oOtPay = round($savedOffOt * $probCfg['official_ot_rate']);
+            $isTanNhut = ((int)($r['branch_id'] ?? 0) === 2);
+            $hasLunch = !$isTanNhut && (!isset($r['has_lunch_allowance']) || (int)$r['has_lunch_allowance'] === 1);
+            $lunchRate = 25000.0;
+            $pLunch = $hasLunch ? round($savedProbDays * $lunchRate) : 0.0;
+            $oLunch = $hasLunch ? round($savedOffDays * $lunchRate) : 0.0;
+
+            $r['probation_days_x'] = round($savedProbDays, 1);
+            $r['official_days_x'] = round($savedOffDays, 1);
+            $r['probation_ot_count'] = round($savedProbOt, 2);
+            $r['official_ot_count'] = round($savedOffOt, 2);
+            $r['probation_salary_by_days'] = $pSalPay;
+            $r['official_salary_by_days'] = $oSalPay;
+            $r['probation_ot_pay'] = $pOtPay;
+            $r['official_ot_pay'] = $oOtPay;
+            $r['probation_lunch_pay'] = $pLunch;
+            $r['official_lunch_pay'] = $oLunch;
+            $r['probation_subtotal'] = $pSalPay + $pOtPay + $pLunch;
+            $r['official_subtotal'] = $oSalPay + $oOtPay + $oLunch;
+        }
+    }
+
+    /**
+     * Tự động đồng bộ và gắn chi tiết 2 bảng lương Thử việc / Chính thức cho giáo viên HOURLY (VD: Cô Kim Hương, Cô Vui...)
      */
     private function syncRowHourlyProbationSplit(array &$r, int $month, int $year): void {
         if (($r['salary_type'] ?? '') !== 'HOURLY') {
@@ -1244,7 +2039,22 @@ class Payroll {
         $r['custom_items'] = $customItems;
 
         $savedMonthlyRate = (float)($r['saved_hourly_rate'] ?? 0);
-        $probCfg = self::resolveHourlyProbationConfig($r, [], $month, $year);
+        $savedMonthlyBoardRate = (float)($r['saved_boarding_rate'] ?? 0);
+        $savedBoardBase = (float)($r['saved_boarding_base_salary'] ?? 0);
+        $empBoardBase = (float)($r['emp_boarding_base_salary'] ?? 0);
+        $boardingBaseSalary = $savedBoardBase > 0 ? $savedBoardBase : $empBoardBase;
+        $savedBoardStd = (float)($r['boarding_std_days'] ?? 0);
+        $boardingStdDays = $boardingBaseSalary > 0
+            ? self::resolveBoardingStdDays($r, $month, $year, $savedBoardStd)
+            : 0.0;
+        $r['boarding_base_salary'] = $boardingBaseSalary;
+        $r['boarding_std_days'] = $boardingStdDays;
+
+        $savedProbEnd = trim((string)($r['saved_probation_end_date'] ?? ''));
+        $empProbEnd = trim((string)($r['emp_probation_end_date'] ?? ''));
+        $preferProfile = ($savedProbEnd === '' || ($empProbEnd !== '' && $savedProbEnd !== $empProbEnd));
+
+        $probCfg = self::resolveHourlyProbationConfig($r, [], $month, $year, $preferProfile);
         $r['period_mode'] = $probCfg['period_mode'];
         $r['has_probation_split'] = $probCfg['has_probation_split'];
         $r['probation_end_date'] = $probCfg['probation_end_date'];
@@ -1255,34 +2065,60 @@ class Payroll {
         $r['official_hourly_rate'] = $probCfg['official_hourly_rate'];
         $r['probation_boarding_rate'] = $probCfg['probation_boarding_rate'];
         $r['official_boarding_rate'] = $probCfg['official_boarding_rate'];
-        $r['effective_hourly_rate'] = $savedMonthlyRate > 0 ? $savedMonthlyRate : $probCfg['effective_hourly_rate'];
-        $r['effective_boarding_rate'] = $probCfg['effective_boarding_rate'];
+        $r['effective_boarding_rate'] = ($boardingBaseSalary > 0 && $boardingStdDays > 0)
+            ? round($boardingBaseSalary / $boardingStdDays, 2)
+            : ($savedMonthlyBoardRate > 0 ? $savedMonthlyBoardRate : $probCfg['effective_boarding_rate']);
 
-        if ($probCfg['period_mode'] === 'OFFICIAL_ONLY') {
-            $r['hourly_rate'] = $savedMonthlyRate > 0 ? $savedMonthlyRate : $probCfg['official_hourly_rate'];
-            $r['boarding_allowance'] = $probCfg['official_boarding_rate'];
-        } elseif ($probCfg['period_mode'] === 'PROBATION_ONLY') {
-            $r['hourly_rate'] = $savedMonthlyRate > 0 ? $savedMonthlyRate : $probCfg['probation_hourly_rate'];
-            $r['boarding_allowance'] = $probCfg['probation_boarding_rate'];
-        } elseif ($savedMonthlyRate > 0) {
-            $r['hourly_rate'] = $savedMonthlyRate;
-        }
+        $isSyncedWithProbEnd = ($savedProbEnd !== '' && $savedProbEnd === $probCfg['probation_end_date']);
 
-        if ($probCfg['period_mode'] !== 'SPLIT') {
+        if ($probCfg['period_mode'] === 'NONE') {
+            $r['effective_hourly_rate'] = $savedMonthlyRate > 0 ? $savedMonthlyRate : $probCfg['effective_hourly_rate'];
+            if ($savedMonthlyRate > 0) {
+                $r['hourly_rate'] = $savedMonthlyRate;
+            }
+            if ($boardingBaseSalary > 0 && $boardingStdDays > 0) {
+                $r['boarding_rate'] = $r['effective_boarding_rate'];
+            } elseif ($savedMonthlyBoardRate > 0) {
+                $r['boarding_rate'] = $savedMonthlyBoardRate;
+            }
             return;
         }
 
+        if ($probCfg['period_mode'] === 'OFFICIAL_ONLY') {
+            $useRate = ($isSyncedWithProbEnd && $savedMonthlyRate > 0) ? $savedMonthlyRate : $probCfg['official_hourly_rate'];
+            $useBoardRate = ($boardingBaseSalary > 0 && $boardingStdDays > 0)
+                ? round($boardingBaseSalary / $boardingStdDays, 2)
+                : ($savedMonthlyBoardRate > 0 ? $savedMonthlyBoardRate : $probCfg['official_boarding_rate']);
+            $r['effective_hourly_rate'] = $useRate;
+            $r['hourly_rate'] = $useRate;
+            $r['effective_boarding_rate'] = $useBoardRate;
+            $r['boarding_rate'] = $useBoardRate;
+            $r['boarding_allowance'] = $useBoardRate;
+        } elseif ($probCfg['period_mode'] === 'PROBATION_ONLY') {
+            $useRate = ($isSyncedWithProbEnd && $savedMonthlyRate > 0) ? $savedMonthlyRate : $probCfg['probation_hourly_rate'];
+            $useBoardRate = ($boardingBaseSalary > 0 && $boardingStdDays > 0)
+                ? round($boardingBaseSalary / $boardingStdDays, 2)
+                : ($savedMonthlyBoardRate > 0 ? $savedMonthlyBoardRate : $probCfg['probation_boarding_rate']);
+            $r['effective_hourly_rate'] = $useRate;
+            $r['hourly_rate'] = $useRate;
+            $r['effective_boarding_rate'] = $useBoardRate;
+            $r['boarding_rate'] = $useBoardRate;
+            $r['boarding_allowance'] = $useBoardRate;
+        } else {
+            $r['effective_hourly_rate'] = $probCfg['effective_hourly_rate'];
+            $r['hourly_rate'] = $probCfg['effective_hourly_rate'];
+        }
+
         $empId = (int)($r['employee_id'] ?? $r['id'] ?? 0);
-        $savedProbEnd = trim((string)($r['saved_probation_end_date'] ?? ''));
         $savedProbSlots = (float)($r['probation_slots'] ?? 0);
         $savedOffSlots = (float)($r['official_slots'] ?? 0);
-        $savedProbBoard = (int)($r['probation_boarding_days'] ?? 0);
-        $savedOffBoard = (int)($r['official_boarding_days'] ?? 0);
-        $hasSavedSplit = ($savedProbEnd === $probCfg['probation_end_date'])
-                      && ($savedProbSlots > 0 || $savedOffSlots > 0 || $savedProbBoard > 0 || $savedOffBoard > 0);
+        $savedProbBoard = round((float)($r['probation_boarding_days'] ?? 0), 1);
+        $savedOffBoard = round((float)($r['official_boarding_days'] ?? 0), 1);
+        $hasSavedSplit = $isSyncedWithProbEnd
+            && ($probCfg['period_mode'] !== 'SPLIT' || $savedProbSlots > 0 || $savedOffSlots > 0 || $savedProbBoard > 0 || $savedOffBoard > 0);
 
         if (!$hasSavedSplit && $empId > 0) {
-            // Bản ghi cũ chưa tách 2 giai đoạn -> tự động tính tách theo ngày từ daily_attendance và lưu đồng bộ
+            // Bản ghi cũ chưa đồng bộ theo ngày kết thúc thử việc mới -> tự động tính từ daily_attendance và lưu đồng bộ
             $startDate = sprintf('%04d-%02d-01', $year, $month);
             $daysInMonth = (int)date('t', strtotime($startDate));
             $endDate = sprintf('%04d-%02d-%02d', $year, $month, $daysInMonth);
@@ -1290,7 +2126,16 @@ class Payroll {
             $attStmt->execute([':emp_id' => $empId, ':start' => $startDate, ':end' => $endDate]);
             $attList = $attStmt->fetchAll();
 
-            $bd = self::calculateHourlySlots($attList, $r, [], $month, $year);
+            $empForCalc = $r;
+            if ($preferProfile) {
+                $empForCalc['probation_hourly_rate'] = $probCfg['probation_hourly_rate'];
+                $empForCalc['official_hourly_rate'] = $probCfg['official_hourly_rate'];
+                $empForCalc['probation_boarding_rate'] = $probCfg['probation_boarding_rate'];
+                $empForCalc['official_boarding_rate'] = $probCfg['official_boarding_rate'];
+                $empForCalc['probation_end_date'] = $probCfg['probation_end_date'];
+            }
+
+            $bd = self::calculateHourlySlots($attList, $empForCalc, [], $month, $year);
             $r['probation_slots'] = $bd['probation_slots'];
             $r['official_slots'] = $bd['official_slots'];
             $r['probation_boarding_days'] = $bd['probation_boarding_days'];
@@ -1305,6 +2150,12 @@ class Payroll {
             $r['official_boarding_pay'] = $bd['official_boarding_pay'];
             $r['probation_subtotal'] = $bd['probation_subtotal'];
             $r['official_subtotal'] = $bd['official_subtotal'];
+            $r['hourly_rate'] = $bd['effective_hourly_rate'];
+            $r['effective_hourly_rate'] = $bd['effective_hourly_rate'];
+            $r['effective_boarding_rate'] = $bd['effective_boarding_rate'];
+            $r['boarding_rate'] = $bd['effective_boarding_rate'];
+            $r['boarding_base_salary'] = $bd['boarding_base_salary'];
+            $r['boarding_std_days'] = $bd['boarding_std_days'];
 
             $totalIncome = $bd['salary_by_slots']
                          + $bd['boarding_pay']
@@ -1317,11 +2168,13 @@ class Payroll {
             $r['total_income'] = $totalIncome;
             $r['net_salary'] = $netSalary;
 
-            if (empty($r['note']) || stripos($r['note'], '[2 bảng lương]') !== false || stripos($r['note'], '9.67 ca') !== false) {
-                $r['note'] = $bd['split_note'];
-            }
-            if (empty($r['director_review']) || stripos($r['director_review'], '[2 bảng lương]') !== false || stripos($r['director_review'], '9.67 ca') !== false) {
-                $r['director_review'] = $bd['split_note'];
+            if ($bd['has_probation_split']) {
+                if (empty($r['note']) || stripos($r['note'], '[2 bảng lương]') !== false || stripos($r['note'], 'thử việc') !== false || stripos($r['note'], '9.67 ca') !== false) {
+                    $r['note'] = $bd['split_note'];
+                }
+                if (empty($r['director_review']) || stripos($r['director_review'], '[2 bảng lương]') !== false || stripos($r['director_review'], 'thử việc') !== false || stripos($r['director_review'], '9.67 ca') !== false) {
+                    $r['director_review'] = $bd['split_note'];
+                }
             }
 
             try {
@@ -1333,6 +2186,10 @@ class Payroll {
                         total_boarding_days = :b_days,
                         probation_boarding_days = :p_bdays,
                         official_boarding_days = :o_bdays,
+                        hourly_rate = :hr,
+                        boarding_rate = :br,
+                        boarding_base_salary = :b_base,
+                        boarding_std_days = :b_std,
                         probation_hourly_rate = :p_hr,
                         official_hourly_rate = :o_hr,
                         probation_boarding_rate = :p_br,
@@ -1353,6 +2210,10 @@ class Payroll {
                     ':b_days' => $r['total_boarding_days'],
                     ':p_bdays' => $r['probation_boarding_days'],
                     ':o_bdays' => $r['official_boarding_days'],
+                    ':hr' => $r['hourly_rate'],
+                    ':br' => $r['boarding_rate'],
+                    ':b_base' => $r['boarding_base_salary'],
+                    ':b_std' => $r['boarding_std_days'],
                     ':p_hr' => $r['probation_hourly_rate'],
                     ':o_hr' => $r['official_hourly_rate'],
                     ':p_br' => $r['probation_boarding_rate'],
@@ -1369,7 +2230,7 @@ class Payroll {
                     ':y' => $year
                 ]);
             } catch (Throwable $e) {}
-        } else {
+        } elseif ($probCfg['period_mode'] === 'SPLIT') {
             // Đã có dữ liệu tách lưu trong CSDL -> tính các trường subtotal để hiển thị
             $pRate = (float)$r['probation_hourly_rate'];
             $oRate = (float)$r['official_hourly_rate'];
@@ -1378,8 +2239,16 @@ class Payroll {
 
             $pSlotPay = round($savedProbSlots * $pRate);
             $oSlotPay = round($savedOffSlots * $oRate);
-            $pBoardPay = round($savedProbBoard * $pBRate);
-            $oBoardPay = round($savedOffBoard * $oBRate);
+            if ($boardingBaseSalary > 0 && $boardingStdDays > 0) {
+                $pBoardPay = round(($boardingBaseSalary / $boardingStdDays) * $savedProbBoard);
+                $totBoardSaved = round($savedProbBoard + $savedOffBoard, 1);
+                $oBoardPay = ($totBoardSaved > 0 && abs($totBoardSaved - $boardingStdDays) < 0.01)
+                    ? max(0.0, $boardingBaseSalary - $pBoardPay)
+                    : round(($boardingBaseSalary / $boardingStdDays) * $savedOffBoard);
+            } else {
+                $pBoardPay = round($savedProbBoard * $pBRate);
+                $oBoardPay = round($savedOffBoard * $oBRate);
+            }
 
             $r['probation_slots'] = round($savedProbSlots, 2);
             $r['official_slots'] = round($savedOffSlots, 2);
@@ -1408,15 +2277,19 @@ class Payroll {
         $hasSavedE = array_key_exists('evening_slots', $r) && $r['evening_slots'] !== null && $r['evening_slots'] !== '';
         $savedMRate = (float)($r['morning_rate'] ?? 0);
         $savedERate = (float)($r['evening_rate'] ?? 0);
+        $empMRate = (float)($r['emp_morning_rate'] ?? 0);
+        $empERate = (float)($r['emp_evening_rate'] ?? 0);
+        $useMRate = $savedMRate > 0 ? $savedMRate : $empMRate;
+        $useERate = $savedERate > 0 ? $savedERate : $empERate;
 
-        $hasDiffRates = $isCoNgoc || $hasSavedM || $hasSavedE || ($savedMRate > 0 && $savedERate > 0);
+        $hasDiffRates = $isCoNgoc || $hasSavedM || $hasSavedE || ($useMRate > 0 && $useERate > 0 && abs($useMRate - $useERate) > 0.01);
         if (!$hasDiffRates) {
             $r['has_diff_rates'] = false;
             return;
         }
 
-        $mRate = $savedMRate > 0 ? $savedMRate : 120000.0;
-        $eRate = $savedERate > 0 ? $savedERate : 100000.0;
+        $mRate = $useMRate > 0 ? $useMRate : 120000.0;
+        $eRate = $useERate > 0 ? $useERate : 100000.0;
 
         if ($hasSavedM || $hasSavedE) {
             $mSlots = round((float)($r['morning_slots'] ?? 0), 2);
@@ -1466,20 +2339,35 @@ class Payroll {
         }
         $sql = "SELECT p.*, e.branch_id, e.employee_code, e.full_name, e.position, e.salary_type,
                        e.has_hourly_work,
+                       e.has_extended_shifts,
                        e.start_date,
                        p.probation_end_date AS saved_probation_end_date,
                        COALESCE(p.probation_end_date, e.probation_end_date) AS probation_end_date,
                        e.probation_end_date AS emp_probation_end_date,
                        e.base_salary AS emp_base_salary,
                        COALESCE(NULLIF(p.base_salary, 0), e.base_salary, 0) AS base_salary,
-                       COALESCE(p.probation_salary, e.probation_salary, 0) AS probation_salary,
-                       COALESCE(p.official_salary, e.official_salary, e.base_salary, 0) AS official_salary,
+                       e.probation_salary AS emp_probation_salary,
+                       e.official_salary AS emp_official_salary,
+                       COALESCE(NULLIF(p.probation_salary, 0), e.probation_salary, 0) AS probation_salary,
+                       COALESCE(NULLIF(p.official_salary, 0), e.official_salary, e.base_salary, 0) AS official_salary,
+                       e.probation_hourly_rate AS emp_probation_hourly_rate,
+                       e.official_hourly_rate AS emp_official_hourly_rate,
                        COALESCE(NULLIF(p.probation_hourly_rate, 0), e.probation_hourly_rate, 0) AS probation_hourly_rate,
                        COALESCE(NULLIF(p.official_hourly_rate, 0), e.official_hourly_rate, e.hourly_rate, 0) AS official_hourly_rate,
+                       e.probation_boarding_rate AS emp_probation_boarding_rate,
+                       e.official_boarding_rate AS emp_official_boarding_rate,
                        COALESCE(NULLIF(p.probation_boarding_rate, 0), e.probation_boarding_rate, e.boarding_allowance, 0) AS probation_boarding_rate,
                        COALESCE(NULLIF(p.official_boarding_rate, 0), e.official_boarding_rate, e.boarding_allowance, 0) AS official_boarding_rate,
+                       p.boarding_rate AS saved_boarding_rate,
+                       COALESCE(NULLIF(p.boarding_rate, 0), e.boarding_allowance, 0) AS boarding_rate,
+                       p.boarding_base_salary AS saved_boarding_base_salary,
+                       COALESCE(NULLIF(p.boarding_base_salary, 0), e.boarding_base_salary, 0) AS boarding_base_salary,
+                       e.boarding_base_salary AS emp_boarding_base_salary,
+                       p.boarding_std_days AS boarding_std_days,
                        e.boarding_allowance AS boarding_allowance,
                        e.boarding_allowance AS emp_boarding_allowance,
+                       e.morning_rate AS emp_morning_rate,
+                       e.evening_rate AS emp_evening_rate,
                        e.notes AS emp_notes,
                        COALESCE(p.efficiency_bonus, 0) AS efficiency_bonus,
                        p.hourly_rate AS saved_hourly_rate,
@@ -1511,6 +2399,7 @@ class Payroll {
         $rows = $stmt->fetchAll();
         foreach ($rows as &$r) {
             $this->syncRowAutoStdDays($r, $month, $year);
+            $this->syncRowFixedProbationSplit($r, $month, $year);
             $this->syncRowHourlyProbationSplit($r, $month, $year);
             $this->syncRowHourlyDiffRates($r, $month, $year);
         }
@@ -1553,7 +2442,16 @@ class Payroll {
         $lunchRate = (float)($config['lunch_allowance'] ?: 25000);
 
         if ($salaryType === 'FIXED') {
-            $baseSalary = isset($d['base_salary']) ? (float)$d['base_salary'] : (float)$emp['base_salary'];
+            $probCfg = self::resolveFixedProbationConfig($emp, $config, $month, $year);
+            $probSalary = isset($d['probation_salary']) && (float)$d['probation_salary'] > 0
+                ? (float)$d['probation_salary']
+                : (float)$probCfg['probation_salary'];
+            $offSalary = isset($d['official_salary']) && (float)$d['official_salary'] > 0
+                ? (float)$d['official_salary']
+                : (float)($probCfg['official_salary'] ?: ($d['base_salary'] ?? $emp['base_salary']));
+            $probEndDate = !empty($d['probation_end_date']) ? $d['probation_end_date'] : $probCfg['probation_end_date'];
+
+            $baseSalary = isset($d['base_salary']) ? (float)$d['base_salary'] : (float)$probCfg['effective_base_salary'];
             $autoStdDays = WorkDaysHelper::calculateForEmployee($emp, $month, $year, $branchStdDays);
             $empStdDays = (isset($d['standard_work_days']) && (float)$d['standard_work_days'] > 0)
                 ? (float)$d['standard_work_days']
@@ -1562,18 +2460,58 @@ class Payroll {
             $stdDaysManual = (abs($empStdDays - $autoStdDays) > 0.01) ? 1 : 0;
 
             $dailySalaryRate = round($baseSalary / $empStdDays, 2);
-            $totalDaysX = isset($d['total_days_x']) ? (float)$d['total_days_x'] : 0.0;
-            $otHours = isset($d['total_ot_hours']) ? (float)$d['total_ot_hours'] : 0.0;
-            $otPay = isset($d['ot_pay']) ? (float)$d['ot_pay'] : 0.0;
+            $hasFixedSplitPayload = array_key_exists('probation_days_x', $d)
+                                 || array_key_exists('official_days_x', $d)
+                                 || array_key_exists('probation_ot_count', $d)
+                                 || array_key_exists('official_ot_count', $d);
+
+            $probDaysX = 0.0;
+            $offDaysX = 0.0;
+            $probOtCount = 0.0;
+            $offOtCount = 0.0;
+
+            if ($probCfg['has_probation_split'] && $hasFixedSplitPayload) {
+                $probDaysX = max(0.0, round((float)($d['probation_days_x'] ?? 0), 1));
+                $offDaysX = max(0.0, round((float)($d['official_days_x'] ?? 0), 1));
+                $probOtCount = max(0.0, round((float)($d['probation_ot_count'] ?? 0), 2));
+                $offOtCount = max(0.0, round((float)($d['official_ot_count'] ?? 0), 2));
+
+                $totalDaysX = round($probDaysX + $offDaysX, 1);
+                $otCount = round($probOtCount + $offOtCount, 2);
+                $otHours = round($otCount * 1.5, 2);
+
+                $calcSalByDays = round(($probSalary / $empStdDays) * $probDaysX) + round(($offSalary / $empStdDays) * $offDaysX);
+                $salaryByDays = (isset($d['salary_by_days']) && (float)$d['salary_by_days'] > 0 && abs((float)$d['salary_by_days'] - $calcSalByDays) > 1)
+                    ? (float)$d['salary_by_days']
+                    : $calcSalByDays;
+
+                $calcOtPay = round($probOtCount * $probCfg['probation_ot_rate']) + round($offOtCount * $probCfg['official_ot_rate']);
+                $otPay = (isset($d['ot_pay']) && abs((float)$d['ot_pay'] - $calcOtPay) > 1)
+                    ? (float)$d['ot_pay']
+                    : $calcOtPay;
+            } else {
+                $totalDaysX = isset($d['total_days_x']) ? (float)$d['total_days_x'] : 0.0;
+                $otHours = isset($d['total_ot_hours']) ? (float)$d['total_ot_hours'] : 0.0;
+                $otCount = isset($d['ot_count']) ? (float)$d['ot_count'] : ($otHours > 0 ? round($otHours / 1.5, 1) : 0);
+                $otPay = isset($d['ot_pay']) ? (float)$d['ot_pay'] : 0.0;
+                $salaryByDays = isset($d['salary_by_days'])
+                    ? (float)$d['salary_by_days']
+                    : (($totalDaysX == $empStdDays) ? $baseSalary : round($dailySalaryRate * $totalDaysX));
+                if ($probCfg['period_mode'] === 'PROBATION_ONLY') {
+                    $probDaysX = $totalDaysX;
+                    $probOtCount = $otCount;
+                } elseif ($probCfg['period_mode'] === 'OFFICIAL_ONLY') {
+                    $offDaysX = $totalDaysX;
+                    $offOtCount = $otCount;
+                }
+            }
+
             $boardPay = isset($d['boarding_pay']) ? (float)$d['boarding_pay'] : 0.0;
             // Chuyên cần nhận từ form sửa/đánh giá cuối tháng; nếu không truyền -> giữ 0.0
             $attAllowance = isset($d['attendance_allowance']) ? (float)$d['attendance_allowance'] : 0.0;
             $travelAllowance = isset($d['travel_allowance']) ? (float)$d['travel_allowance'] : (float)($emp['travel_allowance'] ?? 0);
             $effBonus = isset($d['efficiency_bonus']) ? (float)$d['efficiency_bonus'] : 0.0;
 
-            $salaryByDays = isset($d['salary_by_days']) 
-                ? (float)$d['salary_by_days'] 
-                : (($totalDaysX == $empStdDays) ? $baseSalary : round($dailySalaryRate * $totalDaysX));
             $isTanNhut = ((int)($emp['branch_id'] ?? 0) === 2);
             $hasLunch = !$isTanNhut && (!isset($emp['has_lunch_allowance']) || (int)$emp['has_lunch_allowance'] === 1);
             $lunchPay = $isTanNhut ? 0.0 : (isset($d['lunch_allowance']) ? (float)$d['lunch_allowance'] : ($hasLunch ? round($totalDaysX * $lunchRate) : 0));
@@ -1614,9 +2552,13 @@ class Payroll {
                 'month' => $month,
                 'year' => $year,
                 'total_days_x' => $totalDaysX,
+                'probation_days_x' => $probDaysX,
+                'official_days_x' => $offDaysX,
                 'substitute_days' => $substituteDays,
                 'total_ot_hours' => $otHours,
-                'ot_count' => isset($d['ot_count']) ? (float)$d['ot_count'] : ($otHours > 0 ? round($otHours / 1.5, 1) : 0),
+                'ot_count' => $otCount,
+                'probation_ot_count' => $probOtCount,
+                'official_ot_count' => $offOtCount,
                 'total_slots' => $totalSlots,
                 'total_boarding_days' => 0,
                 'late_count' => isset($d['late_count']) ? (int)$d['late_count'] : 0,
@@ -1624,10 +2566,11 @@ class Payroll {
                 'standard_work_days' => $empStdDays,
                 'std_days_manual' => $stdDaysManual,
                 'base_salary' => $baseSalary,
-                'probation_salary' => isset($d['probation_salary']) ? (float)$d['probation_salary'] : (float)($emp['probation_salary'] ?? 0),
-                'official_salary' => isset($d['official_salary']) ? (float)$d['official_salary'] : (float)($emp['official_salary'] ?? $baseSalary),
+                'probation_salary' => $probSalary,
+                'official_salary' => $offSalary,
                 'probation_hourly_rate' => isset($d['probation_hourly_rate']) ? (float)$d['probation_hourly_rate'] : (float)($emp['probation_hourly_rate'] ?? 0),
                 'official_hourly_rate' => isset($d['official_hourly_rate']) ? (float)$d['official_hourly_rate'] : (float)($emp['official_hourly_rate'] ?? 0),
+                'probation_end_date' => $probEndDate,
                 'hourly_rate' => $hourlyRate,
                 'salary_by_days' => $salaryByDays,
                 'substitute_pay' => $substitutePay,
@@ -1679,13 +2622,28 @@ class Payroll {
 
             $probSlots = 0.0;
             $offSlots = 0.0;
-            $probBoardDays = 0;
-            $offBoardDays = 0;
+            $probBoardDays = 0.0;
+            $offBoardDays = 0.0;
             $morningSlots = null;
             $eveningSlots = null;
             $morningRate = 0.0;
             $eveningRate = 0.0;
             $hourlyRate = 0.0;
+            $boardingBaseSalary = array_key_exists('boarding_base_salary', $d) && $d['boarding_base_salary'] !== null && $d['boarding_base_salary'] !== ''
+                ? max(0.0, round((float)$d['boarding_base_salary']))
+                : max(0.0, round((float)($emp['boarding_base_salary'] ?? 0)));
+            $boardingStdDays = 0.0;
+            if ($boardingBaseSalary > 0) {
+                $explicitBoardStd = isset($d['boarding_std_days']) && (float)$d['boarding_std_days'] > 0
+                    ? (float)$d['boarding_std_days']
+                    : 0.0;
+                $boardingStdDays = self::resolveBoardingStdDays($emp, $month, $year, $explicitBoardStd, $branchStdDays);
+                $boardingRate = round($boardingBaseSalary / $boardingStdDays, 2);
+            } else {
+                $boardingRate = isset($d['boarding_rate']) && (float)$d['boarding_rate'] > 0
+                    ? (float)$d['boarding_rate']
+                    : (float)($probCfg['effective_boarding_rate'] ?: ($emp['boarding_allowance'] ?? 0));
+            }
 
             if ($hasDiffPayload) {
                 $morningSlots = round((float)str_replace(',', '.', (string)($d['morning_slots'] ?? '0')), 2);
@@ -1698,23 +2656,27 @@ class Payroll {
                     ? (float)$d['salary_by_slots']
                     : $calcSlotPay;
                 $hourlyRate = $eveningRate;
-                $boardingDays = isset($d['total_boarding_days']) ? (int)$d['total_boarding_days'] : 0;
-                $boardingPay = isset($d['boarding_pay']) ? (float)$d['boarding_pay'] : 0.0;
+                $boardingDays = isset($d['total_boarding_days']) ? max(0.0, round((float)str_replace(',', '.', (string)$d['total_boarding_days']), 1)) : 0.0;
+                $defaultBPay = self::computeBoardingPay($boardingDays, $boardingBaseSalary, $boardingStdDays, $boardingRate)['boarding_pay'];
+                $boardingPay = isset($d['boarding_pay']) && $d['boarding_pay'] !== '' ? (float)$d['boarding_pay'] : $defaultBPay;
             } elseif ($probCfg['has_probation_split'] && $hasSplitPayload) {
                 $probSlots = round((float)str_replace(',', '.', (string)($d['probation_slots'] ?? '0')), 2);
                 $offSlots = round((float)str_replace(',', '.', (string)($d['official_slots'] ?? '0')), 2);
-                $probBoardDays = max(0, (int)($d['probation_boarding_days'] ?? 0));
-                $offBoardDays = max(0, (int)($d['official_boarding_days'] ?? 0));
+                $probBoardDays = max(0.0, round((float)str_replace(',', '.', (string)($d['probation_boarding_days'] ?? '0')), 1));
+                $offBoardDays = max(0.0, round((float)str_replace(',', '.', (string)($d['official_boarding_days'] ?? '0')), 1));
 
                 $totalSlots = round($probSlots + $offSlots, 2);
-                $boardingDays = $probBoardDays + $offBoardDays;
+                $boardingDays = round($probBoardDays + $offBoardDays, 1);
                 $hourlyRate = $offHourlyRate;
                 $salaryBySlots = isset($d['salary_by_slots']) && (float)$d['salary_by_slots'] > 0 && abs((float)$d['salary_by_slots'] - (round($probSlots * $probHourlyRate) + round($offSlots * $offHourlyRate))) > 1
                     ? (float)$d['salary_by_slots']
                     : (round($probSlots * $probHourlyRate) + round($offSlots * $offHourlyRate));
-                $boardingPay = isset($d['boarding_pay']) && (float)$d['boarding_pay'] > 0 && abs((float)$d['boarding_pay'] - (round($probBoardDays * $probBoardRate) + round($offBoardDays * $offBoardRate))) > 1
-                    ? (float)$d['boarding_pay']
+                $calcSplitBoardPay = ($boardingBaseSalary > 0 && $boardingStdDays > 0)
+                    ? self::computeBoardingPay($boardingDays, $boardingBaseSalary, $boardingStdDays, 0.0)['boarding_pay']
                     : (round($probBoardDays * $probBoardRate) + round($offBoardDays * $offBoardRate));
+                $boardingPay = isset($d['boarding_pay']) && (float)$d['boarding_pay'] > 0 && abs((float)$d['boarding_pay'] - $calcSplitBoardPay) > 1
+                    ? (float)$d['boarding_pay']
+                    : $calcSplitBoardPay;
             } else {
                 $rawSlots = isset($d['total_slots']) ? str_replace(',', '.', (string)$d['total_slots']) : '0';
                 $totalSlots = round((float)$rawSlots, 2);
@@ -1722,8 +2684,9 @@ class Payroll {
                     ? (float)$d['hourly_rate']
                     : (float)($probCfg['effective_hourly_rate'] ?: ($emp['hourly_rate'] ?: 120000));
                 $salaryBySlots = isset($d['salary_by_slots']) ? (float)$d['salary_by_slots'] : round($totalSlots * $hourlyRate);
-                $boardingDays = isset($d['total_boarding_days']) ? (int)$d['total_boarding_days'] : 0;
-                $boardingPay = isset($d['boarding_pay']) ? (float)$d['boarding_pay'] : 0.0;
+                $boardingDays = isset($d['total_boarding_days']) ? max(0.0, round((float)str_replace(',', '.', (string)$d['total_boarding_days']), 1)) : 0.0;
+                $defaultBPay = self::computeBoardingPay($boardingDays, $boardingBaseSalary, $boardingStdDays, $boardingRate)['boarding_pay'];
+                $boardingPay = isset($d['boarding_pay']) && $d['boarding_pay'] !== '' ? (float)$d['boarding_pay'] : $defaultBPay;
                 if ($probCfg['period_mode'] === 'PROBATION_ONLY') {
                     $probSlots = $totalSlots;
                     $probBoardDays = $boardingDays;
@@ -1770,6 +2733,9 @@ class Payroll {
                 'hourly_rate' => $hourlyRate,
                 'morning_rate' => $morningRate,
                 'evening_rate' => $eveningRate,
+                'boarding_rate' => $boardingRate,
+                'boarding_base_salary' => $boardingBaseSalary,
+                'boarding_std_days' => $boardingStdDays,
                 'probation_boarding_rate' => $probBoardRate,
                 'official_boarding_rate' => $offBoardRate,
                 'probation_end_date' => $probEndDate,
@@ -1942,7 +2908,7 @@ class Payroll {
     public function getPayslip(int $empId, int $month, int $year): ?array {
         $stmt = $this->db->prepare("
             SELECT p.*, 
-                   e.branch_id, e.employee_code, e.full_name, e.position, e.salary_type, e.has_hourly_work, e.phone, e.time_frame,
+                   e.branch_id, e.employee_code, e.full_name, e.position, e.salary_type, e.has_hourly_work, e.has_extended_shifts, e.phone, e.time_frame,
                    e.start_date,
                    p.probation_end_date AS saved_probation_end_date,
                    COALESCE(p.probation_end_date, e.probation_end_date) AS probation_end_date,
@@ -1951,14 +2917,26 @@ class Payroll {
                    COALESCE(NULLIF(p.base_salary, 0), e.base_salary, 0) AS base_salary,
                    e.probation_salary AS emp_probation_salary,
                    e.official_salary AS emp_official_salary,
+                   COALESCE(NULLIF(p.probation_salary, 0), e.probation_salary, 0) AS probation_salary,
+                   COALESCE(NULLIF(p.official_salary, 0), e.official_salary, e.base_salary, 0) AS official_salary,
                    e.probation_hourly_rate AS emp_probation_hourly_rate,
                    e.official_hourly_rate AS emp_official_hourly_rate,
                    COALESCE(NULLIF(p.probation_hourly_rate, 0), e.probation_hourly_rate, 0) AS probation_hourly_rate,
                    COALESCE(NULLIF(p.official_hourly_rate, 0), e.official_hourly_rate, e.hourly_rate, 0) AS official_hourly_rate,
+                   e.probation_boarding_rate AS emp_probation_boarding_rate,
+                   e.official_boarding_rate AS emp_official_boarding_rate,
                    COALESCE(NULLIF(p.probation_boarding_rate, 0), e.probation_boarding_rate, e.boarding_allowance, 0) AS probation_boarding_rate,
                    COALESCE(NULLIF(p.official_boarding_rate, 0), e.official_boarding_rate, e.boarding_allowance, 0) AS official_boarding_rate,
+                   p.boarding_rate AS saved_boarding_rate,
+                   COALESCE(NULLIF(p.boarding_rate, 0), e.boarding_allowance, 0) AS boarding_rate,
+                   p.boarding_base_salary AS saved_boarding_base_salary,
+                   COALESCE(NULLIF(p.boarding_base_salary, 0), e.boarding_base_salary, 0) AS boarding_base_salary,
+                   e.boarding_base_salary AS emp_boarding_base_salary,
+                   p.boarding_std_days AS boarding_std_days,
                    e.boarding_allowance AS boarding_allowance,
                    e.boarding_allowance AS emp_boarding_allowance,
+                   e.morning_rate AS emp_morning_rate,
+                   e.evening_rate AS emp_evening_rate,
                    e.notes AS emp_notes,
                    p.hourly_rate AS saved_hourly_rate,
                    COALESCE(NULLIF(p.hourly_rate, 0), e.hourly_rate, 0) AS hourly_rate,
@@ -1985,9 +2963,208 @@ class Payroll {
         $res = $stmt->fetch();
         if ($res) {
             $this->syncRowAutoStdDays($res, $month, $year);
+            $this->syncRowFixedProbationSplit($res, $month, $year);
             $this->syncRowHourlyProbationSplit($res, $month, $year);
             $this->syncRowHourlyDiffRates($res, $month, $year);
         }
         return $res ?: null;
+    }
+
+    /**
+     * Đồng bộ lại toàn bộ các tháng đã lưu trong monthly_payroll của 1 nhân viên sau khi cập nhật
+     * Ngày vào làm / Lương thử việc / Lương chính thức / Lương chuẩn & Đơn giá Bán trú trong hồ sơ nhân sự.
+     */
+    public function syncEmployeeExistingMonths(
+        int $employeeId,
+        ?float $oldBoardingRate = null,
+        ?float $newBoardingRate = null,
+        ?float $oldBoardingBase = null,
+        ?float $newBoardingBase = null
+    ): void {
+        $empModel = new Employee();
+        $emp = $empModel->getById($employeeId);
+        if (!$emp) return;
+
+        $stmt = $this->db->prepare("SELECT month, year FROM monthly_payroll WHERE employee_id = :eid ORDER BY year ASC, month ASC");
+        $stmt->execute([':eid' => $employeeId]);
+        $periods = $stmt->fetchAll();
+        if (empty($periods)) return;
+
+        // Xóa cờ probation_end_date cũ để lần đồng bộ kế tiếp tính mới theo hồ sơ vừa lưu
+        $this->db->prepare("UPDATE monthly_payroll SET probation_end_date = NULL WHERE employee_id = :eid")
+            ->execute([':eid' => $employeeId]);
+
+        // Nếu đơn giá bán trú thay đổi trong hồ sơ -> cập nhật các tháng chưa chỉnh tay riêng (hoặc trùng giá cũ)
+        if ($newBoardingRate !== null && $oldBoardingRate !== null && abs($newBoardingRate - $oldBoardingRate) > 0.01) {
+            $updBr = $this->db->prepare("
+                UPDATE monthly_payroll
+                SET boarding_rate = :new_br
+                WHERE employee_id = :eid
+                  AND (COALESCE(boarding_rate, 0) = 0 OR ABS(boarding_rate - :old_br) < 0.01)
+            ");
+            $updBr->execute([
+                ':new_br' => max(0.0, round($newBoardingRate)),
+                ':old_br' => $oldBoardingRate,
+                ':eid' => $employeeId
+            ]);
+        }
+
+        // Nếu Lương chuẩn Bán trú tháng thay đổi trong hồ sơ -> đồng bộ các tháng chưa chỉnh tay riêng
+        if ($newBoardingBase !== null && $oldBoardingBase !== null && abs($newBoardingBase - $oldBoardingBase) > 0.01) {
+            $updBb = $this->db->prepare("
+                UPDATE monthly_payroll
+                SET boarding_base_salary = :new_bb,
+                    boarding_std_days = 0
+                WHERE employee_id = :eid
+                  AND (COALESCE(boarding_base_salary, 0) = 0 OR ABS(boarding_base_salary - :old_bb) < 0.01)
+            ");
+            $updBb->execute([
+                ':new_bb' => max(0.0, round($newBoardingBase)),
+                ':old_bb' => $oldBoardingBase,
+                ':eid' => $employeeId
+            ]);
+        }
+
+        require_once __DIR__ . '/Attendance.php';
+        $attModel = new Attendance();
+        foreach ($periods as $p) {
+            $m = (int)$p['month'];
+            $y = (int)$p['year'];
+            if ($m >= 1 && $m <= 12 && $y >= 2000) {
+                $attModel->syncMonthlyPayroll($employeeId, sprintf('%04d-%02d-01', $y, $m));
+            }
+        }
+    }
+
+    /**
+     * Cấu hình nhanh Lương chuẩn Bán trú tháng (tự chia ngày công chuẩn) HOẶC Đơn giá Bán trú/buổi & Mở rộng ca cho 1 giáo viên trong tháng
+     * (Tự động cập nhật vào hồ sơ nếu save_to_profile = true và tính lại chính xác Tiền Bán Trú, Tổng thu, Thực lĩnh)
+     */
+    public function updateBoardingForMonth(
+        int $empId,
+        int $month,
+        int $year,
+        float $boardingRate,
+        ?float $boardingDays = null,
+        bool $saveToProfile = true,
+        ?int $hasExtendedShifts = null,
+        ?float $boardingBaseSalary = null,
+        ?float $boardingStdDays = null,
+        ?string $stdDaysMode = null
+    ): array {
+        if ($empId <= 0 || $month <= 0 || $year <= 0) {
+            throw new Exception("Thiếu thông tin employee_id, month, year");
+        }
+        $boardingRate = max(0.0, round($boardingRate, 2));
+        $boardBase = $boardingBaseSalary !== null ? max(0.0, round($boardingBaseSalary)) : 0.0;
+
+        $empModel = new Employee();
+        $emp = $empModel->getById($empId);
+        if (!$emp) {
+            throw new Exception("Không tìm thấy giáo viên ID $empId");
+        }
+
+        $empForStd = $emp;
+        if ($stdDaysMode !== null && in_array($stdDaysMode, WorkDaysHelper::validModes(), true)) {
+            $empForStd['std_days_mode'] = $stdDaysMode;
+        }
+
+        $useStdDays = 0.0;
+        if ($boardBase > 0) {
+            $explicitStd = ($boardingStdDays !== null && $boardingStdDays > 0) ? (float)$boardingStdDays : 0.0;
+            $useStdDays = self::resolveBoardingStdDays($empForStd, $month, $year, $explicitStd);
+        }
+
+        $effectiveProfileExt = $hasExtendedShifts !== null
+            ? $hasExtendedShifts
+            : (($boardBase > 0 || $boardingRate > 0) ? 1 : null);
+
+        if ($saveToProfile || $hasExtendedShifts !== null) {
+            $empModel->updateBoardingConfig(
+                $empId,
+                $saveToProfile ? ($boardBase > 0 ? 0.0 : $boardingRate) : null,
+                $effectiveProfileExt,
+                $saveToProfile ? $boardBase : null,
+                $saveToProfile ? $stdDaysMode : null,
+                ($saveToProfile && $stdDaysMode === WorkDaysHelper::MODE_FIXED && $useStdDays > 0) ? $useStdDays : null
+            );
+        }
+
+        // Kiểm tra bản ghi monthly_payroll đã tồn tại chưa
+        $stmt = $this->db->prepare("SELECT * FROM monthly_payroll WHERE employee_id = :eid AND month = :m AND year = :y LIMIT 1");
+        $stmt->execute([':eid' => $empId, ':m' => $month, ':y' => $year]);
+        $row = $stmt->fetch();
+
+        if (!$row) {
+            require_once __DIR__ . '/Attendance.php';
+            $attModel = new Attendance();
+            $attModel->syncMonthlyPayroll($empId, sprintf('%04d-%02d-01', $year, $month));
+            $stmt->execute([':eid' => $empId, ':m' => $month, ':y' => $year]);
+            $row = $stmt->fetch();
+        }
+
+        if (!$row) {
+            throw new Exception("Không thể tạo hoặc đồng bộ bảng lương tháng này cho giáo viên");
+        }
+
+        $useDays = ($boardingDays !== null)
+            ? max(0.0, round($boardingDays, 1))
+            : round((float)($row['total_boarding_days'] ?? 0), 1);
+
+        $calc = self::computeBoardingPay($useDays, $boardBase, $useStdDays, $boardingRate);
+        $effectiveRate = $calc['effective_boarding_rate'];
+        $boardingPay = $calc['boarding_pay'];
+
+        $customItems = self::parseCustomItems($row['custom_items'] ?? '[]');
+        $customSums = self::sumCustomItems($customItems);
+
+        $totalIncome = (float)($row['salary_by_days'] ?? 0)
+                     + (float)($row['substitute_pay'] ?? 0)
+                     + (float)($row['salary_by_slots'] ?? 0)
+                     + (float)($row['ot_pay'] ?? 0)
+                     + $boardingPay
+                     + (float)($row['attendance_allowance'] ?? 0)
+                     + (float)($row['efficiency_bonus'] ?? 0)
+                     + (float)($row['lunch_allowance'] ?? 0)
+                     + (float)($row['travel_allowance'] ?? 0)
+                     + (float)($row['uniform_fee'] ?? 0)
+                     + (float)($row['bonus'] ?? 0)
+                     + $customSums['add'];
+        $netSalary = max(0, $totalIncome - (float)($row['deductions'] ?? 0) - $customSums['deduct']);
+
+        $upd = $this->db->prepare("
+            UPDATE monthly_payroll SET
+                total_boarding_days = :b_days,
+                boarding_rate = :b_rate,
+                boarding_base_salary = :b_base,
+                boarding_std_days = :b_std,
+                boarding_pay = :b_pay,
+                total_income = :ti,
+                net_salary = :ns
+            WHERE employee_id = :eid AND month = :m AND year = :y
+        ");
+        $upd->execute([
+            ':b_days' => $useDays,
+            ':b_rate' => $effectiveRate,
+            ':b_base' => $boardBase,
+            ':b_std' => $useStdDays,
+            ':b_pay' => $boardingPay,
+            ':ti' => $totalIncome,
+            ':ns' => $netSalary,
+            ':eid' => $empId,
+            ':m' => $month,
+            ':y' => $year
+        ]);
+
+        return [
+            'employee_id' => $empId,
+            'total_boarding_days' => $useDays,
+            'boarding_rate' => $effectiveRate,
+            'boarding_base_salary' => $boardBase,
+            'boarding_std_days' => $useStdDays,
+            'boarding_pay' => $boardingPay,
+            'total_income' => $totalIncome,
+            'net_salary' => $netSalary
+        ];
     }
 }

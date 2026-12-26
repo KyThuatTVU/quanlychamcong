@@ -61,7 +61,7 @@ switch ($method) {
         $month = (int)($data['month'] ?? date('n'));
         $year = (int)($data['year'] ?? date('Y'));
 
-        if ($action !== 'batch_custom_item' && $employeeId <= 0) {
+        if (!in_array($action, ['batch_custom_item', 'batch_boarding_config'], true) && $employeeId <= 0) {
             jsonResponse('error', null, 'Thiếu employee_id', 400);
         }
 
@@ -70,6 +70,54 @@ switch ($method) {
                 // Điều chỉnh nhanh thưởng / chuyên cần / hiệu quả công việc cuối tháng / khấu trừ / thành phần tùy chỉnh
                 $payrollModel->adjustPayroll($data);
                 jsonResponse('success', null, 'Đã cập nhật điều chỉnh lương thành công');
+            } elseif ($action === 'update_boarding') {
+                // Cấu hình nhanh Lương chuẩn Bán trú tháng (tự chia ngày chuẩn) HOẶC Đơn giá Bán trú/buổi & Mở rộng ca cho 1 giáo viên trong tháng
+                $bRate = (float)($data['boarding_rate'] ?? 0);
+                $bBase = array_key_exists('boarding_base_salary', $data) && $data['boarding_base_salary'] !== null && $data['boarding_base_salary'] !== ''
+                    ? (float)$data['boarding_base_salary']
+                    : null;
+                $bStd = array_key_exists('boarding_std_days', $data) && $data['boarding_std_days'] !== null && $data['boarding_std_days'] !== ''
+                    ? (float)str_replace(',', '.', (string)$data['boarding_std_days'])
+                    : null;
+                $stdMode = !empty($data['std_days_mode']) ? (string)$data['std_days_mode'] : null;
+                $bDays = array_key_exists('total_boarding_days', $data) && $data['total_boarding_days'] !== null && $data['total_boarding_days'] !== ''
+                    ? (float)str_replace(',', '.', (string)$data['total_boarding_days'])
+                    : null;
+                $saveToProfile = !isset($data['save_to_profile']) || !empty($data['save_to_profile']);
+                $hasExt = array_key_exists('has_extended_shifts', $data) && $data['has_extended_shifts'] !== null
+                    ? (int)(!empty($data['has_extended_shifts']))
+                    : null;
+                $res = $payrollModel->updateBoardingForMonth($employeeId, $month, $year, $bRate, $bDays, $saveToProfile, $hasExt, $bBase, $bStd, $stdMode);
+                jsonResponse('success', $res, 'Đã cập nhật lương bán trú thành công');
+            } elseif ($action === 'batch_boarding_config') {
+                // Cấu hình nhanh Lương chuẩn Bán trú tháng / Đơn giá Bán trú & Mở rộng ca cho nhiều giáo viên cùng lúc
+                $entries = is_array($data['entries'] ?? null) ? $data['entries'] : [];
+                if (empty($entries)) {
+                    jsonResponse('error', null, 'Thiếu danh sách giáo viên cần cập nhật', 400);
+                }
+                $count = 0;
+                foreach ($entries as $entry) {
+                    $eid = (int)($entry['employee_id'] ?? 0);
+                    if ($eid <= 0) continue;
+                    $bRate = (float)($entry['boarding_rate'] ?? 0);
+                    $bBase = array_key_exists('boarding_base_salary', $entry) && $entry['boarding_base_salary'] !== null && $entry['boarding_base_salary'] !== ''
+                        ? (float)$entry['boarding_base_salary']
+                        : null;
+                    $bStd = array_key_exists('boarding_std_days', $entry) && $entry['boarding_std_days'] !== null && $entry['boarding_std_days'] !== ''
+                        ? (float)str_replace(',', '.', (string)$entry['boarding_std_days'])
+                        : null;
+                    $stdMode = !empty($entry['std_days_mode']) ? (string)$entry['std_days_mode'] : null;
+                    $bDays = array_key_exists('total_boarding_days', $entry) && $entry['total_boarding_days'] !== null && $entry['total_boarding_days'] !== ''
+                        ? (float)str_replace(',', '.', (string)$entry['total_boarding_days'])
+                        : null;
+                    $saveToProfile = !isset($entry['save_to_profile']) || !empty($entry['save_to_profile']);
+                    $hasExt = array_key_exists('has_extended_shifts', $entry) && $entry['has_extended_shifts'] !== null
+                        ? (int)(!empty($entry['has_extended_shifts']))
+                        : null;
+                    $payrollModel->updateBoardingForMonth($eid, $month, $year, $bRate, $bDays, $saveToProfile, $hasExt, $bBase, $bStd, $stdMode);
+                    $count++;
+                }
+                jsonResponse('success', ['updated' => $count], "Đã cập nhật lương bán trú cho $count giáo viên");
             } elseif ($action === 'upsert_custom_item') {
                 // Thêm/cập nhật nhanh 1 thành phần lương tùy chỉnh (VD: Phát sinh) cho 1 giáo viên
                 $itemName = trim((string)($data['name'] ?? ''));

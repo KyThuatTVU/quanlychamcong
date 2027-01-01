@@ -324,13 +324,29 @@ class Attendance {
             }
 
             if ($isOt && $otHours > 0) {
-                if ($workSymbol === '-' || empty($workSymbol) || $workSymbol === 'X') {
+                if ($workSymbol === '-' || empty($workSymbol)) {
                     $workSymbol = ($timeIn && $timeOut) ? 'X + CT' : 'CT';
+                } elseif ($workSymbol === 'X') {
+                    $workSymbol = 'X + CT';
+                } elseif ($workSymbol === '0.5') {
+                    $workSymbol = '0.5 + CT';
+                } elseif ($workSymbol === 'P') {
+                    $workSymbol = 'P + CT';
+                } elseif ($workSymbol === 'L') {
+                    $workSymbol = 'L + CT';
                 }
             } else {
                 if (in_array($workSymbol, ['X + TC', 'X+TC', 'X + CT', 'X+CT'])) {
-                    $workSymbol = ($timeIn && $timeOut) ? 'X' : '-';
-                } else if ($timeIn && $timeOut && ($workSymbol === '-' || empty($workSymbol))) {
+                    $workSymbol = 'X';
+                } elseif (in_array($workSymbol, ['0.5 + TC', '0.5+TC', '0.5 + CT', '0.5+CT'])) {
+                    $workSymbol = '0.5';
+                } elseif (in_array($workSymbol, ['P + TC', 'P+TC', 'P + CT', 'P+CT'])) {
+                    $workSymbol = 'P';
+                } elseif (in_array($workSymbol, ['L + TC', 'L+TC', 'L + CT', 'L+CT'])) {
+                    $workSymbol = 'L';
+                } elseif (in_array($workSymbol, ['CT', 'TC'])) {
+                    $workSymbol = '-';
+                } elseif ($timeIn && $timeOut && ($workSymbol === '-' || empty($workSymbol))) {
                     $workSymbol = 'X';
                 }
             }

@@ -3,9 +3,10 @@
    ========================================================================== */
 
 @media print {
-  /* Ẩn toàn bộ các thành phần điều hướng, sidebar, header và nút thao tác */
   .app-sidebar,
   .app-header,
+  .mobile-nav,
+  .sidebar-backdrop,
   .btn,
   .no-print,
   .filter-toolbar,
@@ -17,8 +18,9 @@
     margin: 0 !important;
     padding: 0 !important;
     background: #fff !important;
-    color: #000 !important;
+    color: #20302c !important;
     font-size: 12pt !important;
+    max-width: 100% !important;
   }
 
   .payslip-container {
@@ -39,11 +41,11 @@
   .table-clean td {
     border: 1px solid #333 !important;
     padding: 6px 10px !important;
-    color: #000 !important;
+    color: #20302c !important;
   }
 
   .table-clean th {
-    background: #f0f0f0 !important;
+    background: #fbfaf6 !important;
     font-weight: bold !important;
   }
 

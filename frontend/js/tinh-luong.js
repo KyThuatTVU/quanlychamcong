@@ -9,6 +9,7 @@ let currentBranchId = utils.getCurrentBranchId() || 1;
 let currentSalaryType = _urlParams.get('type') || 'FIXED';
 let currentMonth = _urlParams.get('month') ? parseInt(_urlParams.get('month')) : (_now.getMonth() + 1);
 let currentYear = _urlParams.get('year') ? parseInt(_urlParams.get('year')) : _now.getFullYear();
+let currentPayrollViewMode = localStorage.getItem('happykids_payroll_view') || 'grid';
 let payrollList = [];
 let allBranchEmployees = [];
 
@@ -47,6 +48,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('tab-fixed')?.addEventListener('click', () => switchTab('FIXED'));
   document.getElementById('tab-hourly')?.addEventListener('click', () => switchTab('HOURLY'));
+
+  document.getElementById('pay-view-grid')?.addEventListener('click', () => setPayrollViewMode('grid'));
+  document.getElementById('pay-view-table')?.addEventListener('click', () => setPayrollViewMode('table'));
+  applyPayrollViewMode();
 
   // Nút Tính lại tự động toàn bộ
   document.getElementById('btn-recalculate')?.addEventListener('click', () => {
@@ -171,6 +176,25 @@ function switchTab(type) {
   loadPayroll();
 }
 
+function setPayrollViewMode(mode) {
+  currentPayrollViewMode = mode === 'table' ? 'table' : 'grid';
+  localStorage.setItem('happykids_payroll_view', currentPayrollViewMode);
+  applyPayrollViewMode();
+}
+
+function applyPayrollViewMode() {
+  const gridEl = document.getElementById('payroll-grid');
+  const tableWrap = document.getElementById('payroll-table-wrap');
+  const btnGrid = document.getElementById('pay-view-grid');
+  const btnTable = document.getElementById('pay-view-table');
+  const isGrid = currentPayrollViewMode !== 'table';
+
+  if (gridEl) gridEl.style.display = isGrid ? 'grid' : 'none';
+  if (tableWrap) tableWrap.style.display = isGrid ? 'none' : 'block';
+  btnGrid?.classList.toggle('active', isGrid);
+  btnTable?.classList.toggle('active', !isGrid);
+}
+
 async function loadPayroll(forceRecalculate = false) {
   const branchName = currentBranchId === 1 ? 'Chi nhánh Càng Long' : 'Chi nhánh Tân Nhựt';
   const typeText = currentSalaryType === 'FIXED' ? 'Lương Cứng' : 'Lương Theo Giờ';
@@ -180,12 +204,17 @@ async function loadPayroll(forceRecalculate = false) {
   const calEl = document.getElementById('payroll-calendar-info');
   if (calEl) {
     const cal = utils.getMonthCalendarInfo(currentMonth, currentYear);
-    calEl.textContent = `📅 Tháng ${currentMonth}/${currentYear}: ${cal.daysInMonth} ngày · ${cal.sundays} CN → Chuẩn nghỉ CN: ${cal.offSunDays} ngày | Nghỉ T7-CN: ${cal.offSatSunDays} ngày (Nghỉ lễ giữ nguyên ngày chuẩn)`;
+    calEl.textContent = `Tháng ${currentMonth}/${currentYear}: ${cal.daysInMonth} ngày · ${cal.sundays} CN → Chuẩn nghỉ CN: ${cal.offSunDays} ngày | Nghỉ T7-CN: ${cal.offSatSunDays} ngày`;
   }
 
-  const thead = document.getElementById('payroll-thead');
   const tbody = document.getElementById('payroll-tbody');
-  tbody.innerHTML = `<tr><td colspan="15" style="text-align: center; padding: 40px; color: var(--color-text-secondary);">Đang nạp bảng lương...</td></tr>`;
+  const gridEl = document.getElementById('payroll-grid');
+  if (gridEl) {
+    gridEl.innerHTML = `<div class="hk-empty-state" style="grid-column: 1 / -1;"><div class="hk-empty-state__title">Đang nạp bảng lương...</div></div>`;
+  }
+  if (tbody) {
+    tbody.innerHTML = `<tr><td colspan="15" style="text-align: center; padding: 40px; color: var(--color-text-secondary);">Đang nạp bảng lương...</td></tr>`;
+  }
 
   const params = {
     branch_id: currentBranchId,
@@ -203,8 +232,305 @@ async function loadPayroll(forceRecalculate = false) {
     payrollList = res.data.payroll_list || [];
     renderPayrollTable();
   } else {
-    tbody.innerHTML = `<tr><td colspan="15" style="text-align: center; padding: 40px; color: var(--color-danger);">Lỗi: ${res.message}</td></tr>`;
+    const safeErr = escapeHtml(res.message || 'Không thể tải dữ liệu');
+    if (gridEl) {
+      gridEl.innerHTML = `<div class="hk-empty-state" style="grid-column: 1 / -1;"><div class="hk-empty-state__title" style="color: var(--hk-danger);">Lỗi: ${safeErr}</div></div>`;
+    }
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="15" style="text-align: center; padding: 40px; color: var(--color-danger);">Lỗi: ${safeErr}</td></tr>`;
+    }
   }
+}
+
+function renderPayrollGrid(customCols, isNov) {
+  const gridEl = document.getElementById('payroll-grid');
+  if (!gridEl) return;
+
+  if (payrollList.length === 0) {
+    gridEl.innerHTML = `
+      <div class="hk-empty-state" style="grid-column: 1 / -1;">
+        <div class="hk-empty-state__title">Chưa có dữ liệu tính lương tháng ${currentMonth}/${currentYear}</div>
+        <div class="hk-empty-state__desc">Bấm <strong>"Thêm Dòng"</strong> hoặc <strong>"Tính Lại"</strong> để khởi tạo bảng lương.</div>
+      </div>`;
+    return;
+  }
+
+  const fmtSlots = (v) => parseFloat(v || 0).toFixed(2).replace(/\.?0+$/, '');
+
+  gridEl.innerHTML = payrollList.map((item) => {
+    const empId = item.employee_id || item.id;
+    const net = parseFloat(item.net_salary || 0);
+    const safeName = escapeHtml(item.full_name || '');
+    const safeCode = escapeHtml(item.employee_code || '');
+    const safePos = escapeHtml(item.position || (currentSalaryType === 'FIXED' ? 'Giáo viên cố định' : 'Giáo viên theo giờ'));
+    const empCustomItems = parseItemCustomItems(item);
+
+    // Build custom item tiles
+    const customTilesHtml = customCols.map(col => {
+      const found = empCustomItems.find(x => x.name.toLowerCase() === col.key);
+      const amt = found ? found.amount : 0;
+      const type = found ? found.type : col.type;
+      const isDeduct = type === 'deduct';
+      const sign = isDeduct ? '-' : '+';
+      const tileCls = amt > 0 ? (isDeduct ? 'pay-metric-tile--danger' : 'pay-metric-tile--custom') : '';
+      const valCls = amt > 0 ? (isDeduct ? 'pay-metric-tile__val--danger' : 'pay-metric-tile__val--add') : 'pay-metric-tile__val--muted';
+      return `
+        <button type="button" class="pay-metric-tile ${tileCls}" onclick="openQuickCustomItemModal(${empId}, '${escapeJsStr(col.name)}', '${type}', ${amt}, '${escapeJsStr(item.full_name)}')" title="Bấm để chỉnh sửa ${escapeHtml(col.name)}">
+          <span class="pay-metric-tile__label">${escapeHtml(col.name)}</span>
+          <span class="pay-metric-tile__val ${valCls}">${amt > 0 ? sign + utils.formatCurrency(amt) : '+ Nhập'}</span>
+        </button>
+      `;
+    }).join('');
+
+    const noteText = item.director_review || item.note || '';
+
+    if (currentSalaryType === 'FIXED') {
+      const stdDays = parseFloat(item.standard_work_days || 0) || utils.calcStandardWorkDays(item, currentMonth, currentYear, 26);
+      const dailyRate = item.daily_salary_rate || (stdDays > 0 ? Math.round(item.base_salary / stdDays) : 0);
+      const ot = parseFloat(item.ot_pay || 0);
+      const otH = parseFloat(item.total_ot_hours || 0);
+      const otSlots = parseFloat(item.ot_count || (otH > 0 ? (otH / 1.5).toFixed(1) : 0));
+      const attAllow = parseFloat(item.attendance_allowance || 0);
+      const effBonus = parseFloat(item.efficiency_bonus || 0);
+      const lunchPay = parseFloat(item.lunch_allowance || 0);
+      const travelPay = parseFloat(item.travel_allowance || 0);
+      const boardPay = parseFloat(item.boarding_pay || 0);
+      const bonus = parseFloat(item.bonus || 0);
+      const deduct = parseFloat(item.deductions || 0);
+      const dualSlots = parseFloat(item.total_slots || 0);
+      const dualSlotPay = parseFloat(item.salary_by_slots || 0);
+      const isDualRow = item.has_hourly_work == 1 || dualSlots > 0 || dualSlotPay > 0;
+      const hasSplit = Boolean(item.has_probation_split);
+
+      let stageChip = '';
+      if (hasSplit) stageChip = `<span class="emp-card__note-chip emp-card__note-chip--prob">2 bảng lương</span>`;
+      else if (item.period_mode === 'PROBATION_ONLY') stageChip = `<span class="emp-card__note-chip emp-card__note-chip--prob">Thử việc</span>`;
+      else if (item.period_mode === 'OFFICIAL_ONLY' && parseFloat(item.probation_salary || 0) > 0) stageChip = `<span class="emp-card__note-chip emp-card__note-chip--off">Chính thức</span>`;
+
+      let probHtml = '';
+      if (parseFloat(item.probation_salary || 0) > 0 && !hasSplit) {
+        probHtml = `
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <span class="emp-card__note-chip emp-card__note-chip--prob">TV: ${utils.formatCurrency(item.probation_salary)}</span>
+            <span class="emp-card__note-chip emp-card__note-chip--off">CT: ${utils.formatCurrency(item.official_salary || item.base_salary)}</span>
+          </div>`;
+      }
+
+      let splitStrip = '';
+      if (hasSplit) {
+        const pSub = parseFloat(item.probation_subtotal || 0);
+        const oSub = parseFloat(item.official_subtotal || 0);
+        splitStrip = `
+          <div class="pay-split-strip">
+            <div class="pay-split-box pay-split-box--tv">
+              <div><strong>TV:</strong> ${utils.formatCurrency(pSub)}</div>
+              <a href="phieu-luong?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}&split_part=probation" target="_blank" style="color:inherit; font-weight:700; text-decoration:underline;">Phiếu TV</a>
+            </div>
+            <div class="pay-split-box pay-split-box--ct">
+              <div><strong>CT:</strong> ${utils.formatCurrency(oSub)}</div>
+              <a href="phieu-luong?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}&split_part=official" target="_blank" style="color:inherit; font-weight:700; text-decoration:underline;">Phiếu CT</a>
+            </div>
+          </div>`;
+      }
+
+      const subDays = isNov ? parseFloat(item.substitute_days || 0) : 0;
+      const subPay = isNov ? parseFloat(item.substitute_pay || 0) : 0;
+      const uniformFee = isNov ? parseFloat(item.uniform_fee || 0) : 0;
+
+      return `
+        <article class="pay-card">
+          <div class="pay-card__head">
+            <div class="pay-card__who">
+              <div class="pay-card__avatar">${escapeHtml(utils.getInitials(item.full_name))}</div>
+              <div style="min-width:0;">
+                <div class="pay-card__name" title="${safeName}">${safeName}</div>
+                <div class="pay-card__sub">
+                  <span class="emp-code-tag">${safeCode}</span>
+                  <span>${safePos}</span>
+                  ${stageChip}
+                  ${isDualRow ? `<span class="emp-card__note-chip emp-card__note-chip--dual">Cứng + Giờ</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="pay-card__net-box">
+              <div class="pay-card__net-label">Thực lĩnh</div>
+              <div class="pay-card__net-val">${utils.formatCurrency(net)}</div>
+            </div>
+          </div>
+
+          <div class="pay-card__core">
+            <div class="pay-core-item" onclick="openEditPayrollModal(${empId})" title="Bấm để sửa lương cơ bản & ngày chuẩn">
+              <span class="pay-core-item__label">Lương cơ bản</span>
+              <span class="pay-core-item__val">${utils.formatCurrency(item.base_salary)}</span>
+              <span class="pay-core-item__sub">${stdDays} ngày · ${utils.formatCurrency(dailyRate)}/ng</span>
+            </div>
+            <div class="pay-core-item" onclick="openEditPayrollModal(${empId})" title="Bấm để sửa ngày công">
+              <span class="pay-core-item__label">Công thực tế (X)</span>
+              <span class="pay-core-item__val" style="color: var(--hk-brand-700);">${item.total_days_x} ngày</span>
+              <span class="pay-core-item__sub">Lương công: ${utils.formatCurrency(item.salary_by_days)}</span>
+            </div>
+          </div>
+
+          ${probHtml}
+          ${splitStrip}
+
+          <div class="pay-card__metrics">
+            <button type="button" class="pay-metric-tile ${attAllow > 0 ? 'pay-metric-tile--accent' : ''}" onclick="openQuickAttendanceModal(${empId}, ${attAllow}, '${escapeJsStr(item.full_name)}')" title="Bấm để chỉnh Chuyên cần">
+              <span class="pay-metric-tile__label">Chuyên cần</span>
+              <span class="pay-metric-tile__val ${attAllow > 0 ? 'pay-metric-tile__val--add' : 'pay-metric-tile__val--muted'}">${attAllow > 0 ? utils.formatCurrency(attAllow) : '+ Nhập'}</span>
+            </button>
+            <button type="button" class="pay-metric-tile ${ot > 0 ? 'pay-metric-tile--warn' : ''}" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh Tăng ca">
+              <span class="pay-metric-tile__label">Tăng ca (${otSlots > 0 ? otSlots + ' ca' : '0'})</span>
+              <span class="pay-metric-tile__val ${ot > 0 ? 'pay-metric-tile__val--warn' : 'pay-metric-tile__val--muted'}">${ot > 0 ? '+' + utils.formatCurrency(ot) : '—'}</span>
+            </button>
+            <button type="button" class="pay-metric-tile ${effBonus > 0 ? 'pay-metric-tile--accent' : ''}" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh Hiệu quả CV">
+              <span class="pay-metric-tile__label">Hiệu quả CV</span>
+              <span class="pay-metric-tile__val ${effBonus > 0 ? 'pay-metric-tile__val--add' : 'pay-metric-tile__val--muted'}">${effBonus > 0 ? utils.formatCurrency(effBonus) : '—'}</span>
+            </button>
+            <button type="button" class="pay-metric-tile" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh Tiền cơm & Đi lại">
+              <span class="pay-metric-tile__label">Cơm &amp; Đi lại</span>
+              <span class="pay-metric-tile__val ${(lunchPay + travelPay) > 0 ? '' : 'pay-metric-tile__val--muted'}">${(lunchPay + travelPay) > 0 ? utils.formatCurrency(lunchPay + travelPay) : '—'}</span>
+            </button>
+            <button type="button" class="pay-metric-tile ${boardPay > 0 ? 'pay-metric-tile--accent' : ''}" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh Bán trú">
+              <span class="pay-metric-tile__label">Bán trú</span>
+              <span class="pay-metric-tile__val ${boardPay > 0 ? 'pay-metric-tile__val--add' : 'pay-metric-tile__val--muted'}">${boardPay > 0 ? utils.formatCurrency(boardPay) : '—'}</span>
+            </button>
+            <button type="button" class="pay-metric-tile ${deduct > 0 ? 'pay-metric-tile--danger' : (bonus > 0 ? 'pay-metric-tile--accent' : '')}" onclick="openAdjustmentModal(${empId})" title="Thưởng khác / Khấu trừ nhanh">
+              <span class="pay-metric-tile__label">Thưởng / Trừ</span>
+              <span class="pay-metric-tile__val ${deduct > 0 ? 'pay-metric-tile__val--danger' : (bonus > 0 ? 'pay-metric-tile__val--add' : 'pay-metric-tile__val--muted')}">
+                ${bonus > 0 && deduct > 0 ? `+${Math.round(bonus/1000)}k / -${Math.round(deduct/1000)}k` : (bonus > 0 ? '+' + utils.formatCurrency(bonus) : (deduct > 0 ? '-' + utils.formatCurrency(deduct) : '—'))}
+              </span>
+            </button>
+            ${isDualRow ? `
+              <button type="button" class="pay-metric-tile pay-metric-tile--custom" onclick="openEditPayrollModal(${empId})">
+                <span class="pay-metric-tile__label">Lương giờ (${fmtSlots(dualSlots)} ca)</span>
+                <span class="pay-metric-tile__val pay-metric-tile__val--add">${utils.formatCurrency(dualSlotPay)}</span>
+              </button>` : ''}
+            ${isNov && (subPay > 0 || subDays > 0) ? `
+              <button type="button" class="pay-metric-tile pay-metric-tile--accent" onclick="openEditPayrollModal(${empId})">
+                <span class="pay-metric-tile__label">Dạy thế (${subDays} ng)</span>
+                <span class="pay-metric-tile__val pay-metric-tile__val--add">+${utils.formatCurrency(subPay)}</span>
+              </button>` : ''}
+            ${isNov && uniformFee > 0 ? `
+              <button type="button" class="pay-metric-tile pay-metric-tile--accent" onclick="openEditPayrollModal(${empId})">
+                <span class="pay-metric-tile__label">Tiền áo</span>
+                <span class="pay-metric-tile__val pay-metric-tile__val--add">+${utils.formatCurrency(uniformFee)}</span>
+              </button>` : ''}
+            ${customTilesHtml}
+          </div>
+
+          <div class="pay-card__foot">
+            <div class="pay-card__note" title="${escapeHtml(noteText)}">${noteText ? escapeHtml(noteText) : 'Bấm vào từng ô để chỉnh nhanh'}</div>
+            <div class="action-btn-group">
+              <button type="button" class="btn btn-hk-outline btn-sm" onclick="openEditPayrollModal(${empId})" title="Chỉnh sửa đầy đủ phiếu lương">
+                <i data-lucide="edit-3" style="width:13px;height:13px;"></i> Sửa
+              </button>
+              <a href="phieu-luong?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}" target="_blank" class="btn btn-hk-outline btn-sm" title="Mở & in phiếu lương">
+                <i data-lucide="printer" style="width:13px;height:13px;"></i>
+              </a>
+              <button type="button" class="btn btn-soft-danger btn-sm" onclick="deletePayrollRow(${empId}, '${escapeJsStr(item.full_name)}')" title="Xóa dòng lương">
+                <i data-lucide="trash-2" style="width:13px;height:13px;"></i>
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    } else {
+      // LƯƠNG THEO GIỜ
+      const effRate = parseFloat(item.effective_hourly_rate || item.hourly_rate || item.emp_hourly_rate || 120000);
+      const bDaysNum = Math.round((parseFloat(item.total_boarding_days || 0) || 0) * 10) / 10;
+      const bDaysStr = bDaysNum.toFixed(1).replace(/\.0$/, '');
+      const bPayNum = parseFloat(item.boarding_pay || 0) || 0;
+      const bonus = parseFloat(item.bonus || 0);
+      const deduct = parseFloat(item.deductions || 0);
+      const hasSplit = Boolean(item.has_probation_split);
+      const hasExt = item.has_extended_shifts == 1 || bPayNum > 0 || bDaysNum > 0;
+
+      let splitStrip = '';
+      if (hasSplit) {
+        const pSub = parseFloat(item.probation_subtotal || 0);
+        const oSub = parseFloat(item.official_subtotal || 0);
+        splitStrip = `
+          <div class="pay-split-strip">
+            <div class="pay-split-box pay-split-box--tv">
+              <div><strong>TV:</strong> ${utils.formatCurrency(pSub)}</div>
+              <a href="phieu-luong?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}&split_part=probation" target="_blank" style="color:inherit; font-weight:700; text-decoration:underline;">Phiếu TV</a>
+            </div>
+            <div class="pay-split-box pay-split-box--ct">
+              <div><strong>CT:</strong> ${utils.formatCurrency(oSub)}</div>
+              <a href="phieu-luong?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}&split_part=official" target="_blank" style="color:inherit; font-weight:700; text-decoration:underline;">Phiếu CT</a>
+            </div>
+          </div>`;
+      }
+
+      return `
+        <article class="pay-card">
+          <div class="pay-card__head">
+            <div class="pay-card__who">
+              <div class="pay-card__avatar pay-card__avatar--hourly">${escapeHtml(utils.getInitials(item.full_name))}</div>
+              <div style="min-width:0;">
+                <div class="pay-card__name" title="${safeName}">${safeName}</div>
+                <div class="pay-card__sub">
+                  <span class="emp-code-tag">${safeCode}</span>
+                  ${hasExt ? `<span class="emp-ext-pill">Mở rộng ca</span>` : `<span>Dạy theo ca</span>`}
+                </div>
+              </div>
+            </div>
+            <div class="pay-card__net-box">
+              <div class="pay-card__net-label">Thực lĩnh</div>
+              <div class="pay-card__net-val">${utils.formatCurrency(net)}</div>
+            </div>
+          </div>
+
+          <div class="pay-card__core">
+            <div class="pay-core-item" onclick="openEditPayrollModal(${empId})" title="Bấm để sửa số ca & đơn giá">
+              <span class="pay-core-item__label">Tổng ca dạy</span>
+              <span class="pay-core-item__val" style="color: var(--hk-brand-700);">${fmtSlots(item.total_slots)} ca</span>
+              <span class="pay-core-item__sub">Đơn giá: ${utils.formatCurrency(effRate)}/ca</span>
+            </div>
+            <div class="pay-core-item" onclick="openEditPayrollModal(${empId})" title="Lương theo ca">
+              <span class="pay-core-item__label">Lương theo ca</span>
+              <span class="pay-core-item__val">${utils.formatCurrency(item.salary_by_slots)}</span>
+              <span class="pay-core-item__sub">Tự động từ chấm công</span>
+            </div>
+          </div>
+
+          ${splitStrip}
+
+          <div class="pay-card__metrics">
+            <button type="button" class="pay-metric-tile ${bPayNum > 0 ? 'pay-metric-tile--accent' : (bDaysNum > 0 ? 'pay-metric-tile--warn' : '')}" onclick="openQuickBoardingModal(${empId})" title="Nhập nhanh lương Bán trú">
+              <span class="pay-metric-tile__label">Bán trú (${bDaysStr} buổi)</span>
+              <span class="pay-metric-tile__val ${bPayNum > 0 ? 'pay-metric-tile__val--add' : (bDaysNum > 0 ? 'pay-metric-tile__val--warn' : 'pay-metric-tile__val--muted')}">${bPayNum > 0 ? utils.formatCurrency(bPayNum) : (bDaysNum > 0 ? 'Nhập mức BT' : '+ Nhập BT')}</span>
+            </button>
+            <button type="button" class="pay-metric-tile ${bonus > 0 ? 'pay-metric-tile--accent' : ''}" onclick="openAdjustmentModal(${empId})" title="Thưởng khác">
+              <span class="pay-metric-tile__label">Thưởng khác</span>
+              <span class="pay-metric-tile__val ${bonus > 0 ? 'pay-metric-tile__val--add' : 'pay-metric-tile__val--muted'}">${bonus > 0 ? '+' + utils.formatCurrency(bonus) : '—'}</span>
+            </button>
+            <button type="button" class="pay-metric-tile ${deduct > 0 ? 'pay-metric-tile--danger' : ''}" onclick="openAdjustmentModal(${empId})" title="Khấu trừ">
+              <span class="pay-metric-tile__label">Khấu trừ</span>
+              <span class="pay-metric-tile__val ${deduct > 0 ? 'pay-metric-tile__val--danger' : 'pay-metric-tile__val--muted'}">${deduct > 0 ? '-' + utils.formatCurrency(deduct) : '—'}</span>
+            </button>
+            ${customTilesHtml}
+          </div>
+
+          <div class="pay-card__foot">
+            <div class="pay-card__note" title="${escapeHtml(noteText)}">${noteText ? escapeHtml(noteText) : 'Bấm vào từng ô để chỉnh nhanh'}</div>
+            <div class="action-btn-group">
+              <button type="button" class="btn btn-hk-outline btn-sm" onclick="openEditPayrollModal(${empId})" title="Chỉnh sửa đầy đủ phiếu lương">
+                <i data-lucide="edit-3" style="width:13px;height:13px;"></i> Sửa
+              </button>
+              <a href="phieu-luong?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}" target="_blank" class="btn btn-hk-outline btn-sm" title="Mở & in phiếu lương">
+                <i data-lucide="printer" style="width:13px;height:13px;"></i>
+              </a>
+              <button type="button" class="btn btn-soft-danger btn-sm" onclick="deletePayrollRow(${empId}, '${escapeJsStr(item.full_name)}')" title="Xóa dòng lương">
+                <i data-lucide="trash-2" style="width:13px;height:13px;"></i>
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+  }).join('');
 }
 
 function renderPayrollTable() {
@@ -218,6 +544,8 @@ function renderPayrollTable() {
 
   const isNov = parseInt(currentMonth, 10) === 11;
   const customCols = collectCustomColumns(payrollList);
+
+  renderPayrollGrid(customCols, isNov);
 
   const renderCustomColHeaders = () => customCols.map(col => {
     const isDeduct = col.type === 'deduct';
@@ -416,7 +744,7 @@ function renderPayrollTable() {
             <td><strong style="color: #B45309;">${utils.formatCurrency(pSub)}</strong></td>
             <td style="font-size: 11px; color: #92400E;">Giai đoạn thử việc (${pLabel})</td>
             <td style="text-align: right;">
-              <a href="phieu-luong.html?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}&split_part=probation" target="_blank" class="btn btn-secondary btn-sm" style="border-color: #FCD34D; color: #92400E; background: #FEF3C7;" title="Mở riêng Phiếu lương Thử việc (${pLabel})">
+              <a href="phieu-luong?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}&split_part=probation" target="_blank" class="btn btn-secondary btn-sm" style="border-color: #FCD34D; color: #92400E; background: #FEF3C7;" title="Mở riêng Phiếu lương Thử việc (${pLabel})">
                 <i data-lucide="file-text" style="width: 13px; height: 13px;"></i> Phiếu TV
               </a>
             </td>
@@ -450,7 +778,7 @@ function renderPayrollTable() {
             <td><strong style="color: #047857;">${utils.formatCurrency(oSub)}</strong></td>
             <td style="font-size: 11px; color: #065F46;">Giai đoạn chính thức (${oLabel})</td>
             <td style="text-align: right;">
-              <a href="phieu-luong.html?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}&split_part=official" target="_blank" class="btn btn-secondary btn-sm" style="border-color: #6EE7B7; color: #065F46; background: #D1FAE5;" title="Mở riêng Phiếu lương Chính thức (${oLabel})">
+              <a href="phieu-luong?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}&split_part=official" target="_blank" class="btn btn-secondary btn-sm" style="border-color: #6EE7B7; color: #065F46; background: #D1FAE5;" title="Mở riêng Phiếu lương Chính thức (${oLabel})">
                 <i data-lucide="file-text" style="width: 13px; height: 13px;"></i> Phiếu CT
               </a>
             </td>
@@ -469,40 +797,36 @@ function renderPayrollTable() {
           </td>
           <td><span style="font-size: 12px; color: var(--color-text-secondary);">${item.position || 'Giáo viên'}</span></td>
           <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa lương tháng này">
-            <span class="editable-val"><strong>${utils.formatCurrency(item.base_salary)}</strong> <span class="editable-hint-icon">✏️</span></span>
+            <span class="editable-val"><strong>${utils.formatCurrency(item.base_salary)}</strong></span>
             ${parseFloat(item.probation_salary || 0) > 0 ? `
-              <div style="margin-top: 3px; display: flex; flex-direction: column; gap: 2px;">
-                <span style="background: #FEF3C7; color: #92400E; font-size: 10px; padding: 1px 4px; border-radius: 3px; font-weight: 600; text-align: left; border: 1px solid #FCD34D;">
-                  ⏳ TV: ${utils.formatCurrency(item.probation_salary)}
-                </span>
-                <span style="background: #ECFDF5; color: #065F46; font-size: 10px; padding: 1px 4px; border-radius: 3px; font-weight: 600; text-align: left; border: 1px solid #A7F3D0;">
-                  ✓ CT: ${utils.formatCurrency(item.official_salary || item.base_salary)}
-                </span>
+              <div style="margin-top: 3px; display: flex; gap: 4px; align-items: center;">
+                <span class="emp-card__note-chip emp-card__note-chip--prob">TV: ${utils.formatCurrency(item.probation_salary)}</span>
+                <span class="emp-card__note-chip emp-card__note-chip--off">CT: ${utils.formatCurrency(item.official_salary || item.base_salary)}</span>
               </div>
             ` : ''}
           </td>
-          <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa ngày chuẩn"><strong>${stdDays}</strong></td>
-          <td>${utils.formatCurrency(dailyRate)}</td>
-          <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa ngày công"><span class="editable-val"><strong style="color: var(--color-accent);">${item.total_days_x} ngày</strong> <span class="editable-hint-icon">✏️</span></span></td>
-          <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa lương ngày công"><strong class="cell-currency-bold">${utils.formatCurrency(item.salary_by_days)}</strong></td>
+          <td class="editable-cell" style="text-align: center;" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa ngày chuẩn"><strong>${stdDays}</strong></td>
+          <td style="text-align: right;">${utils.formatCurrency(dailyRate)}</td>
+          <td class="editable-cell" style="text-align: center;" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa ngày công"><span class="editable-val"><strong style="color: var(--hk-brand-700);">${item.total_days_x} ngày</strong></span></td>
+          <td class="editable-cell" style="text-align: right;" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa lương ngày công"><strong class="cell-currency-bold">${utils.formatCurrency(item.salary_by_days)}</strong></td>
           ${dualHourlyCellsHtml}
           ${subCellHtml}
-          <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa số ca tăng ca" style="${otSlots > 0 ? 'font-weight: 700; color: #B45309; background: #FFFBEB;' : ''}">${otSlots > 0 ? otSlots + ' ca' : '-'}</td>
-          <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa tiền tăng ca" style="${ot > 0 ? 'font-weight: 700; color: #B45309; background: #FEF3C7;' : ''}">${ot > 0 ? utils.formatCurrency(ot) : '-'}</td>
-          <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa bán trú">${item.boarding_pay > 0 ? utils.formatCurrency(item.boarding_pay) : '-'}</td>
-          <td class="editable-cell" style="text-align: right;" onclick="openQuickAttendanceModal(${empId}, ${item.attendance_allowance || 0}, '${escapeJsStr(item.full_name)}')" title="Bấm vào để cấu hình tiền Chuyên cần cho cô">
+          <td class="editable-cell" style="text-align: center; ${otSlots > 0 ? 'font-weight: 700; color: #B45309; background: #FFFBEB;' : ''}" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa số ca tăng ca">${otSlots > 0 ? otSlots + ' ca' : '—'}</td>
+          <td class="editable-cell" style="text-align: right; ${ot > 0 ? 'font-weight: 700; color: #B45309; background: #FEF3C7;' : ''}" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa tiền tăng ca">${ot > 0 ? utils.formatCurrency(ot) : '—'}</td>
+          <td class="editable-cell" style="text-align: right;" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa bán trú">${item.boarding_pay > 0 ? utils.formatCurrency(item.boarding_pay) : '—'}</td>
+          <td class="editable-cell" style="text-align: right;" onclick="openQuickAttendanceModal(${empId}, ${item.attendance_allowance || 0}, '${escapeJsStr(item.full_name)}')" title="Bấm vào để cấu hình tiền Chuyên cần">
             ${item.attendance_allowance > 0 
-              ? `<span style="font-weight: 700; color: #1D4ED8; border-bottom: 1px dashed #2563EB;">${utils.formatCurrency(item.attendance_allowance)} ✏️</span>` 
-              : `<span class="badge" style="background:#EFF6FF; color:#2563EB; border: 1px dashed #93C5FD; font-weight: 600; cursor: pointer;">+ Nhập CC</span>`
+              ? `<span class="editable-val" style="font-weight: 700; color: var(--hk-brand-700);">${utils.formatCurrency(item.attendance_allowance)}</span>` 
+              : `<span class="emp-meta-pill emp-meta-pill--noacc" style="cursor: pointer;">+ Nhập</span>`
             }
           </td>
-          <td class="editable-cell" style="text-align: right; font-weight: 600; color: #047857;" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa thưởng hiệu quả CV">${effBonus > 0 ? `<span class="editable-val">${utils.formatCurrency(effBonus)} <span class="editable-hint-icon">✏️</span></span>` : '-'}</td>
-          <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa tiền cơm">${item.lunch_allowance > 0 ? utils.formatCurrency(item.lunch_allowance) : '-'}</td>
-          <td class="editable-cell" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa thưởng đi lại">${travelPay > 0 ? utils.formatCurrency(travelPay) : '-'}</td>
-          <td class="editable-cell" style="color: var(--color-accent);" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa thưởng khác">${item.bonus > 0 ? '+' + utils.formatCurrency(item.bonus) : '-'}</td>
+          <td class="editable-cell" style="text-align: right; font-weight: 600; color: #047857;" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa thưởng hiệu quả CV">${effBonus > 0 ? `<span class="editable-val">${utils.formatCurrency(effBonus)}</span>` : '—'}</td>
+          <td class="editable-cell" style="text-align: right;" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa tiền cơm">${item.lunch_allowance > 0 ? utils.formatCurrency(item.lunch_allowance) : '—'}</td>
+          <td class="editable-cell" style="text-align: right;" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa thưởng đi lại">${travelPay > 0 ? utils.formatCurrency(travelPay) : '—'}</td>
+          <td class="editable-cell" style="text-align: right; color: var(--hk-brand-700);" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa thưởng khác">${item.bonus > 0 ? '+' + utils.formatCurrency(item.bonus) : '—'}</td>
           ${uniformCellHtml}
           ${renderCustomColCells(item, empId)}
-          <td class="editable-cell" style="color: var(--color-danger);" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa khấu trừ">${item.deductions > 0 ? '-' + utils.formatCurrency(item.deductions) : '-'}</td>
+          <td class="editable-cell" style="text-align: right; color: var(--hk-danger);" onclick="openEditPayrollModal(${empId})" title="Bấm để chỉnh sửa khấu trừ">${item.deductions > 0 ? '-' + utils.formatCurrency(item.deductions) : '—'}</td>
           <td><strong class="cell-net-salary">${utils.formatCurrency(item.net_salary)}</strong></td>
           <td style="max-width: 250px; font-size: 12px; color: #374151;" title="${escapeHtml(item.director_review || item.note || '')}">${(item.director_review || item.note) ? `<em>${escapeHtml(item.director_review || item.note)}</em>` : '-'}</td>
           <td style="text-align: right;">
@@ -513,7 +837,7 @@ function renderPayrollTable() {
               <button class="btn btn-secondary btn-sm" onclick="openAdjustmentModal(${empId})" title="Thưởng / Khấu trừ nhanh">
                 <i data-lucide="sliders" style="width: 14px; height: 14px;"></i>
               </button>
-              <a href="phieu-luong.html?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}" target="_blank" class="btn btn-secondary btn-sm" title="Mở phiếu lương cá nhân (Điền tổng / In / Xuất Excel)">
+              <a href="phieu-luong?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}" target="_blank" class="btn btn-secondary btn-sm" title="Mở phiếu lương cá nhân (Điền tổng / In / Xuất Excel)">
                 <i data-lucide="printer" style="width: 14px; height: 14px;"></i>
               </a>
               <button class="btn btn-danger btn-sm" onclick="deletePayrollRow(${empId}, '${escapeJsStr(item.full_name)}')" title="Xóa dòng tính lương này">
@@ -622,7 +946,7 @@ function renderPayrollTable() {
             <td>-</td>
             <td><strong style="color: #B45309;">${utils.formatCurrency(pSub)}</strong></td>
             <td style="text-align: right;">
-              <a href="phieu-luong.html?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}&split_part=probation" target="_blank" class="btn btn-secondary btn-sm" style="border-color: #FCD34D; color: #92400E; background: #FEF3C7;" title="Mở riêng Phiếu lương Thử việc (${pLabel})">
+              <a href="phieu-luong?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}&split_part=probation" target="_blank" class="btn btn-secondary btn-sm" style="border-color: #FCD34D; color: #92400E; background: #FEF3C7;" title="Mở riêng Phiếu lương Thử việc (${pLabel})">
                 <i data-lucide="file-text" style="width: 13px; height: 13px;"></i> Phiếu TV
               </a>
             </td>
@@ -646,7 +970,7 @@ function renderPayrollTable() {
             <td>-</td>
             <td><strong style="color: #047857;">${utils.formatCurrency(oSub)}</strong></td>
             <td style="text-align: right;">
-              <a href="phieu-luong.html?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}&split_part=official" target="_blank" class="btn btn-secondary btn-sm" style="border-color: #6EE7B7; color: #065F46; background: #D1FAE5;" title="Mở riêng Phiếu lương Chính thức (${oLabel})">
+              <a href="phieu-luong?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}&split_part=official" target="_blank" class="btn btn-secondary btn-sm" style="border-color: #6EE7B7; color: #065F46; background: #D1FAE5;" title="Mở riêng Phiếu lương Chính thức (${oLabel})">
                 <i data-lucide="file-text" style="width: 13px; height: 13px;"></i> Phiếu CT
               </a>
             </td>
@@ -747,7 +1071,7 @@ function renderPayrollTable() {
               <button class="btn btn-secondary btn-sm" onclick="openAdjustmentModal(${empId})" title="Thưởng / Khấu trừ nhanh">
                 <i data-lucide="sliders" style="width: 14px; height: 14px;"></i>
               </button>
-              <a href="phieu-luong.html?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}" target="_blank" class="btn btn-secondary btn-sm" title="Mở phiếu lương cá nhân (Điền tổng / In / Xuất Excel)">
+              <a href="phieu-luong?employee_id=${empId}&month=${currentMonth}&year=${currentYear}&branch_id=${currentBranchId}" target="_blank" class="btn btn-secondary btn-sm" title="Mở phiếu lương cá nhân (Điền tổng / In / Xuất Excel)">
                 <i data-lucide="printer" style="width: 14px; height: 14px;"></i>
               </a>
               <button class="btn btn-danger btn-sm" onclick="deletePayrollRow(${empId}, '${escapeJsStr(item.full_name)}')" title="Xóa dòng tính lương này">

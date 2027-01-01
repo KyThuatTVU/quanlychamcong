@@ -2908,7 +2908,7 @@ class Payroll {
     public function getPayslip(int $empId, int $month, int $year): ?array {
         $stmt = $this->db->prepare("
             SELECT p.*, 
-                   e.branch_id, e.employee_code, e.full_name, e.position, e.salary_type, e.has_hourly_work, e.has_extended_shifts, e.phone, e.time_frame,
+                   e.branch_id, e.employee_code, e.full_name, e.position, e.salary_type, e.has_hourly_work, e.has_extended_shifts, e.phone, e.bank_name, e.bank_account, e.bank_owner, e.bank_qr_image, e.time_frame,
                    e.start_date,
                    p.probation_end_date AS saved_probation_end_date,
                    COALESCE(p.probation_end_date, e.probation_end_date) AS probation_end_date,

@@ -1,14 +1,30 @@
 <?php
+declare(strict_types=1);
+
 /**
- * CẤU HÌNH ĐĂNG NHẬP BẰNG GOOGLE (GOOGLE OAUTH2 / GOOGLE IDENTITY SERVICES)
+ * CẤU HÌNH GOOGLE OAUTH 2.0 CLIENT ID & DANH SÁCH QUẢN TRỊ VIÊN MẶC ĐỊNH
+ * Ưu tiên đọc từ biến môi trường (.env / .env.hosting), dự phòng tệp cấu hình nội bộ.
  */
 
-define('GOOGLE_CLIENT_ID', getenv('GOOGLE_CLIENT_ID') ?: '331656917201-8kfe6id1fiecvq68pm9n6oi2f92a0jeo.apps.googleusercontent.com');
-define('GOOGLE_CLIENT_SECRET', getenv('GOOGLE_CLIENT_SECRET') ?: '');
+require_once __DIR__ . '/../helpers/env.php';
 
-// Danh sách email quản trị viên mặc định (được cấp toàn quyền SUPER_ADMIN)
-$DEFAULT_ADMIN_EMAILS = [
-    'nguyenhuynhkithuat84tv@gmail.com',
-    'admin@happykids.edu.vn',
-    'kythuat@happykids.edu.vn'
-];
+Env::load();
+
+$envClientId = trim((string)(Env::get('GOOGLE_CLIENT_ID', '') ?? ''));
+if ($envClientId !== '' && $envClientId !== 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com') {
+    define('GOOGLE_CLIENT_ID', $envClientId);
+} else {
+    define('GOOGLE_CLIENT_ID', 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com');
+}
+
+$envEmailsRaw = trim((string)(Env::get('GOOGLE_ALLOWED_EMAILS', 'happykidscanglong@gmail.com') ?? ''));
+$parsedEmails = array_values(array_filter(array_map(
+    static fn(string $e): string => strtolower(trim($e)),
+    explode(',', $envEmailsRaw)
+)));
+
+if (empty($parsedEmails)) {
+    $parsedEmails = ['happykidscanglong@gmail.com'];
+}
+
+$DEFAULT_ADMIN_EMAILS = $parsedEmails;

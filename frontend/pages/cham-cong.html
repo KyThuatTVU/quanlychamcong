@@ -1,73 +1,36 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Chấm Công Chi Tiết & Ma Trận — HappyKids HRM</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Chấm Công Nhanh — HappyKids HRM</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="icon" type="image/png" href="../assets/logo.png">
-  <link rel="stylesheet" href="../css/style.css?v=20261226">
-  <style>
-    .matrix-wrapper {
-      position: relative;
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-md);
-      overflow-x: auto;
-      background: #fff;
-    }
-    .sticky-col-code {
-      position: sticky;
-      left: 0;
-      background: #fff;
-      z-index: 10;
-      border-right: 1px solid var(--color-border);
-      min-width: 80px;
-    }
-    .sticky-col-name {
-      position: sticky;
-      left: 80px;
-      background: #fff;
-      z-index: 10;
-      border-right: 2px solid var(--color-border);
-      min-width: 170px;
-    }
-    th.sticky-col-code, th.sticky-col-name {
-      background: var(--color-surface-muted) !important;
-      z-index: 15;
-    }
-    .cell-x { color: var(--color-accent); font-weight: 700; }
-    .cell-tc { color: var(--color-primary); font-weight: 700; }
-    .cell-leave { color: var(--color-warning); font-weight: 700; }
-    .cell-absent { color: var(--color-danger); font-weight: 700; }
-    .cell-none { color: #CBD5E1; }
-    .day-sunday { background: #FFF1F2 !important; color: #BE123C; }
-    .day-sat { background: #F8FAFC; }
-    .day-today { background: #EFF6FF !important; border-bottom: 2px solid var(--color-primary); }
-  </style>
+  <link rel="icon" type="image/webp" href="../assets/logo-happykids-ck.webp">
+  <link rel="stylesheet" href="../css/style.css?v=20270112">
 </head>
 <body>
-  <!-- SIDEBAR ĐIỀU HƯỚNG -->
-  <aside class="app-sidebar">
+  <!-- SIDEBAR ĐIỀU HƯỚNG (BOTANICAL TEAL #0B4239) -->
+  <aside class="app-sidebar no-print">
     <div class="brand-header">
-      <div style="display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0;">
+      <div class="brand-header-left">
         <div class="brand-logo-icon">
-          <img src="../assets/logo.png" alt="HappyKids Logo" class="brand-logo-img">
+          <img src="../assets/logo-happykids-ck.webp" alt="HappyKids-CK Logo" class="brand-logo-img">
         </div>
         <div class="brand-text">
           <h2>HAPPYKIDS</h2>
-          <p>Quản Lý Nhân Sự & Công</p>
+          <p>Quản Lý Nhân Sự &amp; Công</p>
         </div>
       </div>
-      <button class="btn-sidebar-close" id="btn-sidebar-collapse" title="Thu gọn Menu để thấy full bảng">
+      <button class="btn-sidebar-close" id="btn-sidebar-collapse" title="Thu gọn Menu">
         <i data-lucide="chevron-left"></i>
       </button>
     </div>
 
     <div class="sidebar-branch-selector">
-      <label>Cơ Sở Đang Chọn</label>
+      <label for="sidebar-branch-select">Cơ Sở Đang Chọn</label>
       <select id="sidebar-branch-select" class="branch-select-box">
         <option value="1">Chi nhánh Càng Long</option>
         <option value="2">Chi nhánh Tân Nhựt</option>
@@ -75,37 +38,39 @@
     </div>
 
     <nav class="sidebar-nav">
-      <div class="nav-section-title">Nghiệp vụ chính</div>
-      <a href="index.html" class="nav-item">
+      <div class="nav-section-title">Tổng quan</div>
+      <a href="./" class="nav-item">
         <i data-lucide="layout-dashboard"></i>
         <span>Tổng quan</span>
       </a>
-      <a href="cham-cong.html" class="nav-item active">
+
+      <div class="nav-section-title">Nghiệp vụ</div>
+      <a href="cham-cong" class="nav-item active">
         <i data-lucide="calendar-check"></i>
-        <span>Chấm công & Điểm danh</span>
+        <span>Chấm công nhanh</span>
       </a>
-      <a href="nhan-su.html" class="nav-item">
+      <a href="nhan-su" class="nav-item">
         <i data-lucide="users"></i>
         <span>Hồ sơ giáo viên</span>
       </a>
-      <a href="tinh-luong.html" class="nav-item">
+      <a href="tinh-luong" class="nav-item">
         <i data-lucide="calculator"></i>
         <span>Bảng tính lương</span>
       </a>
-      <a href="phieu-luong.html" class="nav-item">
+      <a href="phieu-luong" class="nav-item">
         <i data-lucide="receipt"></i>
         <span>Lương chi tiết</span>
       </a>
 
       <div class="nav-section-title">Hệ thống</div>
-      <a href="cau-hinh.html" class="nav-item">
+      <a href="cau-hinh" class="nav-item">
         <i data-lucide="settings"></i>
         <span>Cấu hình tham số</span>
       </a>
     </nav>
 
     <div class="sidebar-user">
-      <img src="https://ui-avatars.com/api/?name=Admin&background=2563EB&color=fff" alt="User Avatar" class="user-avatar">
+      <img src="https://ui-avatars.com/api/?name=Admin&background=12665a&color=fff" alt="User Avatar" class="user-avatar">
       <div class="user-info">
         <div class="user-name">Đang tải...</div>
         <div class="user-role">Quản trị viên</div>
@@ -118,148 +83,158 @@
 
   <!-- NỘI DUNG CHÍNH -->
   <main class="app-main">
-    <header class="app-header">
-      <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
-        <button class="btn-toggle-sidebar" id="btn-toggle-sidebar" title="Thu gọn / Mở rộng thanh Menu">
+    <header class="app-header no-print">
+      <div class="header-left">
+        <button class="btn-toggle-sidebar" id="btn-toggle-sidebar" title="Thu gọn / Mở rộng Menu">
           <i data-lucide="menu"></i>
-          <span class="btn-toggle-text">Thu gọn Menu</span>
+          <span class="btn-toggle-text">Thu gọn</span>
         </button>
         <div class="header-title-box">
-          <h1 id="page-branch-title">Bảng Chấm Công Chi Tiết Theo Giờ</h1>
-          <p id="page-branch-subtitle">Nhập giờ vào/ra thực tế, tự động tính phút trễ, ca tối và ký hiệu công ngày</p>
+          <h1 id="page-branch-title">Chấm Công 1 Chạm</h1>
+          <p id="page-branch-subtitle">Bấm chọn trạng thái đi làm của từng giáo viên — không cần nhập giờ, tự động lưu</p>
         </div>
       </div>
+
       <div class="header-actions">
-        <!-- Nút Xuất Excel Bảng Công Ma Trận -->
-        <button class="btn btn-secondary btn-sm" id="btn-export-attendance-excel" title="Xuất bảng chấm công ma trận tháng ra file Excel chuẩn đẹp">
-          <i data-lucide="file-spreadsheet" style="color: #059669;"></i>
-          <span>Xuất Excel Bảng Công</span>
+        <button class="btn btn-hk-outline btn-sm" id="btn-toggle-compact" title="Chuyển chế độ xem gọn nhiều dòng trên 1 màn hình">
+          <i data-lucide="minimize-2"></i>
+          <span class="hide-mobile">Xem gọn</span>
         </button>
-        <!-- Nút mở rộng toàn màn hình để chụp báo cáo -->
-        <button class="btn btn-secondary btn-sm" id="btn-fullscreen-toggle" title="Xem toàn màn hình không có thanh cuộn để chụp ảnh báo cáo">
-          <i data-lucide="maximize-2"></i>
-          <span>Chụp báo cáo (Full)</span>
+        <button class="btn btn-hk-outline btn-sm" id="btn-export-attendance-excel" title="Xuất bảng chấm công ma trận tháng ra file Excel">
+          <i data-lucide="file-spreadsheet"></i>
+          <span class="hide-mobile">Xuất Excel</span>
         </button>
-        <!-- Nút lưu toàn bộ ngày (Màu xanh lá 10%) -->
-        <button class="btn btn-accent" id="btn-save-all-daily">
+        <button class="btn btn-hk" id="btn-save-all-daily">
           <i data-lucide="save"></i>
-          <span>Lưu Bảng Công Ngày</span>
+          <span>Lưu Ngày</span>
         </button>
       </div>
     </header>
 
     <div class="app-content">
-      <!-- THANH CHỌN CHẾ ĐỘ XEM & BỘ LỌC -->
-      <div class="card" style="margin-bottom: 20px;">
-        <div class="card-body" style="padding: 16px 20px;">
-          <div class="filter-toolbar" style="margin-bottom: 0;">
-            <!-- CHUYỂN ĐỔI CHẾ ĐỘ: XEM THEO NGÀY (EXCEL FORM) vs MA TRẬN CẢ THÁNG -->
-            <div class="tab-pill-group">
-              <button class="tab-pill active" id="view-mode-daily">
-                <i data-lucide="calendar" style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;"></i> Bảng Chi Tiết Theo Ngày (Mẫu Excel)
-              </button>
-              <button class="tab-pill" id="view-mode-matrix">
-                <i data-lucide="grid" style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;"></i> Bảng Ma Trận Cả Tháng (1 - 31)
-              </button>
-            </div>
+      <div class="page-stack">
 
-            <!-- TAB PHÂN LOẠI LƯƠNG CỨNG / LƯƠNG THEO GIỜ -->
-            <div class="tab-pill-group">
-              <button class="tab-pill active" data-salary-type="FIXED" id="tab-fixed">Lương Cứng</button>
-              <button class="tab-pill" data-salary-type="HOURLY" id="tab-hourly">Lương Theo Giờ</button>
-            </div>
-
-            <!-- CHỌN NGÀY (DÀNH CHO CHẾ ĐỘ XEM THEO NGÀY) -->
-            <div class="filter-group" id="group-filter-daily">
-              <label class="form-label" style="margin-bottom: 0; font-size: 13px;">Chọn ngày:</label>
-              <input type="date" class="form-control" id="input-daily-date" style="width: 150px; padding: 5px 10px;">
-              <button class="btn btn-secondary btn-sm" id="btn-prev-day" title="Ngày trước">◀</button>
-              <button class="btn btn-secondary btn-sm" id="btn-today">Hôm nay</button>
-              <button class="btn btn-secondary btn-sm" id="btn-next-day" title="Ngày sau">▶</button>
-            </div>
-
-            <!-- CHỌN THÁNG/NĂM (DÀNH CHO CHẾ ĐỘ XEM MA TRẬN) -->
-            <div class="filter-group" id="group-filter-matrix" style="display: none;">
-              <select id="select-month" class="form-control" style="width: 110px; padding: 6px 12px;">
-                <option value="1">Tháng 1</option><option value="2">Tháng 2</option><option value="3">Tháng 3</option>
-                <option value="4">Tháng 4</option><option value="5">Tháng 5</option><option value="6">Tháng 6</option>
-                <option value="7">Tháng 7</option><option value="8">Tháng 8</option><option value="9">Tháng 9</option>
-                <option value="10">Tháng 10</option><option value="11">Tháng 11</option><option value="12">Tháng 12</option>
-              </select>
-              <select id="select-year" class="form-control" style="width: 95px; padding: 6px 12px;">
-                <option value="2025">2025</option><option value="2026">2026</option><option value="2027">2027</option><option value="2028">2028</option>
-              </select>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ================================================================= -->
-      <!-- VIEW 1: BẢNG CHẤM CÔNG CHI TIẾT THEO NGÀY (Y HỆT FORM EXCEL) -->
-      <!-- ================================================================= -->
-      <div id="section-daily-view">
-        <!-- BANNER NGÀY CHUẨN EXCEL -->
-        <div class="daily-banner">
-          <div style="display: flex; align-items: center; gap: 10px;">
-            <i data-lucide="calendar"></i>
-            <span id="daily-banner-title">📅 Đang nạp lịch chấm công...</span>
-          </div>
-          <div id="daily-banner-hint" style="font-size: 13px; font-weight: 500; color: #1E40AF;">
-            💡 Nhập giờ vào / ra ➔ Hệ thống tự tính toán phút, đi trễ, ca tối và tự động lưu
-          </div>
-        </div>
-
+        <!-- THANH CHẾ ĐỘ XEM, NHÓM LƯƠNG & CHỌN NGÀY -->
         <div class="card">
-          <div class="card-body p-0">
-            <div class="table-responsive">
-              <!-- BẢNG LƯƠNG CỨNG (CHI TIẾT GIỜ VÀO, GIỜ RA, TRỄ, TĂNG CA, KÝ HIỆU X) -->
-              <table class="table-excel-daily" id="daily-table-fixed">
+          <div class="card-body" style="padding: 14px 18px;">
+            <div class="filter-toolbar">
+              <!-- Chế độ xem: Chấm công ngày vs Ma trận tháng -->
+              <div class="tab-pill-group">
+                <button class="tab-pill active" id="view-mode-daily">
+                  <i data-lucide="check-square" style="width: 15px; height: 15px;"></i>
+                  <span>Chấm công ngày</span>
+                </button>
+                <button class="tab-pill" id="view-mode-matrix">
+                  <i data-lucide="grid" style="width: 15px; height: 15px;"></i>
+                  <span>Ma trận tháng</span>
+                </button>
+              </div>
+
+              <!-- Nhóm Lương Cứng vs Lương Theo Giờ -->
+              <div class="tab-pill-group">
+                <button class="tab-pill active" data-salary-type="FIXED" id="tab-fixed">Lương Cứng</button>
+                <button class="tab-pill" data-salary-type="HOURLY" id="tab-hourly">Lương Theo Giờ</button>
+              </div>
+
+              <!-- Bộ chọn ngày (Chế độ Ngày) -->
+              <div class="att-date-nav" id="group-filter-daily">
+                <button class="btn btn-hk-outline btn-icon" id="btn-prev-day" title="Ngày trước">
+                  <i data-lucide="chevron-left"></i>
+                </button>
+                <input type="date" class="form-control" id="input-daily-date" aria-label="Chọn ngày chấm công">
+                <button class="btn btn-hk-outline btn-icon" id="btn-next-day" title="Ngày sau">
+                  <i data-lucide="chevron-right"></i>
+                </button>
+                <button class="btn btn-hk-outline btn-sm" id="btn-today">Hôm nay</button>
+              </div>
+
+              <!-- Bộ chọn tháng/năm (Chế độ Ma Trận) -->
+              <div class="filter-group" id="group-filter-matrix" style="display: none;">
+                <select id="select-month" class="form-control" style="width: 120px;">
+                  <option value="1">Tháng 1</option><option value="2">Tháng 2</option><option value="3">Tháng 3</option>
+                  <option value="4">Tháng 4</option><option value="5">Tháng 5</option><option value="6">Tháng 6</option>
+                  <option value="7">Tháng 7</option><option value="8">Tháng 8</option><option value="9">Tháng 9</option>
+                  <option value="10">Tháng 10</option><option value="11">Tháng 11</option><option value="12">Tháng 12</option>
+                </select>
+                <select id="select-year" class="form-control" style="width: 100px;">
+                  <option value="2025">2025</option><option value="2026">2026</option><option value="2027">2027</option><option value="2028">2028</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- VIEW 1: BẢNG CHẤM CÔNG 1 CHẠM THEO NGÀY (KHÔNG CẦN NHẬP GIỜ) -->
+        <!-- ================================================================= -->
+        <div id="section-daily-view" class="page-stack">
+          <!-- BẢNG CHẤM CÔNG CHÍNH KÈM THANH TÓM TẮT NGÀY LIỀN MẠCH -->
+          <div class="table-card">
+            <div class="att-board-header">
+              <div class="att-board-header__left">
+                <div class="att-board-header__date">
+                  <span class="att-board-header__icon">
+                    <i data-lucide="calendar" style="width: 17px; height: 17px;"></i>
+                  </span>
+                  <strong id="daily-banner-title" class="att-board-header__title">Đang nạp lịch chấm công...</strong>
+                </div>
+                <span class="att-board-header__divider" aria-hidden="true"></span>
+                <div class="att-summary-strip" id="daily-summary-strip">
+                  <!-- Render động thống kê tức thì -->
+                </div>
+              </div>
+
+              <div class="filter-group" id="daily-quick-actions">
+                <button type="button" class="btn btn-accent btn-sm" id="btn-mark-all-present" title="Đánh dấu tất cả giáo viên chưa chấm là Đi làm (X)">
+                  <i data-lucide="check-check"></i>
+                  <span>Đi làm tất cả (X)</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="table-responsive att-board-wrap">
+              <!-- BẢNG LƯƠNG CỨNG: 1 CHẠM CHỌN TRẠNG THÁI (X / 0.5 / P / K / L) + CA TỐI -->
+              <table class="att-board" id="daily-table-fixed">
                 <thead>
                   <tr>
-                    <th style="width: 45px;">STT</th>
-                    <th style="width: 80px;">Mã GV</th>
-                    <th style="min-width: 170px;" class="text-left">Họ và tên</th>
-                    <th style="min-width: 150px;" class="text-left">Chức vụ / Bộ phận</th>
-                    <th style="min-width: 140px;">Ca quy định (HĐ)</th>
-                    <th style="width: 110px;">Giờ vào (HH:MM)</th>
-                    <th style="width: 110px;">Giờ ra (HH:MM)</th>
-                    <th style="width: 100px;">Thời gian làm</th>
-                    <th style="width: 95px;">Đi trễ (phút)</th>
-                    <th style="width: 105px;">Dạy ca tối</th>
-                    <th style="width: 95px;">Số ca tối</th>
-                    <th style="width: 95px;">Ký hiệu công</th>
-                    <th style="width: 130px;">Trạng thái xác nhận</th>
+                    <th style="width: 48px; text-align: center;">STT</th>
+                    <th style="min-width: 200px;">Giáo viên</th>
+                    <th style="min-width: 390px;">Trạng thái đi làm hôm nay (1 chạm)</th>
+                    <th style="min-width: 210px;">Ca tối / Tăng ca (CT)</th>
+                    <th style="min-width: 160px;">Ghi chú</th>
+                    <th style="width: 108px; text-align: center;">Ký hiệu</th>
                   </tr>
                 </thead>
                 <tbody id="daily-tbody-fixed">
                   <tr>
-                    <td colspan="13" style="padding: 40px; color: var(--color-text-secondary);">
-                      Đang nạp dữ liệu chi tiết ngày...
+                    <td colspan="6">
+                      <div class="hk-empty-state">
+                        <div class="hk-empty-state__title">Đang nạp danh sách chấm công...</div>
+                      </div>
                     </td>
                   </tr>
                 </tbody>
               </table>
 
-              <!-- BẢNG LƯƠNG THEO GIỜ (NHẬP TRỰC TIẾP SỐ CA TRONG NGÀY & CHẤM CÔNG BÁN TRÚ) -->
-              <table class="table-excel-daily" id="daily-table-hourly" style="display: none;">
+              <!-- BẢNG LƯƠNG THEO GIỜ: 1 CHẠM SỐ CA + BUỔI DẠY + BÁN TRÚ -->
+              <table class="att-board" id="daily-table-hourly" style="display: none;">
                 <thead>
                   <tr>
-                    <th style="width: 45px;">STT</th>
-                    <th style="width: 80px;">Mã GV</th>
-                    <th style="min-width: 170px;" class="text-left">Họ và tên</th>
-                    <th style="min-width: 140px;" class="text-left">Chức vụ / Bộ phận</th>
-                    <th style="min-width: 130px;">Ca quy định (HĐ)</th>
-                    <th style="min-width: 215px; background: #0E7490 !important; color: #fff !important;">👉 Số ca dạy trong ngày</th>
-                    <th id="th-hourly-shift" style="min-width: 215px; background: #0284C7 !important; color: #fff !important; text-align: center;" title="Chọn nhanh buổi Sáng / Chiều / Tối cho giáo viên có mở rộng ca hoặc đơn giá riêng theo buổi">🕒 Buổi dạy (Mở rộng ca)</th>
-                    <th style="min-width: 155px; background: #059669 !important; color: #fff !important;">🍱 Bán trú (BT)</th>
-                    <th style="width: 125px;">Trạng thái xác nhận</th>
-                    <th style="min-width: 170px;">Ghi chú ngày</th>
+                    <th style="width: 44px; text-align: center;">STT</th>
+                    <th style="min-width: 195px;">Giáo viên</th>
+                    <th style="min-width: 300px;">Số ca dạy hôm nay</th>
+                    <th id="th-hourly-shift" style="min-width: 175px;">Buổi dạy</th>
+                    <th style="min-width: 155px;">Bán trú (BT)</th>
+                    <th style="min-width: 145px;">Ghi chú</th>
+                    <th style="width: 112px; text-align: center;">Trạng thái</th>
                   </tr>
                 </thead>
                 <tbody id="daily-tbody-hourly">
                   <tr>
-                    <td colspan="10" style="padding: 40px; color: var(--color-text-secondary);">
-                      Đang nạp dữ liệu chấm công theo ca...
+                    <td colspan="7">
+                      <div class="hk-empty-state">
+                        <div class="hk-empty-state__title">Đang nạp dữ liệu chấm công theo ca...</div>
+                      </div>
                     </td>
                   </tr>
                 </tbody>
@@ -267,45 +242,54 @@
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- ================================================================= -->
-      <!-- VIEW 2: BẢNG MA TRẬN CẢ THÁNG (1 -> 31 NGÀY) -->
-      <!-- ================================================================= -->
-      <div id="section-matrix-view" style="display: none;">
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title" id="matrix-title">Ma trận ngày công — Tháng 10/2026</div>
-            <span style="font-size: 12.5px; color: var(--color-text-secondary);">
-              💡 Nhấp vào ô ngày bất kỳ để xem/sửa nhanh
-            </span>
-          </div>
-          <div class="card-body p-0">
-            <div class="matrix-wrapper">
-              <table class="table-clean table-matrix" id="attendance-table">
-                <thead id="matrix-thead"></thead>
-                <tbody id="matrix-tbody">
-                  <tr>
-                    <td colspan="36" style="text-align: center; padding: 40px; color: var(--color-text-secondary);">
-                      Đang nạp dữ liệu ma trận...
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+        <!-- ================================================================= -->
+        <!-- VIEW 2: BẢNG MA TRẬN CẢ THÁNG (1 -> 31 NGÀY) -->
+        <!-- ================================================================= -->
+        <div id="section-matrix-view" style="display: none;">
+          <div class="table-card">
+            <div class="card-header">
+              <div>
+                <div class="card-title" id="matrix-title">Ma trận ngày công</div>
+                <div class="card-subtitle">Chạm vào ô ngày bất kỳ để mở chấm công chi tiết ngày đó</div>
+              </div>
+              <div class="att-summary-strip">
+                <span class="att-summary-pill att-summary-pill--present">X: Đi làm</span>
+                <span class="att-summary-pill att-summary-pill--half">0.5: Nửa ngày</span>
+                <span class="att-summary-pill att-summary-pill--ot">CT: Ca tối</span>
+                <span class="att-summary-pill att-summary-pill--leave">P: Phép</span>
+                <span class="att-summary-pill att-summary-pill--absent">K: Nghỉ KP</span>
+              </div>
+            </div>
+            <div class="card-body p-0">
+              <div class="matrix-wrapper">
+                <table class="table-clean table-matrix" id="attendance-table">
+                  <thead id="matrix-thead"></thead>
+                  <tbody id="matrix-tbody">
+                    <tr>
+                      <td colspan="36">
+                        <div class="hk-empty-state">
+                          <div class="hk-empty-state__title">Đang nạp dữ liệu ma trận...</div>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
+
       </div>
     </div>
   </main>
 
   <script src="../js/api.js"></script>
-  <script src="../js/utils.js?v=20261206"></script>
+  <script src="../js/utils.js?v=20270112"></script>
   <script src="../js/auth.js"></script>
-  <!-- Thư viện xuất Excel chuẩn đẹp chuyên nghiệp -->
   <script src="../js/libs/exceljs.min.js"></script>
   <script src="../js/libs/FileSaver.min.js"></script>
   <script src="../js/excel-export.js?v=20261215"></script>
-  <script src="../js/cham-cong.js?v=20261226"></script>
+  <script src="../js/cham-cong.js?v=20270102"></script>
 </body>
 </html>

@@ -1,25 +1,27 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hồ Sơ Giáo Viên — HappyKids HRM</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="icon" type="image/png" href="../assets/logo.png">
-  <link rel="stylesheet" href="../css/style.css">
+  <link rel="icon" type="image/webp" href="../assets/logo-happykids-ck.webp">
+  <link rel="stylesheet" href="../css/style.css?v=20270112">
 </head>
 <body>
-  <aside class="app-sidebar">
+  <aside class="app-sidebar no-print">
     <div class="brand-header">
-      <div class="brand-logo-icon">
-        <img src="../assets/logo.png" alt="HappyKids Logo" class="brand-logo-img">
-      </div>
-      <div class="brand-text">
-        <h2>HAPPYKIDS</h2>
-        <p>Quản Lý Nhân Sự & Công</p>
+      <div class="brand-header-left">
+        <div class="brand-logo-icon">
+          <img src="../assets/logo-happykids-ck.webp" alt="HappyKids-CK Logo" class="brand-logo-img">
+        </div>
+        <div class="brand-text">
+          <h2>HAPPYKIDS</h2>
+          <p>Quản Lý Nhân Sự &amp; Công</p>
+        </div>
       </div>
       <button class="btn-sidebar-collapse" id="btn-sidebar-collapse" title="Thu gọn Menu">
         <i data-lucide="chevron-left"></i>
@@ -27,7 +29,7 @@
     </div>
 
     <div class="sidebar-branch-selector">
-      <label>Cơ Sở Đang Chọn</label>
+      <label for="sidebar-branch-select">Cơ Sở Đang Chọn</label>
       <select id="sidebar-branch-select" class="branch-select-box">
         <option value="1">Chi nhánh Càng Long</option>
         <option value="2">Chi nhánh Tân Nhựt</option>
@@ -35,37 +37,39 @@
     </div>
 
     <nav class="sidebar-nav">
-      <div class="nav-section-title">Nghiệp vụ chính</div>
-      <a href="index.html" class="nav-item">
+      <div class="nav-section-title">Tổng quan</div>
+      <a href="./" class="nav-item">
         <i data-lucide="layout-dashboard"></i>
         <span>Tổng quan</span>
       </a>
-      <a href="cham-cong.html" class="nav-item">
+
+      <div class="nav-section-title">Nghiệp vụ</div>
+      <a href="cham-cong" class="nav-item">
         <i data-lucide="calendar-check"></i>
-        <span>Chấm công ma trận</span>
+        <span>Chấm công nhanh</span>
       </a>
-      <a href="nhan-su.html" class="nav-item active">
+      <a href="nhan-su" class="nav-item active">
         <i data-lucide="users"></i>
         <span>Hồ sơ giáo viên</span>
       </a>
-      <a href="tinh-luong.html" class="nav-item">
+      <a href="tinh-luong" class="nav-item">
         <i data-lucide="calculator"></i>
         <span>Bảng tính lương</span>
       </a>
-      <a href="phieu-luong.html" class="nav-item">
+      <a href="phieu-luong" class="nav-item">
         <i data-lucide="receipt"></i>
         <span>Lương chi tiết</span>
       </a>
 
       <div class="nav-section-title">Hệ thống</div>
-      <a href="cau-hinh.html" class="nav-item">
+      <a href="cau-hinh" class="nav-item">
         <i data-lucide="settings"></i>
         <span>Cấu hình tham số</span>
       </a>
     </nav>
 
     <div class="sidebar-user">
-      <img src="https://ui-avatars.com/api/?name=Admin&background=2563EB&color=fff" alt="User Avatar" class="user-avatar">
+      <img src="https://ui-avatars.com/api/?name=Admin&background=12665a&color=fff" alt="User Avatar" class="user-avatar">
       <div class="user-info">
         <div class="user-name">Đang tải...</div>
         <div class="user-role">Quản trị viên</div>
@@ -77,500 +81,1175 @@
   </aside>
 
   <main class="app-main">
-    <header class="app-header">
-      <div style="display: flex; align-items: center; gap: 12px;">
-        <button class="btn-toggle-sidebar" id="btn-toggle-sidebar">
+    <header class="app-header no-print">
+      <div class="header-left">
+        <button class="btn-toggle-sidebar" id="btn-toggle-sidebar" title="Thu gọn / Mở rộng Menu">
           <i data-lucide="menu"></i>
+          <span class="btn-toggle-text">Thu gọn</span>
         </button>
         <div class="header-title-box">
-          <h1 id="page-branch-title">Quản Lý Danh Sách Giáo Viên</h1>
-          <p>Thiết lập mức lương, khung giờ hợp đồng và chế độ phụ cấp của từng cơ sở</p>
+          <h1 id="page-branch-title">Hồ Sơ Giáo Viên</h1>
+          <p>Thiết lập thông tin, mức lương và tài khoản nhân sự dễ dàng trên mọi thiết bị</p>
         </div>
       </div>
       <div class="header-actions">
-        <!-- Nút Xuất Excel Danh Sách Giáo Viên -->
-        <button class="btn btn-secondary" id="btn-export-emp-excel" title="Xuất danh sách nhân sự ra file Excel đẹp chuyên nghiệp">
-          <i data-lucide="file-spreadsheet" style="color: #059669;"></i>
-          <span>Xuất Excel DS</span>
+        <button class="btn btn-hk-outline btn-sm" id="btn-reorder-emp-codes" title="Sắp xếp & chuẩn hóa lại mã nhân sự liên tục (GV / NV)">
+          <i data-lucide="list-ordered"></i>
+          <span class="hide-mobile">Sắp xếp mã số</span>
         </button>
-        <!-- Nút Thêm mới (Xanh dương - 30%) -->
-        <button class="btn btn-primary" id="btn-add-employee">
+        <button class="btn btn-hk-outline btn-sm" id="btn-export-emp-excel" title="Xuất danh sách nhân sự ra file Excel">
+          <i data-lucide="file-spreadsheet"></i>
+          <span class="hide-mobile">Xuất Excel</span>
+        </button>
+        <button class="btn btn-hk" id="btn-add-employee">
           <i data-lucide="user-plus"></i>
-          <span>Thêm Giáo Viên Mới</span>
+          <span>Thêm Giáo Viên</span>
         </button>
       </div>
     </header>
 
     <div class="app-content">
-      <div class="card">
-        <div class="card-header">
-          <div class="filter-group" style="flex: 1; max-width: 320px;">
-            <input type="text" id="input-search" class="form-control" placeholder="Tìm theo tên hoặc mã GV...">
+      <div class="page-stack">
+
+        <!-- 4 THẺ THỐNG KÊ NHANH -->
+        <section class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-icon brand"><i data-lucide="users"></i></div>
+            <div class="stat-meta">
+              <div class="stat-label">Tổng Hồ Sơ</div>
+              <div class="stat-value" id="emp-kpi-total">0</div>
+              <div class="stat-desc">Tại chi nhánh đang chọn</div>
+            </div>
           </div>
-          <div class="tab-pill-group">
-            <button class="tab-pill active" data-type="" id="filter-all">Tất cả</button>
-            <button class="tab-pill" data-type="FIXED" id="filter-fixed">Lương cứng</button>
-            <button class="tab-pill" data-type="HOURLY" id="filter-hourly">Lương theo giờ</button>
+          <div class="stat-card">
+            <div class="stat-icon success"><i data-lucide="user-check"></i></div>
+            <div class="stat-meta">
+              <div class="stat-label">Đang Làm Việc</div>
+              <div class="stat-value" id="emp-kpi-active">0</div>
+              <div class="stat-desc">Nhân sự hiện hành</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon info"><i data-lucide="award"></i></div>
+            <div class="stat-meta">
+              <div class="stat-label">Lương Cứng</div>
+              <div class="stat-value" id="emp-kpi-fixed">0</div>
+              <div class="stat-desc">Toàn thời gian &amp; Bán trú</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon accent"><i data-lucide="clock"></i></div>
+            <div class="stat-meta">
+              <div class="stat-label">Lương Theo Giờ</div>
+              <div class="stat-value" id="emp-kpi-hourly">0</div>
+              <div class="stat-desc">Dạy theo ca 90 phút</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- DANH SÁCH GIÁO VIÊN DẠNG LƯỚI THẺ (HỖ TRỢ CHUYỂN NHANH SANG DẠNG BẢNG) -->
+        <div class="table-card">
+          <div class="card-header" style="gap: 12px; flex-wrap: wrap;">
+            <div class="search-input-wrap" style="max-width: 340px;">
+              <i data-lucide="search"></i>
+              <input type="text" id="input-search" class="form-control" placeholder="Tìm theo tên, mã GV hoặc SĐT...">
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <div class="tab-pill-group">
+                <button class="tab-pill active" data-type="" id="filter-all">Tất cả</button>
+                <button class="tab-pill" data-type="FIXED" id="filter-fixed">Lương cứng</button>
+                <button class="tab-pill" data-type="HOURLY" id="filter-hourly">Lương giờ</button>
+              </div>
+              <div class="emp-view-switch" role="group" aria-label="Chế độ hiển thị">
+                <button type="button" class="emp-view-btn active" id="view-mode-grid" title="Xem dạng lưới thẻ">
+                  <i data-lucide="layout-grid"></i><span>Lưới</span>
+                </button>
+                <button type="button" class="emp-view-btn" id="view-mode-table" title="Xem dạng bảng">
+                  <i data-lucide="list"></i><span>Bảng</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-body p-0">
+            <!-- CHẾ ĐỘ 1: LƯỚI THẺ HIỆN ĐẠI (MẶC ĐỊNH) -->
+            <div id="employee-grid" class="emp-card-grid">
+              <div class="hk-empty-state" style="grid-column: 1 / -1;">
+                <div class="hk-empty-state__title">Đang nạp danh sách hồ sơ...</div>
+              </div>
+            </div>
+
+            <!-- CHẾ ĐỘ 2: BẢNG GỌN GÀNG (TÙY CHỌN) -->
+            <div class="table-responsive" id="employee-table-wrap" style="display: none;">
+              <table class="table-clean emp-table-mobile-cards">
+                <thead>
+                  <tr>
+                    <th style="width: 44px; text-align: center;" class="hk-col-mobile-hide">STT</th>
+                    <th>Giáo viên</th>
+                    <th class="hk-col-mobile-hide">Chức vụ</th>
+                    <th>Hình thức</th>
+                    <th>Mức lương / Đơn giá</th>
+                    <th style="text-align: center;">Ngày chuẩn</th>
+                    <th class="hk-col-mobile-hide" style="white-space: nowrap;">Lương / Ngày</th>
+                    <th class="hk-col-mobile-hide" style="white-space: nowrap;">Đi lại</th>
+                    <th style="text-align: center;" class="hk-col-mobile-hide">Cơm</th>
+                    <th style="text-align: right;">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="employee-tbody">
+                  <tr>
+                    <td colspan="10">
+                      <div class="hk-empty-state">
+                        <div class="hk-empty-state__title">Đang nạp danh sách hồ sơ...</div>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table-clean">
-              <thead>
-                <tr>
-                  <th style="width: 45px; text-align: center;">STT</th>
-                  <th>Mã GV</th>
-                  <th>Họ và Tên</th>
-                  <th>Chức vụ / Bộ phận</th>
-                  <th>Hình thức</th>
-                  <th>Lương Cơ Bản</th>
-                  <th style="text-align: center;">Ngày Chuẩn</th>
-                  <th>Lương / Ngày</th>
-                  <th>Thưởng Đi Lại</th>
-                  <th style="text-align: center;">Chế Độ Cơm</th>
-                  <th>Khung Giờ HĐ</th>
-                  <th style="text-align: right;">Hành động</th>
-                </tr>
-              </thead>
-              <tbody id="employee-tbody">
-                <tr>
-                  <td colspan="12" style="text-align: center; padding: 40px; color: var(--color-text-secondary);">
-                    Đang nạp danh sách hồ sơ...
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
       </div>
     </div>
   </main>
 
-  <!-- MODAL THÊM / SỬA HỒ SƠ GIÁO VIÊN -->
+  <!-- ========================================================================= -->
+  <!-- MODAL HỒ SƠ NHÂN SỰ 2 CỘT CHUẨN HRIS (7 NHÓM + ĐẦY ĐỦ NGHIỆP VỤ LƯƠNG) -->
+  <!-- ========================================================================= -->
   <div class="modal-overlay" id="employee-modal">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-xl modal-hr-dossier">
       <div class="modal-header">
-        <div class="modal-title" id="emp-modal-title">Thêm Hồ Sơ Giáo Viên Mới</div>
-        <button class="modal-close" onclick="closeEmployeeModal()">&times;</button>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0;">
+          <span class="hr-header-kicker"><i data-lucide="id-card" style="width:13px;height:13px;"></i> Hồ Sơ Nhân Sự</span>
+          <div class="modal-title" id="emp-modal-title" style="font-size: 15.5px;">Thêm Hồ Sơ Nhân Sự Mới</div>
+        </div>
+        <button class="modal-close" onclick="closeEmployeeModal()" aria-label="Đóng">&times;</button>
       </div>
-      <div class="modal-body">
-        <form id="employee-form">
-          <input type="hidden" id="emp-form-id">
 
-          <!-- SECTION 1: THÔNG TIN CƠ BẢN -->
-          <div class="form-section">
-            <div class="form-section-title">
-              <i data-lucide="user"></i> 1. Thông Tin Cơ Bản
+      <div class="hr-dossier-layout">
+        <!-- CỘT TRÁI: THẺ ĐỊNH DANH NHÂN SỰ + MENU DỌC 7 NHÓM HỒ SƠ -->
+        <aside class="hr-dossier-aside">
+          <div class="hr-aside-profile">
+            <div class="hr-aside-avatar-wrap">
+              <div class="hr-aside-avatar" id="hr-aside-avatar">NV</div>
+              <input type="file" id="hr-aside-portrait-input" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="onHrDocFilePicked('portrait', this)">
+              <button type="button" class="hr-aside-avatar-btn" title="Đổi ảnh chân dung nhân sự" onclick="document.getElementById('hr-aside-portrait-input').click()">
+                <i data-lucide="camera"></i>
+              </button>
             </div>
-            <div class="grid-2">
-              <div class="form-group">
-                <label class="form-label">Mã Giáo Viên <span class="required">*</span></label>
-                <input type="text" class="form-control" id="emp-form-code" placeholder="VD: GV001" required>
+            <div style="min-width: 0; flex: 1;">
+              <div class="hr-aside-name" id="hr-aside-name">Nhân sự mới</div>
+              <div class="hr-aside-meta">
+                <span class="hr-aside-code" id="hr-aside-code">GV---</span>
+                <span class="hr-aside-status" id="hr-aside-status">Đang làm việc</span>
               </div>
-              <div class="form-group">
-                <label class="form-label">Họ và Tên <span class="required">*</span></label>
-                <input type="text" class="form-control" id="emp-form-name" placeholder="VD: Nguyễn Thị Khánh Vy" required>
-              </div>
+              <div class="hr-aside-position" id="hr-aside-position">Chưa cập nhật vị trí</div>
             </div>
-            <div class="grid-2">
-              <div class="form-group">
-                <label class="form-label">Chức vụ / Bộ phận</label>
-                <input type="text" class="form-control" id="emp-form-position" placeholder="VD: Giáo viên Bán Trú">
+            <div class="hr-aside-progress">
+              <div class="hr-aside-progress__top">
+                <span>Độ hoàn thiện hồ sơ</span>
+                <span class="hr-aside-progress__pct" id="hr-completion-badge">0%</span>
               </div>
-              <div class="form-group">
-                <label class="form-label">Số điện thoại liên hệ</label>
-                <input type="text" class="form-control" id="emp-form-phone" placeholder="VD: 0949480299">
-              </div>
-            </div>
-            <div class="grid-3" style="margin-top: 10px; background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: var(--radius-sm); padding: 10px 12px;">
-              <div class="form-group" style="margin-bottom: 0;">
-                <label class="form-label" style="font-weight: 700;">Trạng thái công tác <span class="required">*</span></label>
-                <select class="form-control" id="emp-form-status" style="font-weight: 600;" onchange="toggleResignedDateField()">
-                  <option value="ACTIVE" selected>🟢 Đang làm việc</option>
-                  <option value="RESIGNED">🔴 Đã nghỉ việc</option>
-                  <option value="LEAVE">🟡 Nghỉ phép tạm thời</option>
-                </select>
-              </div>
-              <div class="form-group" style="margin-bottom: 0;">
-                <label class="form-label">Ngày vào làm</label>
-                <input type="date" class="form-control" id="emp-form-start-date" onchange="onEmpStartDateChange()">
-              </div>
-              <div class="form-group" id="group-resigned-date" style="margin-bottom: 0; display: none;">
-                <label class="form-label" style="color: #BE123C; font-weight: 700;">Ngày nghỉ việc <span class="required">*</span></label>
-                <input type="date" class="form-control" id="emp-form-resigned-date" style="border-color: #F87171; background: #FFF1F2;">
+              <div class="hr-aside-progress__track">
+                <div class="hr-aside-progress__fill" id="hr-completion-bar-fill"></div>
               </div>
             </div>
           </div>
 
-          <!-- SECTION 2: HÌNH THỨC & THÔNG SỐ LƯƠNG -->
-          <div class="form-section">
-            <div class="form-section-title">
-              <i data-lucide="banknote"></i> 2. Hình Thức Lương & Định Mức Chi Trả
-            </div>
-            
-            <div class="form-group">
-              <label class="form-label">Hình thức tính lương <span class="required">*</span></label>
-              <select class="form-control" id="emp-form-salary-type" style="font-weight: 600;">
-                <option value="FIXED">Lương Cứng (Hợp đồng toàn thời gian / Bán trú cố định)</option>
-                <option value="HOURLY">Lương Theo Giờ / Theo Ca (Thỉnh giảng, 90 phút/ca)</option>
-              </select>
-            </div>
+          <nav class="hr-modal-tabs" role="tablist" id="hr-modal-tabs">
+            <button type="button" class="hr-tab-btn active" data-hr-tab="1" onclick="switchHrTab(1)">
+              <i data-lucide="user"></i>
+              <span class="hr-tab-label">1. Thông tin cá nhân</span>
+              <span class="hr-tab-dot" id="hr-tab-dot-1"></span>
+            </button>
+            <button type="button" class="hr-tab-btn" data-hr-tab="2" onclick="switchHrTab(2)">
+              <i data-lucide="heart-handshake"></i>
+              <span class="hr-tab-label">2. Gia đình &amp; Khẩn cấp</span>
+              <span class="hr-tab-dot" id="hr-tab-dot-2"></span>
+            </button>
+            <button type="button" class="hr-tab-btn" data-hr-tab="3" onclick="switchHrTab(3)">
+              <i data-lucide="graduation-cap"></i>
+              <span class="hr-tab-label">3. Học vấn &amp; Chuyên môn</span>
+              <span class="hr-tab-dot" id="hr-tab-dot-3"></span>
+            </button>
+            <button type="button" class="hr-tab-btn" data-hr-tab="4" onclick="switchHrTab(4)">
+              <i data-lucide="briefcase"></i>
+              <span class="hr-tab-label">4. Công việc &amp; Tài khoản</span>
+              <span class="hr-tab-dot" id="hr-tab-dot-4"></span>
+            </button>
+            <button type="button" class="hr-tab-btn" data-hr-tab="5" onclick="switchHrTab(5)">
+              <i data-lucide="wallet"></i>
+              <span class="hr-tab-label">5. Lương, NH &amp; Thuế</span>
+              <span class="hr-tab-dot" id="hr-tab-dot-5"></span>
+            </button>
+            <button type="button" class="hr-tab-btn" data-hr-tab="6" onclick="switchHrTab(6)">
+              <i data-lucide="shield"></i>
+              <span class="hr-tab-label">6. Bảo hiểm &amp; Lao động</span>
+              <span class="hr-tab-dot" id="hr-tab-dot-6"></span>
+            </button>
+            <button type="button" class="hr-tab-btn" data-hr-tab="7" onclick="switchHrTab(7)">
+              <i data-lucide="folder-open"></i>
+              <span class="hr-tab-label">7. Hồ sơ &amp; Giấy tờ</span>
+              <span class="hr-tab-mini-badge" id="hr-tab-doc-badge">0/8</span>
+            </button>
+          </nav>
+        </aside>
 
-            <!-- CÁC THÔNG SỐ RIÊNG CHO LƯƠNG CỨNG -->
-            <div id="section-salary-fixed">
-              <div class="form-group" style="margin-bottom: 12px;">
-                <label class="form-label">Chế độ tính ngày công chuẩn <span class="required">*</span></label>
-                <select class="form-control" id="emp-form-std-mode" onchange="onStdDaysModeChange()">
-                  <option value="AUTO_OFF_SUN">Tự động theo lịch tháng — Nghỉ Chủ Nhật (Làm T2 – T7)</option>
-                  <option value="AUTO_OFF_SAT_SUN">Tự động theo lịch tháng — Nghỉ Thứ 7 &amp; CN (Làm T2 – T6)</option>
-                  <option value="AUTO_HALF_SAT">Tự động theo lịch tháng — Nghỉ CN &amp; nửa ngày Thứ 7</option>
-                  <option value="FIXED">Cố định theo hợp đồng (không đổi theo tháng)</option>
-                </select>
-                <span class="form-hint" id="emp-form-std-mode-hint">Tự tính theo số ngày thực tế trừ ngày nghỉ cuối tuần từng tháng (ngày lễ vẫn giữ nguyên ngày chuẩn, nghỉ lễ chấm ký hiệu L hưởng nguyên lương).</span>
+        <!-- CỘT PHẢI: VÙNG NHẬP LIỆU SẠCH & THANH LƯU CỐ ĐỊNH -->
+        <div class="hr-dossier-main">
+          <div class="modal-body" id="hr-modal-body">
+            <form id="employee-form" novalidate>
+              <input type="hidden" id="emp-form-id">
+
+          <!-- =============================================================== -->
+          <!-- TAB 1: NHÓM 1 — THÔNG TIN CÁ NHÂN (12 TRƯỜNG + MÃ NHÂN SỰ) -->
+          <!-- =============================================================== -->
+          <div class="hr-tab-pane active" id="hr-pane-1">
+            <div class="form-section" style="margin-bottom: 0;">
+              <div class="form-section-title">
+                <span class="form-section-title-left"><i data-lucide="user"></i> Nhóm 1. Thông Tin Cá Nhân</span>
               </div>
-
-              <div class="grid-3">
-                <div class="form-group">
-                  <label class="form-label">Lương cơ bản tháng (VNĐ) <span class="required">*</span></label>
-                  <input type="number" class="form-control" id="emp-form-base-salary" placeholder="VD: 5040000" step="100000" oninput="calcEmpDailyRateLive()">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Ngày công chuẩn (ngày) <span class="required">*</span></label>
-                  <input type="number" step="0.5" class="form-control" id="emp-form-std-days" value="26.0" placeholder="VD: 26 hoặc 22" oninput="calcEmpDailyRateLive()">
-                  <span class="form-hint" id="emp-form-std-days-hint">Tự động cập nhật theo lịch từng tháng</span>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Lương / ngày (VNĐ)</label>
-                  <input type="text" class="form-control" id="emp-form-daily-rate" placeholder="0 ₫" readonly style="background: #F3F4F6; font-weight: 700; color: var(--color-primary);">
-                  <span class="form-hint">= Lương cơ bản ÷ Ngày công chuẩn</span>
-                </div>
-              </div>
-
-              <div style="background: #FFFDF5; border: 1px dashed #F59E0B; border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 14px;">
-                <div style="font-size: 12px; font-weight: 700; color: #92400E; margin-bottom: 8px;">Chế độ Thử việc → Chính thức (tự tách 2 bảng lương theo Ngày vào làm)</div>
-                <div class="grid-2" style="gap: 10px;">
-                  <div class="form-group" style="margin-bottom: 8px;">
-                    <label class="form-label" style="color: #92400E;">Lương thử việc (VNĐ/tháng)</label>
-                    <input type="number" class="form-control" id="emp-form-probation-salary" placeholder="VD: 5000000" step="100000" oninput="onEmployeeProbationInputChange()">
-                    <span class="form-hint">Mức lương trong giai đoạn thử việc</span>
+              <div class="form-grid">
+                <div class="form-group span-4">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px;">
+                    <label class="form-label" for="emp-form-code" style="margin-bottom: 0;">Mã Nhân Sự <span class="required">*</span></label>
+                    <div class="hr-prefix-switch" id="emp-code-prefix-switch" title="Chọn nhóm GV (Giáo viên) hoặc NV (Nhân viên/Quản lý) để tự nhảy mã">
+                      <button type="button" class="hr-prefix-btn active" data-prefix="GV" onclick="selectEmpCodePrefix('GV', true)">GV</button>
+                      <button type="button" class="hr-prefix-btn" data-prefix="NV" onclick="selectEmpCodePrefix('NV', true)">NV</button>
+                    </div>
                   </div>
-                  <div class="form-group" style="margin-bottom: 8px;">
-                    <label class="form-label" style="color: #065F46;">Lương chính thức (VNĐ/tháng)</label>
-                    <input type="number" class="form-control" id="emp-form-official-salary" placeholder="VD: 6000000" step="100000" oninput="onEmployeeProbationInputChange()">
-                    <span class="form-hint">Mức lương sau khi lên chính thức</span>
+                  <div style="display: flex; gap: 6px;">
+                    <input type="text" class="form-control" id="emp-form-code" placeholder="Tự động nhảy mã..." required style="font-weight: 700; color: var(--hk-brand-800);">
+                    <button type="button" class="btn btn-hk-outline btn-icon" id="btn-regen-emp-code" title="Tự nhảy mã tiếp theo không trùng từ CSDL" style="flex-shrink: 0; min-height: 40px; width: 40px;">
+                      <i data-lucide="wand-2"></i>
+                    </button>
                   </div>
+                  <span class="form-hint" id="emp-code-auto-hint">Tự động nhảy mã liên tục từ CSDL (GV / NV)</span>
                 </div>
-                <div class="form-group" style="margin-bottom: 0;">
-                  <label class="form-label" style="color: #475569;">Ngày kết thúc thử việc (mặc định = Ngày vào làm + 1 tháng, lên chính thức từ ngày hôm sau)</label>
-                  <input type="date" class="form-control" id="emp-form-fixed-probation-end-date" onchange="onEmpProbationEndDateManualChange('FIXED')">
-                  <span class="form-hint">Chỉ cần chọn Ngày vào làm + nhập lương thử việc &amp; chính thức, hệ thống tự điền ngày hết thử việc và tự chia 2 bảng lương.</span>
+                <div class="form-group span-5">
+                  <label class="form-label" for="emp-form-name">Họ và tên khai sinh <span class="required">*</span></label>
+                  <input type="text" class="form-control" id="emp-form-name" placeholder="VD: Nguyễn Thị Khánh Vy" required>
                 </div>
-                <div id="emp-fixed-probation-preview" style="display: none; margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: #FEF3C7; border: 1px solid #FCD34D; font-size: 12px; color: #78350F; line-height: 1.5;"></div>
-              </div>
-
-              <div class="grid-3">
-                <div class="form-group">
-                  <label class="form-label">Thưởng Đi Lại (VNĐ/tháng)</label>
-                  <input type="number" class="form-control" id="emp-form-travel-rate" placeholder="0" step="50000">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Thưởng Hiệu Quả CV (VNĐ)</label>
-                  <input type="number" class="form-control" id="emp-form-efficiency-bonus" placeholder="0" step="50000">
-                  <span class="form-hint">VD: 100k, 200k, 400k...</span>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Chế độ cơm trưa (25k/ngày)</label>
-                  <select class="form-control" id="emp-form-has-lunch">
-                    <option value="1">Có hưởng (25k × Ngày X)</option>
-                    <option value="0">Không hưởng (0 ₫)</option>
+                <div class="form-group span-3">
+                  <label class="form-label" for="hr-gender">Giới tính</label>
+                  <select class="form-control" id="hr-gender">
+                    <option value="">-- Chọn --</option>
+                    <option value="Nữ">Nữ</option>
+                    <option value="Nam">Nam</option>
+                    <option value="Khác">Khác</option>
                   </select>
                 </div>
+
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-birth-date">Ngày, tháng, năm sinh</label>
+                  <input type="date" class="form-control" id="hr-birth-date">
+                </div>
+                <div class="form-group span-4">
+                  <label class="form-label" for="emp-form-phone">Số điện thoại cá nhân</label>
+                  <input type="tel" inputmode="tel" class="form-control" id="emp-form-phone" placeholder="VD: 0949 480 299">
+                </div>
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-personal-email">Email cá nhân</label>
+                  <input type="email" class="form-control" id="hr-personal-email" placeholder="VD: ten@gmail.com">
+                </div>
+
+                <div class="hr-subsection-divider">Mốc vào làm &amp; Thử việc (tự động +1 tháng)</div>
+
+                <div class="form-group span-4">
+                  <label class="form-label" for="emp-form-start-date-quick">Ngày vào làm</label>
+                  <input type="date" class="form-control" id="emp-form-start-date-quick" onchange="onEmpStartDateChange(this)">
+                  <span class="form-hint">Chọn ngày vào làm để tự suy ra ngày hết thử việc</span>
+                </div>
+                <div class="form-group span-4">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:5px;">
+                    <label class="form-label" for="emp-form-probation-end-quick" style="margin-bottom:0;">Ngày kết thúc thử việc</label>
+                    <button type="button" id="btn-reset-prob-end" onclick="resetAutoProbationEndDate()" style="display:none; border:none; background:none; color:#0F766E; font-size:11px; font-weight:700; cursor:pointer; padding:0;">Đặt lại +1 tháng</button>
+                  </div>
+                  <input type="date" class="form-control" id="emp-form-probation-end-quick" onchange="onEmpProbationEndDateManualChange('QUICK')">
+                  <span class="form-hint" id="emp-prob-end-auto-hint">Mặc định = Ngày vào làm + 1 tháng (VD: 25/12 &rarr; 25/01)</span>
+                </div>
+                <div class="form-group span-4">
+                  <label class="form-label">Lộ trình thử việc &rarr; chính thức</label>
+                  <div id="emp-probation-timeline-pill" style="min-height: 39px; display: flex; align-items: center; padding: 6px 11px; border-radius: 9px; background: #F4F8F6; border: 1px dashed #CBE0D8; font-size: 12px; color: #566B65; line-height: 1.35;">
+                    Chưa chọn ngày vào làm
+                  </div>
+                </div>
+
+                <div class="hr-subsection-divider">Giấy tờ định danh &amp; Cư trú</div>
+
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-cccd-number">Số CCCD</label>
+                  <input type="text" inputmode="numeric" class="form-control" id="hr-cccd-number" placeholder="12 chữ số CCCD" maxlength="20">
+                </div>
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-cccd-issue-date">Ngày cấp CCCD</label>
+                  <input type="date" class="form-control" id="hr-cccd-issue-date">
+                </div>
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-cccd-issue-place">Nơi cấp CCCD</label>
+                  <input type="text" class="form-control" id="hr-cccd-issue-place" placeholder="VD: Cục Cảnh sát QLHC về TTXH">
+                </div>
+
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-ethnicity">Dân tộc</label>
+                  <input type="text" class="form-control" id="hr-ethnicity" placeholder="VD: Kinh">
+                </div>
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-nationality">Quốc tịch</label>
+                  <input type="text" class="form-control" id="hr-nationality" placeholder="VD: Việt Nam" value="Việt Nam">
+                </div>
+
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-permanent-address">Địa chỉ thường trú</label>
+                  <textarea class="form-control" id="hr-permanent-address" rows="2" placeholder="Số nhà, ấp/đường, xã/phường, huyện/TP, tỉnh..."></textarea>
+                </div>
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-current-address">Nơi ở hiện tại</label>
+                  <textarea class="form-control" id="hr-current-address" rows="2" placeholder="Địa chỉ đang cư trú hiện tại..."></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 2: NHÓM 2 — THÔNG TIN GIA ĐÌNH & LIÊN HỆ KHẨN CẤP -->
+          <!-- =============================================================== -->
+          <div class="hr-tab-pane" id="hr-pane-2">
+            <div class="form-section" style="margin-bottom: 0;">
+              <div class="form-section-title">
+                <span class="form-section-title-left"><i data-lucide="heart-handshake"></i> Nhóm 2. Thông Tin Gia Đình &amp; Liên Hệ Khẩn Cấp</span>
+              </div>
+              <div class="hk-callout hk-callout--brand" style="margin-bottom: 14px; font-size: 12px;">
+                <div>Chỉ thu thập thông tin cần thiết cho liên hệ khẩn cấp và nghiệp vụ nhân sự, tôn trọng quyền riêng tư của nhân viên.</div>
+              </div>
+              <div class="form-grid">
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-marital-status">Tình trạng hôn nhân</label>
+                  <select class="form-control" id="hr-marital-status">
+                    <option value="">-- Chọn --</option>
+                    <option value="Độc thân">Độc thân</option>
+                    <option value="Đã kết hôn">Đã kết hôn</option>
+                    <option value="Khác">Khác</option>
+                  </select>
+                </div>
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-emg-relation">Mối quan hệ người liên hệ khẩn cấp</label>
+                  <select class="form-control" id="hr-emg-relation">
+                    <option value="">-- Chọn mối quan hệ --</option>
+                    <option value="Cha / Mẹ">Cha / Mẹ</option>
+                    <option value="Vợ / Chồng">Vợ / Chồng</option>
+                    <option value="Anh / Chị / Em">Anh / Chị / Em</option>
+                    <option value="Người thân khác">Người thân khác</option>
+                    <option value="Bạn bè / Đồng nghiệp">Bạn bè / Đồng nghiệp</option>
+                  </select>
+                </div>
+
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-emg-name">Họ tên người liên hệ khẩn cấp</label>
+                  <input type="text" class="form-control" id="hr-emg-name" placeholder="VD: Nguyễn Văn A">
+                </div>
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-emg-phone">Số điện thoại người liên hệ</label>
+                  <input type="tel" inputmode="tel" class="form-control" id="hr-emg-phone" placeholder="VD: 0912 345 678">
+                </div>
+
+                <div class="form-group span-12">
+                  <label class="form-label" for="hr-emg-address">Địa chỉ người liên hệ (Tùy chọn)</label>
+                  <textarea class="form-control" id="hr-emg-address" rows="2" placeholder="Địa chỉ người liên hệ khẩn cấp..."></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 3: NHÓM 3 — TRÌNH ĐỘ HỌC VẤN & CHUYÊN MÔN -->
+          <!-- =============================================================== -->
+          <div class="hr-tab-pane" id="hr-pane-3">
+            <div class="form-section" style="margin-bottom: 0;">
+              <div class="form-section-title">
+                <span class="form-section-title-left"><i data-lucide="graduation-cap"></i> Nhóm 3. Trình Độ Học Vấn &amp; Chuyên Môn</span>
+              </div>
+              <div class="form-grid">
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-edu-level">Trình độ học vấn cao nhất</label>
+                  <select class="form-control" id="hr-edu-level">
+                    <option value="">-- Chọn trình độ --</option>
+                    <option value="THPT">THPT</option>
+                    <option value="Trung cấp">Trung cấp</option>
+                    <option value="Cao đẳng">Cao đẳng</option>
+                    <option value="Đại học">Đại học</option>
+                    <option value="Thạc sĩ">Thạc sĩ</option>
+                    <option value="Tiến sĩ">Tiến sĩ</option>
+                    <option value="Khác">Khác</option>
+                  </select>
+                </div>
+                <div class="form-group span-5">
+                  <label class="form-label" for="hr-major">Chuyên ngành đào tạo</label>
+                  <input type="text" class="form-control" id="hr-major" placeholder="VD: Giáo dục Mầm non, Tâm lý học, Giáo dục Đặc biệt...">
+                </div>
+                <div class="form-group span-3">
+                  <label class="form-label" for="hr-grad-year">Năm tốt nghiệp</label>
+                  <input type="text" inputmode="numeric" class="form-control" id="hr-grad-year" placeholder="VD: 2023" maxlength="4">
+                </div>
+
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-school-name">Trường đào tạo</label>
+                  <input type="text" class="form-control" id="hr-school-name" placeholder="VD: Trường ĐH Sư phạm TP.HCM">
+                </div>
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-prof-qual">Trình độ chuyên môn</label>
+                  <input type="text" class="form-control" id="hr-prof-qual" placeholder="VD: Cử nhân Sư phạm Tiểu học, Chuyên viên Can thiệp sớm...">
+                </div>
+
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-cert-pedagogy">Chứng chỉ nghiệp vụ sư phạm</label>
+                  <select class="form-control" id="hr-cert-pedagogy">
+                    <option value="">-- Chọn --</option>
+                    <option value="Đã có">Đã có</option>
+                    <option value="Đang theo học">Đang theo học</option>
+                    <option value="Chưa có">Chưa có</option>
+                  </select>
+                </div>
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-cert-special-ed">Chứng chỉ giáo dục đặc biệt</label>
+                  <select class="form-control" id="hr-cert-special-ed">
+                    <option value="">-- Chọn --</option>
+                    <option value="Đã có">Đã có</option>
+                    <option value="Đang theo học">Đang theo học</option>
+                    <option value="Chưa có">Chưa có</option>
+                  </select>
+                </div>
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-cert-first-aid">Chứng chỉ sơ cấp cứu</label>
+                  <select class="form-control" id="hr-cert-first-aid">
+                    <option value="">-- Chọn --</option>
+                    <option value="Đã có">Đã có</option>
+                    <option value="Đang theo học">Đang theo học</option>
+                    <option value="Chưa có">Chưa có</option>
+                  </select>
+                </div>
+
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-other-certs">Các chứng chỉ chuyên môn khác</label>
+                  <textarea class="form-control" id="hr-other-certs" rows="2" placeholder="Montessori, Kỹ năng sống, Âm ngữ trị liệu..."></textarea>
+                </div>
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-lang-it">Ngoại ngữ, tin học</label>
+                  <textarea class="form-control" id="hr-lang-it" rows="2" placeholder="VD: Tiếng Anh B1, Tin học văn phòng cơ bản (Word, Excel)..."></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 4: NHÓM 4 — THÔNG TIN CÔNG VIỆC, KHUNG GIỜ & TÀI KHOẢN -->
+          <!-- =============================================================== -->
+          <div class="hr-tab-pane" id="hr-pane-4">
+            <div class="form-section">
+              <div class="form-section-title">
+                <span class="form-section-title-left"><i data-lucide="briefcase"></i> Nhóm 4. Thông Tin Công Việc</span>
+              </div>
+              <div class="form-grid">
+                <div class="form-group span-12">
+                  <label class="form-label" for="emp-form-position">Vị trí công việc</label>
+                  <input type="text" class="form-control" id="emp-form-position" placeholder="VD: Giáo viên mầm non, Giáo viên kỹ năng sống...">
+                  <div class="preset-chip-row" style="margin-top: 7px;">
+                    <button type="button" class="preset-chip" onclick="setQuickValue('emp-form-position', 'Giáo viên mầm non')">GV Mầm non</button>
+                    <button type="button" class="preset-chip" onclick="setQuickValue('emp-form-position', 'Giáo viên tiểu học')">GV Tiểu học</button>
+                    <button type="button" class="preset-chip" onclick="setQuickValue('emp-form-position', 'Giáo viên giáo dục đặc biệt')">GV GD Đặc biệt</button>
+                    <button type="button" class="preset-chip" onclick="setQuickValue('emp-form-position', 'Giáo viên kỹ năng sống')">GV Kỹ năng sống</button>
+                    <button type="button" class="preset-chip" onclick="setQuickValue('emp-form-position', 'Nhân viên tư vấn tuyển sinh')">Tư vấn tuyển sinh</button>
+                    <button type="button" class="preset-chip" onclick="setQuickValue('emp-form-position', 'Nhân viên hành chính – nhân sự')">Hành chính – NS</button>
+                    <button type="button" class="preset-chip" onclick="setQuickValue('emp-form-position', 'Nhân viên kế toán')">Kế toán</button>
+                    <button type="button" class="preset-chip" onclick="setQuickValue('emp-form-position', 'Nhân viên chăm sóc học viên')">CS Học viên</button>
+                    <button type="button" class="preset-chip" onclick="setQuickValue('emp-form-position', 'Quản lý cơ sở')">Quản lý cơ sở</button>
+                  </div>
+                </div>
+
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-department">Bộ phận công tác</label>
+                  <select class="form-control" id="hr-department">
+                    <option value="">-- Chọn bộ phận --</option>
+                    <option value="Giảng dạy – Chuyên môn">Giảng dạy – Chuyên môn</option>
+                    <option value="Giáo dục đặc biệt">Giáo dục đặc biệt</option>
+                    <option value="Kỹ năng sống &amp; Bán trú">Kỹ năng sống &amp; Bán trú</option>
+                    <option value="Tư vấn tuyển sinh &amp; CSKH">Tư vấn tuyển sinh &amp; CSKH</option>
+                    <option value="Hành chính – Nhân sự">Hành chính – Nhân sự</option>
+                    <option value="Kế toán – Tài chính">Kế toán – Tài chính</option>
+                    <option value="Ban Quản lý cơ sở">Ban Quản lý cơ sở</option>
+                    <option value="Bộ phận khác">Bộ phận khác</option>
+                  </select>
+                </div>
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-work-location">Cơ sở làm việc</label>
+                  <select class="form-control" id="hr-work-location">
+                    <option value="Cơ sở Càng Long">Cơ sở Càng Long</option>
+                    <option value="Cơ sở Tân Nhựt">Cơ sở Tân Nhựt</option>
+                    <option value="Văn phòng trung tâm">Văn phòng trung tâm</option>
+                    <option value="Khác">Khác</option>
+                  </select>
+                </div>
+                <div class="form-group span-4">
+                  <label class="form-label" for="emp-form-status">Trạng thái làm việc <span class="required">*</span></label>
+                  <select class="form-control" id="emp-form-status" onchange="toggleResignedDateField()">
+                    <option value="ACTIVE" selected>Đang làm việc</option>
+                    <option value="LEAVE">Tạm nghỉ phép</option>
+                    <option value="RESIGNED">Đã nghỉ việc</option>
+                  </select>
+                </div>
+
+                <div class="form-group span-4">
+                  <label class="form-label" for="emp-form-start-date">Ngày bắt đầu làm việc</label>
+                  <input type="date" class="form-control" id="emp-form-start-date" onchange="onEmpStartDateChange(this)">
+                </div>
+                <div class="form-group span-4">
+                  <label class="form-label" for="emp-form-probation-end-tab4">Ngày kết thúc thử việc (+1 tháng)</label>
+                  <input type="date" class="form-control" id="emp-form-probation-end-tab4" onchange="onEmpProbationEndDateManualChange('TAB4')">
+                </div>
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-work-arrangement">Hình thức làm việc</label>
+                  <select class="form-control" id="hr-work-arrangement">
+                    <option value="">-- Chọn --</option>
+                    <option value="Toàn thời gian (Full-time)">Toàn thời gian (Full-time)</option>
+                    <option value="Bán thời gian (Part-time)">Bán thời gian (Part-time)</option>
+                    <option value="Thỉnh giảng / Theo ca">Thỉnh giảng / Theo ca</option>
+                    <option value="Cộng tác viên">Cộng tác viên</option>
+                    <option value="Thực tập sinh">Thực tập sinh</option>
+                  </select>
+                </div>
+
+                <div class="form-group span-12" id="group-resigned-date" style="display: none; background: #FFF5F5; border: 1px solid #FECACA; border-radius: 10px; padding: 10px 12px;">
+                  <label class="form-label" for="emp-form-resigned-date" style="color: var(--hk-danger);">Ngày nghỉ việc <span class="required">*</span></label>
+                  <input type="date" class="form-control" id="emp-form-resigned-date" style="border-color: var(--hk-danger); max-width: 280px;">
+                </div>
+
+                <div class="hr-subsection-divider">Hợp đồng, Quản lý &amp; Kinh nghiệm</div>
+
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-contract-type">Loại hợp đồng dự kiến</label>
+                  <select class="form-control" id="hr-contract-type">
+                    <option value="">-- Chọn loại hợp đồng --</option>
+                    <option value="Hợp đồng thử việc">Hợp đồng thử việc</option>
+                    <option value="HĐLĐ xác định thời hạn (12 tháng)">HĐLĐ xác định thời hạn (12 tháng)</option>
+                    <option value="HĐLĐ xác định thời hạn (24–36 tháng)">HĐLĐ xác định thời hạn (24–36 tháng)</option>
+                    <option value="HĐLĐ không xác định thời hạn">HĐLĐ không xác định thời hạn</option>
+                    <option value="Hợp đồng cộng tác viên / Dịch vụ">Hợp đồng cộng tác viên / Dịch vụ</option>
+                  </select>
+                </div>
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-direct-manager">Người quản lý trực tiếp</label>
+                  <input type="text" class="form-control" id="hr-direct-manager" placeholder="VD: Bà Nguyễn Thị Kiều / Nguyễn Huỳnh Kỹ Thuật">
+                </div>
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-shift-availability">Khả năng làm việc theo ca</label>
+                  <select class="form-control" id="hr-shift-availability">
+                    <option value="">-- Chọn --</option>
+                    <option value="Linh hoạt tất cả các ca (Sáng/Chiều/Tối)">Linh hoạt tất cả các ca</option>
+                    <option value="Giờ hành chính / Bán trú">Giờ hành chính / Bán trú</option>
+                    <option value="Ca sáng">Ca sáng</option>
+                    <option value="Ca chiều">Ca chiều</option>
+                    <option value="Ca tối &amp; Cuối tuần">Ca tối &amp; Cuối tuần</option>
+                  </select>
+                </div>
+
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-work-experience">Kinh nghiệm làm việc</label>
+                  <textarea class="form-control" id="hr-work-experience" rows="2" placeholder="VD: 3 năm giảng dạy mầm non, 1 năm can thiệp trẻ đặc biệt..."></textarea>
+                </div>
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-previous-roles">Công việc từng đảm nhiệm</label>
+                  <textarea class="form-control" id="hr-previous-roles" rows="2" placeholder="Các vị trí / đơn vị từng công tác trước đây..."></textarea>
+                </div>
+
+                <div class="form-group span-12">
+                  <label class="form-label" for="emp-form-notes">Nhận xét / Ghi chú hồ sơ (đồng bộ sang Bảng Lương)</label>
+                  <input type="text" class="form-control" id="emp-form-notes" placeholder="Nhận xét chuyên môn, lưu ý công tác...">
+                </div>
+              </div>
+            </div>
+
+            <!-- Khung giờ hợp đồng & Cấp tài khoản hệ thống (GIỮ NGUYÊN 100% ID CŨ) -->
+            <div class="form-section" style="margin-bottom: 0;">
+              <div class="form-section-title">
+                <span class="form-section-title-left"><i data-lucide="shield-check"></i> Khung Giờ Tham Khảo &amp; Tài Khoản Đăng Nhập</span>
               </div>
 
-              <div class="grid-2">
-                <div class="form-group">
-                  <label class="form-label">Đơn giá tăng ca (VNĐ/ca 1.5h)</label>
-                  <input type="number" class="form-control" id="emp-form-ot-rate" value="150000" step="10000">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Phụ cấp Bán Trú cố định (VNĐ/tháng)</label>
-                  <input type="number" class="form-control" id="emp-form-board-rate" placeholder="0" step="50000">
-                </div>
-              </div>
-
-              <!-- CHẾ ĐỘ VỪA LƯƠNG CỨNG VỪA LƯƠNG GIỜ (90P/CA) -->
-              <div style="background: #EEF2FF; border: 1.5px dashed #818CF8; border-radius: var(--radius-sm); padding: 11px 13px; margin-bottom: 12px;">
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 700; color: #3730A3; user-select: none;">
-                  <input type="checkbox" id="emp-form-has-hourly-work" onchange="toggleFixedHourlyRateBox(this.checked)" style="width: 16px; height: 16px; accent-color: #4F46E5; cursor: pointer;">
-                  <span>Kiêm làm thêm theo giờ (Vừa lương cứng vừa lương giờ — 1 ca 90 phút)</span>
-                </label>
-                <div id="emp-fixed-hourly-rate-box" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #A5B4FC;">
-                  <div class="grid-2" style="gap: 10px;">
-                    <div class="form-group" style="margin-bottom: 0;">
-                      <label class="form-label" style="color: #3730A3;">Đơn giá 1 ca giờ 90 phút (VNĐ) <span class="required">*</span></label>
-                      <input type="number" class="form-control" id="emp-form-fixed-hourly-rate" value="150000" step="5000" placeholder="VD: 150000">
-                      <span class="form-hint">VD: 150.000đ/ca (90 phút, khung 17:30 – 19:00)</span>
+              <details class="form-accordion" style="margin-bottom: 12px;">
+                <summary>
+                  <span>Khung giờ hợp đồng tham khảo (không bắt buộc)</span>
+                  <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
+                </summary>
+                <div class="form-accordion__body">
+                  <div class="form-grid">
+                    <div class="form-group span-6">
+                      <label class="form-label" for="emp-form-time-frame">Khung giờ hợp đồng</label>
+                      <input type="text" class="form-control" id="emp-form-time-frame" placeholder="VD: 8:00 - 17:30">
                     </div>
-                    <div class="form-group" style="margin-bottom: 0; display: flex; align-items: center;">
-                      <div style="font-size: 12px; color: #4338CA; line-height: 1.45;">
-                        Khi bật, nhân sự sẽ xuất hiện thêm trong tab <strong>Chấm Công Lương Theo Giờ</strong> để chấm ca 90p và được cộng tự động cả <strong>Lương cứng + Lương giờ</strong> trên cùng 1 bảng lương &amp; phiếu lương.
-                      </div>
+                    <div class="form-group span-6">
+                      <label class="form-label" for="emp-form-std-hours">Số giờ chuẩn / ngày</label>
+                      <input type="number" step="0.5" class="form-control" id="emp-form-std-hours" value="8.0">
+                    </div>
+                    <div class="form-group span-6">
+                      <label class="form-label" for="emp-form-time-in">Giờ vào quy định</label>
+                      <input type="text" class="form-control" id="emp-form-time-in" placeholder="08:00" maxlength="5">
+                    </div>
+                    <div class="form-group span-6">
+                      <label class="form-label" for="emp-form-time-out">Giờ ra quy định</label>
+                      <input type="text" class="form-control" id="emp-form-time-out" placeholder="17:30" maxlength="5">
+                    </div>
+                  </div>
+                </div>
+              </details>
+
+              <div style="background: var(--hk-surface); border: 1px solid var(--hk-border); border-radius: var(--hk-radius-sm); padding: 12px 14px;">
+                <label style="display: flex; align-items: center; gap: 9px; cursor: pointer; font-size: 13.5px; font-weight: 700; color: var(--hk-brand-800);">
+                  <input type="checkbox" id="emp-form-has-account" style="width: 18px; height: 18px; accent-color: var(--hk-brand-600);">
+                  <span>Cấp / Kích hoạt tài khoản đăng nhập hệ thống</span>
+                </label>
+
+                <div id="section-account-fields" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hk-border);">
+                  <div class="form-grid">
+                    <div class="form-group span-6">
+                      <label class="form-label" for="emp-acc-username">Tên đăng nhập (Username) <span class="required">*</span></label>
+                      <input type="text" class="form-control" id="emp-acc-username" placeholder="VD: gv001">
+                    </div>
+                    <div class="form-group span-6">
+                      <label class="form-label" for="emp-acc-email">Email đăng nhập (Tùy chọn)</label>
+                      <input type="email" class="form-control" id="emp-acc-email" placeholder="VD: gv001@happykids.edu.vn">
+                    </div>
+                    <div class="form-group span-6">
+                      <label class="form-label" for="emp-acc-password">Mật khẩu đăng nhập</label>
+                      <input type="text" class="form-control" id="emp-acc-password" placeholder="Mặc định: 123456">
+                      <span class="form-hint" id="emp-acc-pwd-hint">Thêm mới mặc định: <strong>123456</strong>.</span>
+                    </div>
+                    <div class="form-group span-6">
+                      <label class="form-label" for="emp-acc-role">Phân quyền (Vai trò)</label>
+                      <select class="form-control" id="emp-acc-role">
+                        <option value="STAFF" selected>Nhân viên nghiệp vụ (STAFF)</option>
+                        <option value="ADMIN_CANGLONG">Quản lý Càng Long</option>
+                        <option value="ADMIN_TANNHUT">Quản lý Tân Nhựt</option>
+                        <option value="VIEWER">Người xem (VIEWER)</option>
+                        <option value="SUPER_ADMIN">Quản Trị Toàn Quyền</option>
+                      </select>
+                    </div>
+                    <div class="form-group span-12">
+                      <label class="form-label" for="emp-acc-status">Trạng thái tài khoản</label>
+                      <select class="form-control" id="emp-acc-status">
+                        <option value="ACTIVE" selected>Đang hoạt động</option>
+                        <option value="BLOCKED">Khóa tài khoản</option>
+                      </select>
                     </div>
                   </div>
                 </div>
               </div>
-
-              <!-- Trường Chuyên cần ẩn (vì Chuyên cần phát sinh cuối tháng do GĐ đánh giá trên bảng lương) -->
-              <input type="hidden" id="emp-form-att-rate" value="0">
-
-              <div style="font-size: 12.5px; color: #1E40AF; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: var(--radius-sm); padding: 9px 13px; margin-top: 8px; line-height: 1.5;">
-                <i data-lucide="info" style="width: 14px; height: 14px; display: inline-block; vertical-align: -2px; color: #2563EB;"></i>
-                <strong>Quy tắc dữ liệu cố định:</strong> Đây là các thông số hợp đồng cố định hàng tháng. Tiền <strong>Chuyên cần</strong> là khoản thưởng phát sinh cuối tháng — tới cuối mỗi tháng Giám đốc sẽ đánh giá chuyên cần và nhập thưởng tại bảng Tính Lương, không cộng tự động vào lương cố định của hồ sơ.
-              </div>
             </div>
+          </div>
 
-            <!-- CÁC THÔNG SỐ RIÊNG CHO LƯƠNG THEO GIỜ / THEO CA -->
-            <div id="section-salary-hourly" style="display: none;">
-              <div class="grid-2">
-                <div class="form-group">
-                  <label class="form-label">Đơn giá dạy mặc định / ca 90 phút (VNĐ) <span class="required">*</span></label>
-                  <input type="number" class="form-control" id="emp-form-hourly-rate" placeholder="VD: 120000" step="5000">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Thưởng đi lại / Xăng xe (VNĐ/tháng)</label>
-                  <input type="number" class="form-control" id="emp-form-hourly-travel-rate" placeholder="0" step="50000">
-                </div>
+          <!-- =============================================================== -->
+          <!-- TAB 5: NHÓM 5 — TIỀN LƯƠNG (GIỮ 100% NGHIỆP VỤ CŨ), NGÂN HÀNG & THUẾ -->
+          <!-- =============================================================== -->
+          <div class="hr-tab-pane" id="hr-pane-5">
+            <!-- KHỐI 5A: TOÀN BỘ NGHIỆP VỤ ĐỊNH MỨC LƯƠNG HIỆN CÓ (100% NGUYÊN VẸN) -->
+            <div class="form-section">
+              <div class="form-section-title">
+                <span class="form-section-title-left"><i data-lucide="banknote"></i> 5A. Định Mức Lương &amp; Phụ Cấp Tính Lương Tự Động</span>
               </div>
 
-              <!-- MỞ RỘNG CA: BÁN TRÚ & LUÂN CHUYỂN CA (SÁNG / CHIỀU / TỐI / BÁN TRÚ) -->
-              <div style="background: #ECFDF5; border: 1.5px dashed #10B981; border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 14px;">
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 700; color: #065F46; user-select: none;">
-                  <input type="checkbox" id="emp-form-has-extended-shifts" onchange="toggleHourlyExtendedBox(this.checked)" style="width: 16px; height: 16px; accent-color: #059669; cursor: pointer;">
-                  <span>🔄 Mở Rộng Ca (Làm thêm Bán trú &amp; Luân chuyển ca Sáng · Chiều · Tối)</span>
-                </label>
-                <div style="font-size: 11.5px; color: #047857; margin-top: 4px; line-height: 1.4;">
-                  Giáo viên vẫn giữ hình thức chính là <strong>Lương theo giờ</strong>. Khi bật sẽ có nút chấm công <strong>Bán trú</strong> &amp; chọn ca nhanh; sau này về lại ca giờ chỉ cần tắt hoặc không chấm bán trú, dữ liệu cũ vẫn giữ nguyên.
+              <div class="form-group" style="margin-bottom: 14px;">
+                <label class="form-label">Hình thức tính lương <span class="required">*</span></label>
+                <div class="tab-pill-group" style="width: 100%; margin-bottom: 4px;">
+                  <button type="button" class="tab-pill active" id="btn-sal-type-fixed" style="flex: 1;" onclick="pickSalaryTypeUI('FIXED')">
+                    Lương Cứng (Tháng / Bán trú)
+                  </button>
+                  <button type="button" class="tab-pill" id="btn-sal-type-hourly" style="flex: 1;" onclick="pickSalaryTypeUI('HOURLY')">
+                    Lương Theo Giờ / Ca (90p)
+                  </button>
+                </div>
+                <select class="form-control" id="emp-form-salary-type" style="display: none;">
+                  <option value="FIXED">Lương Cứng</option>
+                  <option value="HOURLY">Lương Theo Giờ</option>
+                </select>
+              </div>
+
+              <!-- KHỐI LƯƠNG CỨNG -->
+              <div id="section-salary-fixed">
+                <div class="form-grid">
+                  <div class="form-group span-6">
+                    <label class="form-label" for="emp-form-base-salary">Lương cơ bản tháng (VNĐ) <span class="required">*</span></label>
+                    <input type="number" inputmode="numeric" class="form-control" id="emp-form-base-salary" placeholder="VD: 5500000" step="100000" oninput="calcEmpDailyRateLive()">
+                    <span class="currency-live-preview" id="preview-base-salary"></span>
+                    <div class="preset-chip-row">
+                      <button type="button" class="preset-chip" onclick="setQuickSalary('emp-form-base-salary', 4500000)">4.5tr</button>
+                      <button type="button" class="preset-chip" onclick="setQuickSalary('emp-form-base-salary', 5000000)">5tr</button>
+                      <button type="button" class="preset-chip" onclick="setQuickSalary('emp-form-base-salary', 5500000)">5.5tr</button>
+                      <button type="button" class="preset-chip" onclick="setQuickSalary('emp-form-base-salary', 6000000)">6tr</button>
+                      <button type="button" class="preset-chip" onclick="setQuickSalary('emp-form-base-salary', 7000000)">7tr</button>
+                    </div>
+                  </div>
+
+                  <div class="form-group span-6">
+                    <label class="form-label" for="emp-form-std-mode">Chế độ ngày công chuẩn</label>
+                    <select class="form-control" id="emp-form-std-mode" onchange="onStdDaysModeChange()">
+                      <option value="AUTO_OFF_SUN">Tự động theo tháng — Nghỉ CN (T2–T7)</option>
+                      <option value="AUTO_OFF_SAT_SUN">Tự động theo tháng — Nghỉ T7 &amp; CN (T2–T6)</option>
+                      <option value="AUTO_HALF_SAT">Tự động theo tháng — Nghỉ CN &amp; nửa T7</option>
+                      <option value="FIXED">Cố định theo hợp đồng</option>
+                    </select>
+                    <span class="form-hint" id="emp-form-std-days-hint">Tự động cập nhật theo lịch từng tháng</span>
+                  </div>
+
+                  <div class="form-group span-4">
+                    <label class="form-label" for="emp-form-std-days">Ngày công chuẩn</label>
+                    <input type="number" inputmode="decimal" step="0.5" class="form-control" id="emp-form-std-days" value="26" oninput="calcEmpDailyRateLive()">
+                  </div>
+                  <div class="form-group span-4">
+                    <label class="form-label" for="emp-form-daily-rate">Lương / ngày (Tự tính)</label>
+                    <input type="text" class="form-control" id="emp-form-daily-rate" readonly style="font-weight: 700; color: var(--hk-brand-700);">
+                  </div>
+                  <div class="form-group span-4">
+                    <label class="form-label" for="emp-form-has-lunch">Phụ cấp cơm trưa</label>
+                    <select class="form-control" id="emp-form-has-lunch">
+                      <option value="1">Có hưởng (25k × ngày X)</option>
+                      <option value="0">Không hưởng</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group span-4">
+                    <label class="form-label" for="emp-form-travel-rate">Thưởng đi lại (VNĐ)</label>
+                    <input type="number" inputmode="numeric" class="form-control" id="emp-form-travel-rate" placeholder="0" step="50000">
+                    <span class="currency-live-preview" id="preview-travel-rate"></span>
+                  </div>
+                  <div class="form-group span-4">
+                    <label class="form-label" for="emp-form-efficiency-bonus">Thưởng hiệu quả CV</label>
+                    <input type="number" inputmode="numeric" class="form-control" id="emp-form-efficiency-bonus" placeholder="0" step="50000">
+                    <span class="currency-live-preview" id="preview-eff-bonus"></span>
+                  </div>
+                  <div class="form-group span-4">
+                    <label class="form-label" for="emp-form-ot-rate">Đơn giá ca tối / TC</label>
+                    <input type="number" inputmode="numeric" class="form-control" id="emp-form-ot-rate" value="150000" step="10000">
+                    <span class="currency-live-preview" id="preview-ot-rate"></span>
+                  </div>
                 </div>
 
-                <div id="emp-hourly-extended-box" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #6EE7B7;">
-                  <!-- CÁCH 1: LƯƠNG CHUẨN BÁN TRÚ THÁNG ÷ NGÀY CÔNG CHUẨN TỪNG THÁNG -->
-                  <div style="background: #FFFFFF; border: 1.5px solid #34D399; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px;">
-                    <div style="font-size: 12px; font-weight: 700; color: #065F46; margin-bottom: 8px;">
-                      🍱 Cách 1 (Khuyên dùng): Lương chuẩn Bán trú / tháng — Tự chia Ngày công chuẩn từng tháng
+                <details class="form-accordion" id="acc-fixed-probation">
+                  <summary>
+                    <span>Chế độ Thử việc &rarr; Chính thức (nếu có tách 2 mức lương)</span>
+                    <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
+                  </summary>
+                  <div class="form-accordion__body">
+                    <div class="form-grid">
+                      <div class="form-group span-4">
+                        <label class="form-label" for="emp-form-probation-salary">Lương thử việc (VNĐ)</label>
+                        <input type="number" inputmode="numeric" class="form-control" id="emp-form-probation-salary" placeholder="VD: 5000000" step="100000" oninput="onEmployeeProbationInputChange()">
+                      </div>
+                      <div class="form-group span-4">
+                        <label class="form-label" for="emp-form-official-salary">Lương chính thức (VNĐ)</label>
+                        <input type="number" inputmode="numeric" class="form-control" id="emp-form-official-salary" placeholder="VD: 6000000" step="100000" oninput="onEmployeeProbationInputChange()">
+                      </div>
+                      <div class="form-group span-4">
+                        <label class="form-label" for="emp-form-fixed-probation-end-date">Ngày hết thử việc</label>
+                        <input type="date" class="form-control" id="emp-form-fixed-probation-end-date" onchange="onEmpProbationEndDateManualChange('FIXED')">
+                      </div>
                     </div>
-                    <div class="grid-2" style="gap: 10px;">
-                      <div class="form-group" style="margin-bottom: 6px;">
-                        <label class="form-label" style="color: #065F46; font-weight: 700; font-size: 12px;">Lương chuẩn Bán trú / tháng (VNĐ)</label>
-                        <input type="number" class="form-control" id="emp-form-boarding-base-salary" placeholder="VD: 5000000 hoặc 5040000" step="100000" oninput="calcHourlyBoardDailyLive()">
-                        <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px;">
-                          <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpBoardingBaseSalary(4000000)">4tr</button>
-                          <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpBoardingBaseSalary(4500000)">4.5tr</button>
-                          <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpBoardingBaseSalary(5000000)">5tr</button>
-                          <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpBoardingBaseSalary(5040000)">5.04tr</button>
-                          <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpBoardingBaseSalary(5500000)">5.5tr</button>
-                          <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpBoardingBaseSalary(6000000)">6tr</button>
-                          <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px; color:#BE123C;" onclick="setEmpBoardingBaseSalary(0)">0đ</button>
+                    <div id="emp-fixed-probation-preview" class="hk-callout hk-callout--accent" style="display: none; margin-top: 10px;"></div>
+                  </div>
+                </details>
+
+                <details class="form-accordion" id="acc-fixed-extra">
+                  <summary>
+                    <span>Phụ cấp Bán trú cố định &amp; Kiêm làm thêm theo giờ (tùy chọn)</span>
+                    <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
+                  </summary>
+                  <div class="form-accordion__body">
+                    <div class="form-grid">
+                      <div class="form-group span-6">
+                        <label class="form-label" for="emp-form-board-rate">Phụ cấp Bán trú cố định (VNĐ/tháng)</label>
+                        <input type="number" inputmode="numeric" class="form-control" id="emp-form-board-rate" placeholder="0" step="50000">
+                      </div>
+                      <div class="form-group span-6" style="display: flex; align-items: flex-end;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--hk-brand-800); min-height: 40px;">
+                          <input type="checkbox" id="emp-form-has-hourly-work" onchange="toggleFixedHourlyRateBox(this.checked)" style="width: 18px; height: 18px; accent-color: var(--hk-brand-600);">
+                          <span>Kiêm làm thêm theo giờ (90p/ca)</span>
+                        </label>
+                      </div>
+                    </div>
+                    <div id="emp-fixed-hourly-rate-box" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--hk-border);">
+                      <div class="form-grid">
+                        <div class="form-group span-6">
+                          <label class="form-label" for="emp-form-fixed-hourly-rate">Đơn giá 1 ca giờ (VNĐ) <span class="required">*</span></label>
+                          <input type="number" inputmode="numeric" class="form-control" id="emp-form-fixed-hourly-rate" value="150000" step="5000">
+                        </div>
+                        <div class="form-group span-6" style="display: flex; align-items: center;">
+                          <span class="form-hint" style="margin-top: 0;">Nhân sự sẽ xuất hiện thêm trong tab Chấm Công Lương Theo Giờ và tự cộng vào phiếu lương.</span>
                         </div>
                       </div>
-                      <div class="form-group" style="margin-bottom: 6px;">
-                        <label class="form-label" style="color: #047857; font-size: 12px;">Chế độ ngày công chuẩn để chia</label>
-                        <select class="form-control" id="emp-form-hourly-std-mode" onchange="onHourlyStdModeChange()" style="font-size: 12.5px;">
-                          <option value="AUTO_OFF_SUN">Tự động theo tháng — Nghỉ CN (T2–T7)</option>
-                          <option value="AUTO_OFF_SAT_SUN">Tự động theo tháng — Nghỉ T7 &amp; CN (T2–T6)</option>
-                          <option value="AUTO_HALF_SAT">Tự động theo tháng — Nghỉ CN &amp; nửa T7</option>
-                          <option value="FIXED">Cố định theo hợp đồng (nhập tay)</option>
+                    </div>
+                  </div>
+                </details>
+
+                <input type="hidden" id="emp-form-att-rate" value="0">
+              </div>
+
+              <!-- KHỐI LƯƠNG THEO GIỜ / CA -->
+              <div id="section-salary-hourly" style="display: none;">
+                <div class="form-grid">
+                  <div class="form-group span-6">
+                    <label class="form-label" for="emp-form-hourly-rate">Đơn giá dạy / ca 90 phút (VNĐ) <span class="required">*</span></label>
+                    <input type="number" inputmode="numeric" class="form-control" id="emp-form-hourly-rate" placeholder="VD: 120000" step="5000">
+                    <span class="currency-live-preview" id="preview-hourly-rate"></span>
+                    <div class="preset-chip-row">
+                      <button type="button" class="preset-chip" onclick="setQuickSalary('emp-form-hourly-rate', 100000)">100k</button>
+                      <button type="button" class="preset-chip" onclick="setQuickSalary('emp-form-hourly-rate', 120000)">120k</button>
+                      <button type="button" class="preset-chip" onclick="setQuickSalary('emp-form-hourly-rate', 150000)">150k</button>
+                    </div>
+                  </div>
+                  <div class="form-group span-6">
+                    <label class="form-label" for="emp-form-hourly-travel-rate">Thưởng đi lại / Xăng xe (VNĐ)</label>
+                    <input type="number" inputmode="numeric" class="form-control" id="emp-form-hourly-travel-rate" placeholder="0" step="50000">
+                    <span class="currency-live-preview" id="preview-hourly-travel"></span>
+                  </div>
+                </div>
+
+                <div style="margin-top: 14px; background: var(--hk-brand-50); border: 1px solid var(--hk-brand-200); border-radius: var(--hk-radius-sm); padding: 12px 14px;">
+                  <label style="display: flex; align-items: center; gap: 9px; cursor: pointer; font-size: 13.5px; font-weight: 700; color: var(--hk-brand-900);">
+                    <input type="checkbox" id="emp-form-has-extended-shifts" onchange="toggleHourlyExtendedBox(this.checked)" style="width: 18px; height: 18px; accent-color: var(--hk-brand-600);">
+                    <span>Mở rộng ca (Làm thêm Bán trú &amp; chia buổi Sáng / Chiều / Tối)</span>
+                  </label>
+
+                  <div id="emp-hourly-extended-box" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--hk-brand-200);">
+                    <div class="form-grid">
+                      <div class="form-group span-6">
+                        <label class="form-label" for="emp-form-boarding-base-salary">Lương chuẩn Bán trú / tháng (VNĐ)</label>
+                        <input type="number" inputmode="numeric" class="form-control" id="emp-form-boarding-base-salary" placeholder="VD: 5000000" step="100000" oninput="calcHourlyBoardDailyLive()">
+                        <div class="preset-chip-row">
+                          <button type="button" class="preset-chip" onclick="setEmpBoardingBaseSalary(4500000)">4.5tr</button>
+                          <button type="button" class="preset-chip" onclick="setEmpBoardingBaseSalary(5000000)">5tr</button>
+                          <button type="button" class="preset-chip" onclick="setEmpBoardingBaseSalary(5040000)">5.04tr</button>
+                          <button type="button" class="preset-chip" onclick="setEmpBoardingBaseSalary(5500000)">5.5tr</button>
+                          <button type="button" class="preset-chip is-danger" onclick="setEmpBoardingBaseSalary(0)">0đ</button>
+                        </div>
+                      </div>
+                      <div class="form-group span-6">
+                        <label class="form-label" for="emp-form-hourly-std-mode">Chế độ ngày công chuẩn chia BT</label>
+                        <select class="form-control" id="emp-form-hourly-std-mode" onchange="onHourlyStdModeChange()">
+                          <option value="AUTO_OFF_SUN">Tự động — Nghỉ CN (T2–T7)</option>
+                          <option value="AUTO_OFF_SAT_SUN">Tự động — Nghỉ T7 &amp; CN</option>
+                          <option value="AUTO_HALF_SAT">Tự động — Nghỉ CN &amp; nửa T7</option>
+                          <option value="FIXED">Cố định (nhập tay)</option>
                         </select>
                         <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
-                          <span style="font-size: 11.5px; color: #475569; white-space: nowrap;">Ngày chuẩn:</span>
-                          <input type="number" step="0.5" class="form-control" id="emp-form-hourly-std-days" value="26" style="width: 72px; padding: 3px 6px; font-size: 12.5px; text-align: center; font-weight: 700;" oninput="calcHourlyBoardDailyLive()">
-                          <span id="emp-form-hourly-board-daily-preview" style="font-size: 11.5px; font-weight: 700; color: #047857;"></span>
+                          <span style="font-size: 12px; color: var(--hk-muted);">Ngày chuẩn:</span>
+                          <input type="number" step="0.5" class="form-control" id="emp-form-hourly-std-days" value="26" style="width: 78px; min-height: 34px; text-align: center; font-weight: 700;" oninput="calcHourlyBoardDailyLive()">
+                          <span id="emp-form-hourly-board-daily-preview" style="font-size: 12px; font-weight: 700; color: var(--hk-brand-700);"></span>
                         </div>
                       </div>
-                    </div>
-                    <div style="font-size: 11px; color: #047857; background: #ECFDF5; border-radius: 5px; padding: 5px 8px; line-height: 1.4;">
-                      Công thức: <strong>Tiền bán trú = (Lương chuẩn BT tháng ÷ Ngày chuẩn tháng) × Số ngày bán trú thực tế</strong> (VD: Tháng 11 chia 25 ngày, Tháng 12 chia 27 ngày; làm đủ tháng hưởng tròn 100%).
-                    </div>
-                  </div>
 
-                  <!-- CÁCH 2: ĐƠN GIÁ CỐ ĐỊNH / BUỔI (NẾU KHÔNG DÙNG LƯƠNG CHUẨN THÁNG) -->
-                  <div class="form-group" style="margin-bottom: 8px;">
-                    <label class="form-label" style="color: #475569; font-weight: 600; font-size: 12px;">Hoặc Cách 2: Đơn giá Bán trú cố định / buổi (chỉ dùng khi Lương chuẩn tháng = 0)</label>
-                    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                      <input type="number" class="form-control" id="emp-form-hourly-board-rate" placeholder="VD: 200000 hoặc 270000" step="10000" style="max-width: 210px;" oninput="onEmployeeProbationInputChange()">
-                      <div style="display: flex; flex-wrap: wrap; gap: 4px;">
-                        <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpHourlyBoardRate(150000)">150k</button>
-                        <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpHourlyBoardRate(200000)">200k</button>
-                        <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpHourlyBoardRate(250000)">250k</button>
-                        <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpHourlyBoardRate(270000)">270k</button>
-                        <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" onclick="setEmpHourlyBoardRate(350000)">350k</button>
-                        <button type="button" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px; color:#BE123C;" onclick="setEmpHourlyBoardRate(0)">0đ</button>
+                      <div class="form-group span-12">
+                        <label class="form-label" for="emp-form-hourly-board-rate">Hoặc đơn giá Bán trú cố định / buổi (chỉ dùng khi Lương chuẩn tháng = 0)</label>
+                        <input type="number" inputmode="numeric" class="form-control" id="emp-form-hourly-board-rate" placeholder="VD: 200000 hoặc 270000" step="10000" oninput="onEmployeeProbationInputChange()">
+                        <div class="preset-chip-row">
+                          <button type="button" class="preset-chip" onclick="setEmpHourlyBoardRate(150000)">150k</button>
+                          <button type="button" class="preset-chip" onclick="setEmpHourlyBoardRate(200000)">200k</button>
+                          <button type="button" class="preset-chip" onclick="setEmpHourlyBoardRate(270000)">270k</button>
+                          <button type="button" class="preset-chip" onclick="setEmpHourlyBoardRate(350000)">350k</button>
+                          <button type="button" class="preset-chip is-danger" onclick="setEmpHourlyBoardRate(0)">0đ</button>
+                        </div>
+                      </div>
+
+                      <div class="form-group span-6">
+                        <label class="form-label" for="emp-form-morning-rate">Đơn giá Ca Sáng riêng (nếu khác)</label>
+                        <input type="number" inputmode="numeric" class="form-control" id="emp-form-morning-rate" placeholder="Để trống = giá mặc định" step="5000">
+                      </div>
+                      <div class="form-group span-6">
+                        <label class="form-label" for="emp-form-evening-rate">Đơn giá Ca Chiều/Tối riêng (nếu khác)</label>
+                        <input type="number" inputmode="numeric" class="form-control" id="emp-form-evening-rate" placeholder="Để trống = giá mặc định" step="5000">
                       </div>
                     </div>
                   </div>
+                </div>
 
-                  <div class="grid-2" style="gap: 10px; margin-top: 4px; padding-top: 8px; border-top: 1px dashed #A7F3D0;">
-                    <div class="form-group" style="margin-bottom: 0;">
-                      <label class="form-label" style="font-size: 11.5px; color: #92400E;">☀️ Đơn giá Ca Sáng riêng (nếu khác giá mặc định)</label>
-                      <input type="number" class="form-control" id="emp-form-morning-rate" placeholder="Để trống = dùng giá mặc định" step="5000">
+                <details class="form-accordion" id="acc-hourly-probation">
+                  <summary>
+                    <span>Chế độ Thử việc &rarr; Chính thức (tách 2 đơn giá trong tháng)</span>
+                    <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
+                  </summary>
+                  <div class="form-accordion__body">
+                    <div class="form-grid">
+                      <div class="form-group span-6">
+                        <label class="form-label" for="emp-form-probation-hourly-rate">Đơn giá ca thử việc (VNĐ)</label>
+                        <input type="number" inputmode="numeric" class="form-control" id="emp-form-probation-hourly-rate" placeholder="VD: 100000" step="5000" oninput="onEmployeeProbationInputChange()">
+                      </div>
+                      <div class="form-group span-6">
+                        <label class="form-label" for="emp-form-official-hourly-rate">Đơn giá ca chính thức (VNĐ)</label>
+                        <input type="number" inputmode="numeric" class="form-control" id="emp-form-official-hourly-rate" placeholder="VD: 120000" step="5000" oninput="onEmployeeProbationInputChange()">
+                      </div>
+                      <div class="form-group span-6">
+                        <label class="form-label" for="emp-form-probation-boarding-rate">Bán trú thử việc (VNĐ/buổi)</label>
+                        <input type="number" inputmode="numeric" class="form-control" id="emp-form-probation-boarding-rate" placeholder="Bỏ trống nếu không" step="10000" oninput="onEmployeeProbationInputChange()">
+                      </div>
+                      <div class="form-group span-6">
+                        <label class="form-label" for="emp-form-official-boarding-rate">Bán trú chính thức (VNĐ/buổi)</label>
+                        <input type="number" inputmode="numeric" class="form-control" id="emp-form-official-boarding-rate" placeholder="Bỏ trống nếu không" step="10000" oninput="onEmployeeProbationInputChange()">
+                      </div>
+                      <div class="form-group span-12">
+                        <label class="form-label" for="emp-form-probation-end-date">Ngày kết thúc thử việc (mặc định = Ngày vào làm + 1 tháng)</label>
+                        <input type="date" class="form-control" id="emp-form-probation-end-date" onchange="onEmpProbationEndDateManualChange('HOURLY')">
+                      </div>
                     </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                      <label class="form-label" style="font-size: 11.5px; color: #3730A3;">🌙 Đơn giá Ca Chiều/Tối riêng (nếu khác)</label>
-                      <input type="number" class="form-control" id="emp-form-evening-rate" placeholder="Để trống = dùng giá mặc định" step="5000">
-                    </div>
+                    <div id="emp-hourly-probation-preview" class="hk-callout hk-callout--accent" style="display: none; margin-top: 10px;"></div>
                   </div>
-                </div>
+                </details>
+
+                <input type="hidden" id="emp-form-hourly-att-rate" value="0">
+              </div>
+            </div>
+
+            <!-- KHỐI 5B: NGÂN HÀNG, ẢNH MÃ QR & THUẾ TNCN (NHÓM 5) -->
+            <div class="form-section" id="emp-bank-qr-section" style="margin-bottom: 0; border-color: #C7E4DA; background: #F8FCFA;">
+              <div class="form-section-title">
+                <span class="form-section-title-left"><i data-lucide="qr-code"></i> 5B. Ngân Hàng, Ảnh Mã QR &amp; Thuế Thu Nhập Cá Nhân</span>
               </div>
 
-              <div style="background: #FFFDF5; border: 1px dashed #F59E0B; border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 14px;">
-                <div style="font-size: 12px; font-weight: 700; color: #92400E; margin-bottom: 8px;">Chế độ Thử việc → Chính thức (tự tách 2 bảng lương theo Ngày vào làm)</div>
-                <div class="grid-2" style="gap: 10px;">
-                  <div class="form-group" style="margin-bottom: 8px;">
-                    <label class="form-label" style="color: #92400E;">Đơn giá ca thử việc (VNĐ/ca)</label>
-                    <input type="number" class="form-control" id="emp-form-probation-hourly-rate" placeholder="VD: 100000" step="5000" oninput="onEmployeeProbationInputChange()">
-                  </div>
-                  <div class="form-group" style="margin-bottom: 8px;">
-                    <label class="form-label" style="color: #065F46;">Đơn giá ca chính thức (VNĐ/ca)</label>
-                    <input type="number" class="form-control" id="emp-form-official-hourly-rate" placeholder="VD: 120000" step="5000" oninput="onEmployeeProbationInputChange()">
-                  </div>
-                </div>
-                <div class="grid-2" style="gap: 10px;">
-                  <div class="form-group" style="margin-bottom: 8px;">
-                    <label class="form-label" style="color: #92400E;">Bán trú thử việc (VNĐ/buổi)</label>
-                    <input type="number" class="form-control" id="emp-form-probation-boarding-rate" placeholder="VD: 270000 (bỏ trống nếu không)" step="10000" oninput="onEmployeeProbationInputChange()">
-                  </div>
-                  <div class="form-group" style="margin-bottom: 8px;">
-                    <label class="form-label" style="color: #065F46;">Bán trú chính thức (VNĐ/buổi)</label>
-                    <input type="number" class="form-control" id="emp-form-official-boarding-rate" placeholder="VD: 350000 (bỏ trống nếu không)" step="10000" oninput="onEmployeeProbationInputChange()">
-                  </div>
-                </div>
-                <div class="form-group" style="margin-bottom: 0;">
-                  <label class="form-label" style="color: #475569;">Ngày kết thúc thử việc (tự động = Ngày vào làm + 1 tháng, lên chính thức từ ngày hôm sau)</label>
-                  <input type="date" class="form-control" id="emp-form-probation-end-date" onchange="onEmpProbationEndDateManualChange('HOURLY')">
-                  <span class="form-hint">VD: Vào 19/10 → hết thử việc 19/11 (100k) → từ 20/11 đến 30/11 tính lương chính thức (120k)</span>
-                </div>
-                <div id="emp-hourly-probation-preview" style="display: none; margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: #FEF3C7; border: 1px solid #FCD34D; font-size: 12px; color: #78350F; line-height: 1.5;"></div>
-              </div>
-
-              <input type="hidden" id="emp-form-hourly-att-rate" value="0">
-            </div>
-          </div>
-
-          <!-- SECTION 3: KHUNG GIỜ & QUY ĐỊNH CHẤM CÔNG -->
-          <div class="form-section">
-            <div class="form-section-title">
-              <i data-lucide="clock"></i> 3. Khung Giờ & Định Mức Làm Việc
-            </div>
-            <div class="grid-2">
-              <div class="form-group">
-                <label class="form-label">Khung giờ hợp đồng</label>
-                <input type="text" class="form-control" id="emp-form-time-frame" placeholder="VD: 8:00 - 17:30 (9h30)">
-              </div>
-              <div class="form-group">
-                <label class="form-label">Số giờ chuẩn / ngày (hoặc ca/buổi)</label>
-                <input type="number" step="0.5" class="form-control" id="emp-form-std-hours" value="8.0">
-              </div>
-            </div>
-            <div class="grid-2">
-              <div class="form-group">
-                <label class="form-label">Giờ vào quy định (24h)</label>
-                <input type="text" class="form-control" id="emp-form-time-in" placeholder="08:00" maxlength="5">
-              </div>
-              <div class="form-group">
-                <label class="form-label">Giờ ra quy định (24h)</label>
-                <input type="text" class="form-control" id="emp-form-time-out" placeholder="17:30" maxlength="5">
-              </div>
-            </div>
-          </div>
-
-          <!-- SECTION 4: GHI CHÚ & NHẬN XÉT CỦA GIÁM ĐỐC -->
-          <div class="form-section">
-            <div class="form-section-title">
-              <i data-lucide="message-square"></i> 4. Đánh Giá & Ghi Chú Của Giám Đốc
-            </div>
-            <div class="form-group" style="margin-bottom: 0;">
-              <input type="text" class="form-control" id="emp-form-notes" placeholder="Nhận xét chuyên môn, ưu điểm, lưu ý công tác (tự động đưa vào bảng lương)...">
-            </div>
-          </div>
-
-          <!-- SECTION 5: CẤP TÀI KHOẢN ĐĂNG NHẬP HỆ THỐNG -->
-          <div class="form-section" style="margin-bottom: 0; background: #F8FAFC; border: 1px dashed var(--color-border); border-radius: var(--radius-md); padding: 16px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-              <div class="form-section-title" style="margin-bottom: 0; color: var(--color-primary);">
-                <i data-lucide="key-round"></i> 5. Cấp Tài Khoản Đăng Nhập Hệ Thống
-              </div>
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--color-primary); user-select: none;">
-                <input type="checkbox" id="emp-form-has-account" style="width: 17px; height: 17px; accent-color: var(--color-accent); cursor: pointer;">
-                <span>Cấp / Kích hoạt tài khoản đăng nhập</span>
-              </label>
-            </div>
-            
-            <div id="section-account-fields" style="display: none; padding-top: 12px; border-top: 1px solid var(--color-border);">
-              <div class="grid-2">
-                <div class="form-group">
-                  <label class="form-label">Tên đăng nhập (Username) <span class="required">*</span></label>
-                  <input type="text" class="form-control" id="emp-acc-username" placeholder="VD: gv001 hoặc khanhvy" style="font-weight: 600; color: var(--color-primary);">
-                  <span class="form-hint">Dùng để đăng nhập vào hệ thống HRM</span>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Địa chỉ Email (Tùy chọn)</label>
-                  <input type="email" class="form-control" id="emp-acc-email" placeholder="VD: gv001@happykids.edu.vn">
-                  <span class="form-hint">Dùng để đăng nhập hoặc liên kết Google</span>
-                </div>
-              </div>
-
-              <div class="grid-2" style="margin-top: 10px;">
-                <div class="form-group">
-                  <label class="form-label">Mật khẩu đăng nhập</label>
-                  <div style="position: relative;">
-                    <input type="text" class="form-control" id="emp-acc-password" placeholder="Mặc định: 123456" style="padding-right: 32px;">
-                    <i data-lucide="lock" style="position: absolute; right: 10px; top: 10px; width: 16px; height: 16px; color: var(--color-text-secondary);"></i>
-                  </div>
-                  <span class="form-hint" id="emp-acc-pwd-hint">Thêm mới: Mặc định là <strong>123456</strong>. Sửa: Để trống nếu không muốn đổi.</span>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Phân quyền tài khoản (Vai trò) <span class="required">*</span></label>
-                  <select class="form-control" id="emp-acc-role" style="font-weight: 600;">
-                    <option value="STAFF" selected>Nhân viên nghiệp vụ (STAFF — Xem chấm công, nhân sự, bảng lương cá nhân)</option>
-                    <option value="ADMIN_CANGLONG">Quản lý cơ sở Càng Long (ADMIN_CANGLONG)</option>
-                    <option value="ADMIN_TANNHUT">Quản lý cơ sở Tân Nhựt (ADMIN_TANNHUT)</option>
-                    <option value="VIEWER">Người xem (VIEWER — Chỉ xem dữ liệu, không sửa)</option>
-                    <option value="SUPER_ADMIN">Quản Trị Toàn Quyền (SUPER_ADMIN)</option>
+              <div class="form-grid">
+                <div class="form-group span-4">
+                  <label class="form-label" for="emp-form-bank-name">Tên ngân hàng</label>
+                  <select class="form-control" id="emp-form-bank-name">
+                    <option value="">-- Chọn ngân hàng --</option>
+                    <option value="VCB">Vietcombank (VCB)</option>
+                    <option value="MB">MB Bank (MB)</option>
+                    <option value="ACB">ACB</option>
+                    <option value="BIDV">BIDV</option>
+                    <option value="AGRIBANK">Agribank</option>
+                    <option value="ICB">VietinBank</option>
+                    <option value="TCB">Techcombank</option>
+                    <option value="STB">Sacombank</option>
+                    <option value="VPB">VPBank</option>
+                    <option value="TPB">TPBank</option>
+                    <option value="VIB">VIB</option>
+                    <option value="HDB">HDBank</option>
+                    <option value="OCB">OCB</option>
+                    <option value="SHB">SHB</option>
+                    <option value="MSB">MSB</option>
+                    <option value="LPB">LPBank</option>
+                    <option value="EIB">Eximbank</option>
+                    <option value="SCB">SCB</option>
+                    <option value="CAKE">CAKE by VPBank</option>
+                    <option value="TIMO">Timo</option>
                   </select>
                 </div>
-              </div>
-
-              <div style="margin-top: 10px; display: flex; align-items: center; justify-content: space-between; background: #FFFFFF; padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--color-border);">
-                <div style="font-size: 12.5px; color: var(--color-text-secondary); display: flex; align-items: center; gap: 6px;">
-                  <i data-lucide="shield" style="width: 15px; height: 15px; color: var(--color-primary);"></i>
-                  <span>Trạng thái tài khoản người dùng:</span>
+                <div class="form-group span-4">
+                  <label class="form-label" for="emp-form-bank-account">Số tài khoản ngân hàng</label>
+                  <input type="text" inputmode="numeric" class="form-control" id="emp-form-bank-account" placeholder="VD: 1023456789">
                 </div>
-                <select class="form-control" id="emp-acc-status" style="width: 170px; font-size: 12.5px; font-weight: 600; padding: 4px 8px;">
-                  <option value="ACTIVE" selected>Hoạt động (Cho phép)</option>
-                  <option value="BLOCKED">Khóa tài khoản</option>
-                </select>
+                <div class="form-group span-4">
+                  <label class="form-label" for="emp-form-bank-owner">Chủ tài khoản</label>
+                  <input type="text" class="form-control" id="emp-form-bank-owner" placeholder="Mặc định lấy họ tên GV">
+                </div>
+
+                <div class="form-group span-12">
+                  <label class="form-label">Ảnh mã QR ngân hàng (Tự động hiển thị trên Phiếu Lương)</label>
+                  <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #FFFFFF; border: 1.5px dashed #A7D3C5; border-radius: 12px; padding: 10px 14px;">
+                    <img id="emp-form-qr-preview" src="" alt="Mã QR ngân hàng" style="display: none; width: 84px; height: 84px; object-fit: contain; border-radius: 8px; border: 1px solid #DDD6C7; background: #FFFFFF; padding: 3px;">
+                    <div style="flex: 1; min-width: 200px;">
+                      <input type="file" id="emp-form-qr-file" accept="image/png,image/jpeg,image/webp,image/gif" style="display: none;" onchange="onEmpModalQrSelected(this)">
+                      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-hk btn-sm" onclick="document.getElementById('emp-form-qr-file').click()">
+                          <i data-lucide="upload"></i> Tải ảnh mã QR lên
+                        </button>
+                        <button type="button" class="btn btn-soft-danger btn-sm" id="btn-emp-remove-qr" style="display: none;" onclick="markEmpModalRemoveQr()">
+                          Xóa ảnh QR
+                        </button>
+                      </div>
+                      <div class="form-hint" id="emp-form-qr-hint" style="margin-top: 5px;">Chọn ảnh mã QR ngân hàng (PNG/JPG ≤ 2MB) hoặc nhấn <strong>Ctrl+V</strong> để dán trực tiếp từ Zalo.</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-payment-method">Hình thức nhận lương</label>
+                  <select class="form-control" id="hr-payment-method">
+                    <option value="Chuyển khoản ngân hàng">Chuyển khoản ngân hàng</option>
+                    <option value="Tiền mặt">Tiền mặt</option>
+                    <option value="Kết hợp">Kết hợp</option>
+                  </select>
+                </div>
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-tax-code">Mã số thuế cá nhân</label>
+                  <input type="text" inputmode="numeric" class="form-control" id="hr-tax-code" placeholder="VD: 8412345678">
+                </div>
+                <div class="form-group span-4">
+                  <label class="form-label" for="hr-agreed-salary">Mức lương thỏa thuận (Hợp đồng)</label>
+                  <input type="text" class="form-control" id="hr-agreed-salary" placeholder="Ghi chú xác nhận theo HĐ tuyển dụng">
+                </div>
+
+                <div class="form-group span-12">
+                  <label class="form-label" for="hr-dependents-info">Thông tin người phụ thuộc (giảm trừ gia cảnh — nếu có)</label>
+                  <textarea class="form-control" id="hr-dependents-info" rows="2" placeholder="VD: 01 con nhỏ (họ tên, năm sinh, mã số định danh nếu đã đăng ký giảm trừ)..."></textarea>
+                </div>
               </div>
             </div>
           </div>
-        </form>
+
+          <!-- =============================================================== -->
+          <!-- TAB 6: NHÓM 6 — THÔNG TIN BẢO HIỂM & CHẾ ĐỘ LAO ĐỘNG -->
+          <!-- =============================================================== -->
+          <div class="hr-tab-pane" id="hr-pane-6">
+            <div class="form-section" style="margin-bottom: 0;">
+              <div class="form-section-title">
+                <span class="form-section-title-left"><i data-lucide="shield"></i> Nhóm 6. Thông Tin Bảo Hiểm &amp; Chế Độ Lao Động</span>
+              </div>
+              <div class="form-grid">
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-has-si">Đã từng tham gia BHXH chưa?</label>
+                  <select class="form-control" id="hr-has-si">
+                    <option value="">-- Chọn --</option>
+                    <option value="Chưa từng tham gia">Chưa từng tham gia</option>
+                    <option value="Đã từng tham gia (đã chốt sổ)">Đã từng tham gia (đã chốt sổ)</option>
+                    <option value="Đang tham gia tại trung tâm">Đang tham gia tại trung tâm</option>
+                    <option value="Đang tham gia tại đơn vị khác">Đang tham gia tại đơn vị khác</option>
+                  </select>
+                </div>
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-si-code">Mã số BHXH</label>
+                  <input type="text" inputmode="numeric" class="form-control" id="hr-si-code" placeholder="10 chữ số mã số BHXH">
+                </div>
+
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-hi-status">Tình trạng tham gia BHYT</label>
+                  <select class="form-control" id="hr-hi-status">
+                    <option value="">-- Chọn --</option>
+                    <option value="Đang tham gia theo trung tâm">Đang tham gia theo trung tâm</option>
+                    <option value="Tự mua theo hộ gia đình">Tự mua theo hộ gia đình</option>
+                    <option value="Tham gia theo diện khác">Tham gia theo diện khác</option>
+                    <option value="Chưa tham gia / Đã hết hạn">Chưa tham gia / Đã hết hạn</option>
+                  </select>
+                </div>
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-medical-facility">Nơi đăng ký khám chữa bệnh ban đầu</label>
+                  <input type="text" class="form-control" id="hr-medical-facility" placeholder="VD: Trung tâm Y tế huyện Càng Long">
+                </div>
+
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-has-labor-contract">Đã từng làm việc theo hợp đồng lao động chưa?</label>
+                  <select class="form-control" id="hr-has-labor-contract">
+                    <option value="">-- Chọn --</option>
+                    <option value="Đã từng">Đã từng</option>
+                    <option value="Chưa từng">Chưa từng</option>
+                  </select>
+                </div>
+                <div class="form-group span-6">
+                  <label class="form-label" for="hr-prev-si-duration">Thời gian tham gia BHXH trước đây</label>
+                  <input type="text" class="form-control" id="hr-prev-si-duration" placeholder="VD: 2 năm 6 tháng (hoặc Chưa có)">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 7: NHÓM 7 — HỒ SƠ, VĂN BẰNG & GIẤY TỜ ĐÍNH KÈM (8 LOẠI TỆP) -->
+          <!-- =============================================================== -->
+          <div class="hr-tab-pane" id="hr-pane-7">
+            <div class="form-section" style="margin-bottom: 0;">
+              <div class="form-section-title">
+                <span class="form-section-title-left"><i data-lucide="folder-lock"></i> Nhóm 7. Hồ Sơ, Văn Bằng &amp; Giấy Tờ Đính Kèm</span>
+              </div>
+              <div class="hk-callout hk-callout--brand" style="margin-bottom: 14px; font-size: 12px;">
+                <div><strong>Lưu trữ bảo mật:</strong> Toàn bộ CCCD, văn bằng và giấy tờ được lưu trong vùng bảo vệ nội bộ (chỉ tài khoản đã đăng nhập đúng chi nhánh mới xem được). Dung lượng tối đa 5MB/tệp.</div>
+              </div>
+
+              <div class="hr-doc-grid" id="hr-doc-grid">
+                <!-- Render tự động 8 thẻ tải tệp bằng JS -->
+              </div>
+            </div>
+          </div>
+            </form>
+          </div>
+
+          <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span class="hr-step-indicator" id="hr-step-indicator">Mục 1 / 7</span>
+              <button type="button" class="btn btn-hk-outline btn-sm" id="btn-hr-prev-tab" onclick="stepHrTab(-1)">
+                <i data-lucide="chevron-left"></i> Trước
+              </button>
+              <button type="button" class="btn btn-hk-outline btn-sm" id="btn-hr-next-tab" onclick="stepHrTab(1)">
+                Tiếp <i data-lucide="chevron-right"></i>
+              </button>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button type="button" class="btn btn-hk-outline" onclick="closeEmployeeModal()">Hủy</button>
+              <button type="button" class="btn btn-hk" id="btn-save-employee">
+                <i data-lucide="check"></i> Lưu Hồ Sơ Nhân Sự
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeEmployeeModal()">Hủy</button>
-        <!-- Nút xác nhận màu xanh lá theo quy tắc 60-30-10 -->
-        <button type="button" class="btn btn-accent" id="btn-save-employee">
-          <i data-lucide="check"></i> Lưu Hồ Sơ
+    </div>
+  </div>
+
+  <!-- MODAL XỬ LÝ NGHỈ VIỆC / XÓA HỒ SƠ (THAY CHO PROMPT CŨ) -->
+  <div class="modal-overlay" id="delete-employee-modal">
+    <div class="modal-dialog" style="max-width: 480px;">
+      <div class="modal-header">
+        <div class="modal-title"><i data-lucide="user-x" style="color: var(--hk-danger);"></i> Xử Lý Hồ Sơ Giáo Viên</div>
+        <button class="modal-close" onclick="closeDeleteEmployeeModal()" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="del-emp-id">
+        <div class="hk-callout hk-callout--accent" style="margin-bottom: 14px;">
+          <div>
+            Đang chọn: <strong id="del-emp-name">--</strong><br>
+            Khuyên dùng <strong>Chuyển nghỉ việc</strong> để giữ nguyên lịch sử chấm công &amp; bảng lương các tháng trước.
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="del-emp-resigned-date">Ngày nghỉ việc chính thức</label>
+          <input type="date" class="form-control" id="del-emp-resigned-date">
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap;">
+        <button type="button" class="btn btn-soft-danger" id="btn-confirm-permanent-delete">
+          <i data-lucide="trash-2"></i> Xóa vĩnh viễn
         </button>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn btn-hk-outline" onclick="closeDeleteEmployeeModal()">Hủy</button>
+          <button type="button" class="btn btn-hk" id="btn-confirm-resign">
+            <i data-lucide="user-minus"></i> Chuyển Nghỉ Việc
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL XEM TRƯỚC & SẮP XẾP LẠI MÃ NHÂN SỰ -->
+  <div class="modal-overlay" id="reorder-codes-modal">
+    <div class="modal-dialog" style="max-width: 720px; width: 95%;">
+      <div class="modal-header">
+        <div class="modal-title"><i data-lucide="list-ordered" style="color: var(--hk-brand-700);"></i> Sắp Xếp &amp; Chuẩn Hóa Mã Nhân Sự</div>
+        <button class="modal-close" onclick="closeReorderCodesModal()" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body" id="reorder-codes-body">
+        <div style="padding: 24px; text-align: center; color: var(--hk-muted);">Đang kiểm tra danh sách mã nhân sự...</div>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap;">
+        <span style="font-size: 12px; color: var(--hk-muted);">Lịch sử chấm công, lương &amp; tài khoản đăng nhập được giữ nguyên 100%.</span>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn btn-hk-outline" onclick="closeReorderCodesModal()">Đóng</button>
+          <button type="button" class="btn btn-hk" id="btn-confirm-reorder-codes" style="display: none;">
+            <i data-lucide="check"></i> Áp Dụng Sắp Xếp Mã Số
+          </button>
+        </div>
       </div>
     </div>
   </div>
 
   <script src="../js/api.js"></script>
-  <script src="../js/utils.js?v=20261206"></script>
+  <script src="../js/utils.js?v=20270112"></script>
   <script src="../js/auth.js"></script>
-  <!-- Thư viện xuất Excel chuẩn đẹp chuyên nghiệp -->
   <script src="../js/libs/exceljs.min.js"></script>
   <script src="../js/libs/FileSaver.min.js"></script>
   <script src="../js/excel-export.js?v=20261215"></script>
-  <script src="../js/nhan-su.js?v=20261215b"></script>
+  <script src="../js/nhan-su.js?v=20270111"></script>
 </body>
 </html>

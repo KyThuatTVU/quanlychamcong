@@ -1,16 +1,16 @@
 /**
- * LOGIC TRANG DASHBOARD TỔNG QUAN
+ * LOGIC TRANG DASHBOARD TỔNG QUAN — WARM BOTANICAL TEAL & CREAM
  */
 
+let weeklyChartInstance = null;
+
 document.addEventListener('DOMContentLoaded', async () => {
-  // 1. Kiểm tra xác thực
   await auth.checkSession();
   utils.initIcons();
+  utils.initSidebarToggle();
 
-  // 2. Chạy đồng hồ thời gian thực
   initLiveClock();
 
-  // 3. Xử lý chuyển đổi chi nhánh
   const branchSelect = document.getElementById('sidebar-branch-select');
   const currentBranchId = utils.getCurrentBranchId();
   if (branchSelect) {
@@ -21,13 +21,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // 4. Xử lý nút đăng xuất & toggle sidebar trên di động
   document.getElementById('btn-logout')?.addEventListener('click', () => auth.logout());
-  document.getElementById('btn-toggle-sidebar')?.addEventListener('click', () => {
-    document.querySelector('.app-sidebar')?.classList.toggle('show');
-  });
 
-  // 5. Nạp dữ liệu
   await loadDashboardData();
 });
 
@@ -52,60 +47,188 @@ async function loadDashboardData() {
   const pageTitle = document.getElementById('page-branch-title');
   if (pageTitle) pageTitle.textContent = branchName;
 
-  // Lấy danh sách giáo viên của chi nhánh
+  // Cập nhật công chuẩn thực tế của tháng hiện tại
+  const now = new Date();
+  const curM = now.getMonth() + 1;
+  const curY = now.getFullYear();
+  const calInfo = utils.getMonthCalendarInfo(curM, curY);
+  const stdEl = document.getElementById('stat-standard-days');
+  const stdDescEl = document.getElementById('stat-standard-desc');
+  if (stdEl) stdEl.textContent = calInfo.offSunDays;
+  if (stdDescEl) stdDescEl.textContent = `Tháng ${curM}/${curY} (Nghỉ CN)`;
+
+  // Lấy danh sách giáo viên
   const res = await api.get('employees.php', { branch_id: branchId });
   const tbody = document.getElementById('quick-employee-tbody');
 
   if (res.status === 'success' && res.data) {
-    const employees = res.data;
+    const employees = res.data.filter(e => e.status !== 'RESIGNED');
     const fixedCount = employees.filter(e => e.salary_type === 'FIXED').length;
     const hourlyCount = employees.filter(e => e.salary_type === 'HOURLY').length;
 
-    // Cập nhật số liệu thống kê KPI
     document.getElementById('stat-total-emp').textContent = employees.length;
     document.getElementById('stat-fixed-emp').textContent = fixedCount;
     document.getElementById('stat-hourly-emp').textContent = hourlyCount;
 
-    // Render bảng tóm tắt
     if (employees.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 30px; color: var(--color-text-secondary);">Chưa có dữ liệu giáo viên cho chi nhánh này.</td></tr>`;
-      return;
+      tbody.innerHTML = `
+        <tr><td colspan="6">
+          <div class="hk-empty-state">
+            <div class="hk-empty-state__title">Chưa có giáo viên nào</div>
+            <div class="hk-empty-state__desc">Vào mục Hồ sơ giáo viên để thêm nhân sự cho cơ sở này.</div>
+          </div>
+        </td></tr>`;
+    } else {
+      tbody.innerHTML = employees.map(emp => {
+        const isFixed = emp.salary_type === 'FIXED';
+        const isDual = isFixed && emp.has_hourly_work == 1;
+        const salaryDisplay = isDual
+          ? `${utils.formatCurrency(emp.base_salary)} + ${utils.formatCurrency(emp.hourly_rate || 150000)}/ca`
+          : (isFixed
+              ? `${utils.formatCurrency(emp.base_salary)}/tháng`
+              : `${utils.formatCurrency(emp.hourly_rate)}/ca`);
+        const typeBadge = isDual
+          ? `<span class="badge badge-info">Cứng + Giờ</span>`
+          : (isFixed
+              ? `<span class="badge badge-success">Lương cứng</span>`
+              : `<span class="badge badge-warning">Lương giờ</span>`);
+
+        return `
+          <tr>
+            <td>
+              <div class="hk-table__person">
+                <div class="hk-avatar">${utils.escapeHtml(utils.getInitials(emp.full_name))}</div>
+                <div class="hk-table__person-meta">
+                  <span class="hk-table__person-name">${utils.escapeHtml(emp.full_name)}</span>
+                  <span class="hk-table__person-sub">${utils.escapeHtml(emp.employee_code)}${emp.phone ? ' · ' + utils.escapeHtml(emp.phone) : ''}</span>
+                </div>
+              </div>
+            </td>
+            <td class="hk-col-mobile-hide">${utils.escapeHtml(emp.position || '-')}</td>
+            <td class="hk-col-mobile-hide">${utils.escapeHtml(emp.phone || '-')}</td>
+            <td>${typeBadge}</td>
+            <td><strong style="font-variant-numeric: tabular-nums;">${salaryDisplay}</strong></td>
+            <td style="text-align: right;">
+              <a href="cham-cong" class="btn btn-hk-outline btn-sm" title="Vào chấm công">
+                <i data-lucide="calendar-check"></i> <span class="hide-mobile">Chấm công</span>
+              </a>
+            </td>
+          </tr>
+        `;
+      }).join('');
     }
-
-    tbody.innerHTML = employees.map(emp => {
-      const isFixed = emp.salary_type === 'FIXED';
-      const isDual = isFixed && emp.has_hourly_work == 1;
-      const salaryDisplay = isDual
-        ? `${utils.formatCurrency(emp.base_salary)} / tháng + ${utils.formatCurrency(emp.hourly_rate || 150000)} / ca`
-        : (isFixed 
-            ? `${utils.formatCurrency(emp.base_salary)} / tháng`
-            : `${utils.formatCurrency(emp.hourly_rate)} / ca`);
-      const typeBadge = isDual
-        ? `<span class="badge" style="background: #EEF2FF; color: #3730A3; border: 1px solid #A5B4FC; font-weight: 700;">Lương cứng + Giờ</span>`
-        : (isFixed
-            ? `<span class="badge badge-success">Lương cứng</span>`
-            : `<span class="badge badge-warning">Lương theo giờ</span>`);
-
-      return `
-        <tr>
-          <td><strong style="color: var(--color-primary);">${emp.employee_code}</strong></td>
-          <td><strong>${emp.full_name}</strong></td>
-          <td>${emp.position || '-'}</td>
-          <td>${emp.phone || '-'}</td>
-          <td>${typeBadge}</td>
-          <td><strong>${salaryDisplay}</strong></td>
-          <td><span style="font-size: 12px; color: var(--color-text-secondary);">${emp.time_frame || '-'}</span></td>
-          <td>
-            <a href="cham-cong.html" class="btn btn-secondary btn-sm" title="Vào chấm công">
-              <i data-lucide="calendar"></i> Chấm công
-            </a>
-          </td>
-        </tr>
-      `;
-    }).join('');
-
     utils.initIcons();
   } else {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 30px; color: var(--color-danger);">Lỗi tải danh sách giáo viên: ${res.message}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6"><div class="hk-empty-state"><div class="hk-empty-state__title" style="color: var(--hk-danger);">Lỗi tải dữ liệu: ${utils.escapeHtml(res.message)}</div></div></td></tr>`;
   }
+
+  // Nạp biểu đồ chuyên cần 7 ngày gần nhất đồng bộ màu thương hiệu (Chapter 5.2)
+  await loadWeeklyAttendanceChart(branchId, curM, curY);
+}
+
+async function loadWeeklyAttendanceChart(branchId, month, year) {
+  const canvas = document.getElementById('weekly-attendance-chart');
+  if (!canvas || typeof Chart === 'undefined') return;
+
+  const res = await api.get('attendance.php', {
+    branch_id: branchId,
+    salary_type: 'FIXED',
+    month,
+    year
+  });
+
+  const labels = [];
+  const presentData = [];
+  const absentData = [];
+  const today = new Date();
+  const shortDays = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  const employees = (res.status === 'success' && res.data && Array.isArray(res.data.employees)) ? res.data.employees : [];
+
+  for (let i = 6; i >= 0; i--) {
+    const dt = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+    const d = dt.getDate();
+    const m = dt.getMonth() + 1;
+    labels.push(`${shortDays[dt.getDay()]} ${d}/${m}`);
+
+    let pCount = 0;
+    let aCount = 0;
+    if (m === month && dt.getFullYear() === year) {
+      employees.forEach(emp => {
+        const att = emp.attendance_days ? emp.attendance_days[d] : null;
+        if (!att) return;
+        const sym = String(att.work_symbol || att.salary_symbol || '').trim().toUpperCase();
+        if (sym.startsWith('X') || sym.startsWith('0.5') || sym.startsWith('L') || sym === 'CT' || sym === 'TC') {
+          pCount++;
+        } else if (sym === 'P' || sym === 'K' || sym === 'THIẾU') {
+          aCount++;
+        }
+      });
+    }
+    presentData.push(pCount);
+    absentData.push(aCount);
+  }
+
+  if (weeklyChartInstance) {
+    weeklyChartInstance.destroy();
+  }
+
+  weeklyChartInstance = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Có mặt',
+          data: presentData,
+          backgroundColor: '#1E9482',
+          borderRadius: 5,
+          maxBarThickness: 26,
+          stack: 's1'
+        },
+        {
+          label: 'Vắng / Phép',
+          data: absentData,
+          backgroundColor: '#F59E0B',
+          borderRadius: 5,
+          maxBarThickness: 26,
+          stack: 's1'
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: {
+          stacked: true,
+          grid: { display: false },
+          ticks: { font: { family: 'Quicksand', size: 11 }, color: '#6b7b76' }
+        },
+        y: {
+          stacked: true,
+          beginAtZero: true,
+          grid: { color: 'rgba(32, 48, 44, 0.07)' },
+          ticks: { precision: 0, font: { family: 'Quicksand', size: 11 }, color: '#6b7b76' }
+        }
+      },
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: {
+            usePointStyle: true,
+            boxWidth: 8,
+            font: { family: 'Quicksand', size: 12, weight: '600' },
+            color: '#45564f'
+          }
+        },
+        tooltip: {
+          backgroundColor: '#0B4239',
+          padding: 10,
+          cornerRadius: 8,
+          titleFont: { family: 'Quicksand', weight: '600' },
+          bodyFont: { family: 'Quicksand' }
+        }
+      }
+    }
+  });
 }

@@ -94,19 +94,24 @@ class User {
         throw new Exception("Tài khoản Google ({$email}) chưa được cấp quyền truy cập hệ thống. Vui lòng liên hệ Quản trị viên để được cấp tài khoản.");
     }
 
+    // Bcrypt cost 12 + hash giả đồng bộ cost 12 để cân bằng thời gian phản hồi (Chuyên đề 2.2)
+    private const BCRYPT_COST = 12;
+    private const DUMMY_PASSWORD_HASH = '$2y$12$8u4C2x9V1zK7mN3pQ6rS8uJ9kL2mN4pQ6rS8tU0vW2xY4zA6bC8dE';
+
     /**
-     * Xác thực tài khoản bằng Tên đăng nhập / Email và Mật khẩu
+     * Xác thực tài khoản bằng Tên đăng nhập / Email và Mật khẩu (trả kèm password_hash để tạo fingerprint)
      */
-    public function authenticate(string $login, string $password): ?array {
+    public function authenticateWithHash(string $login, string $password): ?array {
         $login = trim($login);
-        if (empty($login) || empty($password)) {
+        if ($login === '' || $password === '') {
             return null;
         }
 
         $stmt = $this->db->prepare("
-            SELECT * FROM users 
-            WHERE (email = :login1 OR username = :login2) 
-              AND status = 'ACTIVE' 
+            SELECT u.*, b.name AS branch_name
+            FROM users u
+            LEFT JOIN branches b ON u.branch_id = b.id
+            WHERE (u.email = :login1 OR u.username = :login2)
             LIMIT 1
         ");
         $stmt->execute([
@@ -115,25 +120,35 @@ class User {
         ]);
         $user = $stmt->fetch();
 
-        if (!$user) {
+        if (!$user || empty($user['password'])) {
+            // Thực thi password_verify giả cùng cost 12 để chống Timing Attack / User Enumeration
+            password_verify($password, self::DUMMY_PASSWORD_HASH);
             return null;
         }
 
-        // Kiểm tra mật khẩu
-        if (!empty($user['password'])) {
-            $matched = password_verify($password, $user['password']);
-            if (!$matched && $user['password'] === $password) {
-                // Tự động chuyển đổi sang hash nếu trước đó lưu chuỗi gốc
-                $newHash = password_hash($password, PASSWORD_DEFAULT);
-                $upd = $this->db->prepare("UPDATE users SET password = :pwd WHERE id = :id");
-                $upd->execute([':pwd' => $newHash, ':id' => $user['id']]);
-                $matched = true;
-            }
-            if (!$matched) {
-                return null;
-            }
-        } else {
+        $storedHash = (string)$user['password'];
+        $matched = password_verify($password, $storedHash);
+        if (!$matched && hash_equals($storedHash, $password)) {
+            // Tự động nâng cấp sang bcrypt cost 12 nếu dữ liệu cũ lưu chuỗi gốc
+            $storedHash = password_hash($password, PASSWORD_BCRYPT, ['cost' => self::BCRYPT_COST]);
+            $upd = $this->db->prepare("UPDATE users SET password = :pwd WHERE id = :id");
+            $upd->execute([':pwd' => $storedHash, ':id' => $user['id']]);
+            $matched = true;
+        }
+
+        if (!$matched) {
             return null;
+        }
+
+        if (($user['status'] ?? '') === 'BLOCKED') {
+            return ['user' => ['status' => 'BLOCKED'], 'password_hash' => ''];
+        }
+
+        // Rehash tự động nếu cost thấp hơn 12 hoặc thuật toán được nâng cấp
+        if (password_needs_rehash($storedHash, PASSWORD_BCRYPT, ['cost' => self::BCRYPT_COST])) {
+            $storedHash = password_hash($password, PASSWORD_BCRYPT, ['cost' => self::BCRYPT_COST]);
+            $updHash = $this->db->prepare("UPDATE users SET password = :pwd WHERE id = :id");
+            $updHash->execute([':pwd' => $storedHash, ':id' => $user['id']]);
         }
 
         // Cập nhật thời điểm đăng nhập cuối
@@ -141,7 +156,18 @@ class User {
         $upd->execute([':id' => $user['id']]);
 
         unset($user['password']);
-        return $user;
+        return [
+            'user'          => $user,
+            'password_hash' => $storedHash,
+        ];
+    }
+
+    /**
+     * Xác thực tài khoản bằng Tên đăng nhập / Email và Mật khẩu (tương thích ngược)
+     */
+    public function authenticate(string $login, string $password): ?array {
+        $res = $this->authenticateWithHash($login, $password);
+        return $res ? $res['user'] : null;
     }
 
     /**
@@ -198,7 +224,7 @@ class User {
             $role = 'STAFF';
         }
 
-        $hash = password_hash($password, PASSWORD_DEFAULT);
+        $hash = password_hash($password, PASSWORD_BCRYPT, ['cost' => self::BCRYPT_COST]);
         $avatar = 'https://ui-avatars.com/api/?name=' . urlencode($name) . '&background=2563EB&color=fff';
 
         $ins = $this->db->prepare("
@@ -312,7 +338,7 @@ class User {
 
             if (!empty($password)) {
                 $sql .= ", password = :pwd";
-                $params[':pwd'] = password_hash($password, PASSWORD_DEFAULT);
+                $params[':pwd'] = password_hash($password, PASSWORD_BCRYPT, ['cost' => self::BCRYPT_COST]);
             }
             $sql .= " WHERE id = :id";
 
@@ -328,7 +354,7 @@ class User {
             }
 
             $pwdToUse = !empty($password) ? $password : '123456';
-            $hash = password_hash($pwdToUse, PASSWORD_DEFAULT);
+            $hash = password_hash($pwdToUse, PASSWORD_BCRYPT, ['cost' => self::BCRYPT_COST]);
             $avatar = 'https://ui-avatars.com/api/?name=' . urlencode($fullName) . '&background=2563EB&color=fff';
 
             $ins = $this->db->prepare("

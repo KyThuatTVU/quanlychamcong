@@ -1,102 +1,408 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Bảng Tính Lương Tháng — HappyKids HRM</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="icon" type="image/png" href="../assets/logo.png">
-  <link rel="stylesheet" href="../css/style.css">
+  <link rel="icon" type="image/webp" href="../assets/logo-happykids-ck.webp">
+  <link rel="stylesheet" href="../css/style.css?v=20270112">
   <style>
     .cell-currency-bold {
       font-weight: 700;
-      color: var(--color-secondary);
+      color: var(--hk-text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
     .cell-net-salary {
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--color-accent);
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--hk-brand-700);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
     .action-btn-group {
       display: inline-flex;
       align-items: center;
       gap: 4px;
       justify-content: flex-end;
+      white-space: nowrap;
     }
     .action-btn-group .btn {
-      padding: 5px 8px;
+      padding: 4px 9px;
+      min-height: 30px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    /* Refined Payroll Spreadsheet Table (Chế độ Bảng) */
+    #payroll-table {
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 13px;
+    }
+    #payroll-table thead th {
+      background: #F6F9F8;
+      color: var(--hk-muted);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.045em;
+      padding: 11px 12px;
+      border-bottom: 1px solid #E1E9E6;
+      border-right: 1px solid #ECF1EF;
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+      z-index: 4;
+    }
+    #payroll-table thead th:last-child,
+    #payroll-table tbody td:last-child {
+      border-right: none;
+    }
+    #payroll-table tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #ECF1EF;
+      border-right: 1px solid #F2F6F4;
+      vertical-align: middle;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    #payroll-table tbody tr:hover td {
+      background: #F6FBF9;
     }
     .editable-cell {
       cursor: pointer;
-      transition: background 0.15s ease;
+      transition: background 0.14s ease;
       position: relative;
     }
     .editable-cell:hover {
-      background: #EFF6FF !important;
+      background: #EAF6F2 !important;
     }
     .editable-val {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      border-bottom: 1px dashed #60A5FA;
-      padding-bottom: 1px;
+      white-space: nowrap;
+      padding: 2px 6px;
+      margin: -2px -6px;
+      border-radius: 6px;
+      transition: background 0.14s ease;
     }
+    .editable-cell:hover .editable-val {
+      background: rgba(13, 110, 92, 0.08);
+    }
+    /* Ẩn emoji bút chì thô, chỉ hiện rất tinh tế khi cần */
     .editable-hint-icon {
-      font-size: 10.5px;
-      opacity: 0.7;
+      display: none;
     }
-    .editable-cell:hover .editable-hint-icon {
-      opacity: 1;
+
+    /* Payroll Card Grid (Chế độ Lưới thẻ mặc định) */
+    .pay-card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(365px, 1fr));
+      gap: 16px;
+      padding: 18px;
+      background: #F4F7F6;
+    }
+    .pay-card {
+      background: #FFFFFF;
+      border: 1px solid #E2EAE6;
+      border-radius: 15px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+    .pay-card:hover {
+      transform: translateY(-2px);
+      border-color: #BBDCD2;
+      box-shadow: 0 10px 26px rgba(17, 42, 36, 0.07);
+    }
+    .pay-card__head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .pay-card__who {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+    .pay-card__avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13.5px;
+      flex-shrink: 0;
+      background: #E6F4F0;
+      color: #0B5E4E;
+      border: 1px solid #CBE8DF;
+    }
+    .pay-card__avatar--hourly {
+      background: #FEF5E6;
+      color: #9A5B04;
+      border-color: #F6DFB6;
+    }
+    .pay-card__name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--hk-text);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pay-card__sub {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--hk-muted);
+    }
+    .pay-card__net-box {
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .pay-card__net-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #7B8C86;
+    }
+    .pay-card__net-val {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--hk-brand-700);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+    }
+
+    /* Core Salary Summary Band inside Card */
+    .pay-card__core {
+      background: #F6F9F8;
+      border: 1px solid #E2EAE6;
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .pay-core-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 4px 6px;
+      margin: -4px -6px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.14s ease;
+    }
+    .pay-core-item:hover {
+      background: rgba(255, 255, 255, 0.85);
+    }
+    .pay-core-item__label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #7C8B85;
+    }
+    .pay-core-item__val {
+      font-size: 14px;
+      font-weight: 700;
+      color: #112A24;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .pay-core-item__sub {
+      font-size: 11.5px;
+      color: #5A6D67;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Interactive Quick-Edit Spec Grid */
+    .pay-card__metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .pay-metric-tile {
+      background: #FAFDFC;
+      border: 1px solid #E2EAE6;
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.14s ease;
+      min-width: 0;
+    }
+    .pay-metric-tile:hover {
+      border-color: var(--hk-brand-400);
+      background: #F1FAF7;
+    }
+    .pay-metric-tile--accent {
+      background: #F0FAF6;
+      border-color: #CBE7DD;
+    }
+    .pay-metric-tile--warn {
+      background: #FFFBEB;
+      border-color: #FDE68A;
+    }
+    .pay-metric-tile--danger {
+      background: #FFF5F5;
+      border-color: #FECACA;
+    }
+    .pay-metric-tile--custom {
+      background: #F6F4FF;
+      border-color: #DDD6FE;
+    }
+    .pay-metric-tile__label {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #7D8D87;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pay-metric-tile__val {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #1D332D;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pay-metric-tile__val--muted {
+      color: #9BA7A2;
+      font-weight: 500;
+    }
+    .pay-metric-tile__val--add {
+      color: var(--hk-brand-700);
+    }
+    .pay-metric-tile__val--warn {
+      color: #B45309;
+    }
+    .pay-metric-tile__val--danger {
+      color: #BE123C;
+    }
+
+    /* Probation Split Mini Strip */
+    .pay-split-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .pay-split-box {
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11.5px;
+    }
+    .pay-split-box--tv { background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; }
+    .pay-split-box--ct { background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; }
+
+    /* Card Footer */
+    .pay-card__foot {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid #F1EDE4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pay-card__note {
+      font-size: 11.5px;
+      color: #6B7B75;
+      font-style: italic;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    @media (max-width: 640px) {
+      .pay-card-grid {
+        grid-template-columns: 1fr;
+        padding: 12px;
+        gap: 12px;
+      }
+      .pay-card__metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
     .custom-item-row {
       display: grid;
-      grid-template-columns: 1.4fr 115px 1fr 34px;
+      grid-template-columns: 1.4fr 115px 1fr 36px;
       gap: 8px;
       align-items: center;
       margin-bottom: 8px;
-      background: #F8FAFC;
-      border: 1px solid #E2E8F0;
-      border-radius: 6px;
+      background: var(--hk-surface);
+      border: 1px solid var(--hk-border);
+      border-radius: var(--hk-radius-sm);
       padding: 8px;
     }
+    @media (max-width: 767.98px) {
+      .custom-item-row {
+        grid-template-columns: 1fr;
+      }
+    }
     .custom-chip-btn {
-      font-size: 11.5px;
-      padding: 3px 9px;
+      font-size: 12px;
+      padding: 4px 10px;
       border-radius: 999px;
-      border: 1px dashed #93C5FD;
-      background: #EFF6FF;
-      color: #1D4ED8;
+      border: 1px dashed var(--hk-brand-200);
+      background: var(--hk-brand-50);
+      color: var(--hk-brand-800);
       cursor: pointer;
       font-weight: 600;
-      transition: all 0.12s;
+      transition: all 0.14s;
     }
     .custom-chip-btn:hover {
-      background: #DBEAFE;
+      background: var(--hk-brand-100);
       border-style: solid;
     }
     .custom-chip-btn.deduct {
-      border-color: #FDA4AF;
-      background: #FFF1F2;
-      color: #BE123C;
+      border-color: #f4c6c6;
+      background: var(--hk-danger-bg);
+      color: var(--hk-danger);
     }
     .custom-chip-btn.deduct:hover {
-      background: #FFE4E6;
+      background: #fbd9d9;
     }
   </style>
 </head>
 <body>
-  <aside class="app-sidebar">
+  <aside class="app-sidebar no-print">
     <div class="brand-header">
-      <div style="display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0;">
+      <div class="brand-header-left">
         <div class="brand-logo-icon">
-          <img src="../assets/logo.png" alt="HappyKids Logo" class="brand-logo-img">
+          <img src="../assets/logo-happykids-ck.webp" alt="HappyKids-CK Logo" class="brand-logo-img">
         </div>
         <div class="brand-text">
           <h2>HAPPYKIDS</h2>
-          <p>Quản Lý Nhân Sự & Công</p>
+          <p>Quản Lý Nhân Sự &amp; Công</p>
         </div>
       </div>
       <button class="btn-sidebar-close" id="btn-sidebar-collapse" title="Thu gọn Menu để thấy full bảng">
@@ -105,7 +411,7 @@
     </div>
 
     <div class="sidebar-branch-selector">
-      <label>Cơ Sở Đang Chọn</label>
+      <label for="sidebar-branch-select">Cơ Sở Đang Chọn</label>
       <select id="sidebar-branch-select" class="branch-select-box">
         <option value="1">Chi nhánh Càng Long</option>
         <option value="2">Chi nhánh Tân Nhựt</option>
@@ -113,37 +419,39 @@
     </div>
 
     <nav class="sidebar-nav">
-      <div class="nav-section-title">Nghiệp vụ chính</div>
-      <a href="index.html" class="nav-item">
+      <div class="nav-section-title">Tổng quan</div>
+      <a href="./" class="nav-item">
         <i data-lucide="layout-dashboard"></i>
         <span>Tổng quan</span>
       </a>
-      <a href="cham-cong.html" class="nav-item">
+
+      <div class="nav-section-title">Nghiệp vụ</div>
+      <a href="cham-cong" class="nav-item">
         <i data-lucide="calendar-check"></i>
-        <span>Chấm công chi tiết</span>
+        <span>Chấm công nhanh</span>
       </a>
-      <a href="nhan-su.html" class="nav-item">
+      <a href="nhan-su" class="nav-item">
         <i data-lucide="users"></i>
         <span>Hồ sơ giáo viên</span>
       </a>
-      <a href="tinh-luong.html" class="nav-item active">
+      <a href="tinh-luong" class="nav-item active">
         <i data-lucide="calculator"></i>
         <span>Bảng tính lương</span>
       </a>
-      <a href="phieu-luong.html" class="nav-item">
+      <a href="phieu-luong" class="nav-item">
         <i data-lucide="receipt"></i>
         <span>Lương chi tiết</span>
       </a>
 
       <div class="nav-section-title">Hệ thống</div>
-      <a href="cau-hinh.html" class="nav-item">
+      <a href="cau-hinh" class="nav-item">
         <i data-lucide="settings"></i>
         <span>Cấu hình tham số</span>
       </a>
     </nav>
 
     <div class="sidebar-user">
-      <img src="https://ui-avatars.com/api/?name=Admin&background=2563EB&color=fff" alt="User Avatar" class="user-avatar">
+      <img src="https://ui-avatars.com/api/?name=Admin&background=12665a&color=fff" alt="User Avatar" class="user-avatar">
       <div class="user-info">
         <div class="user-name">Đang tải...</div>
         <div class="user-role">Quản trị viên</div>
@@ -155,59 +463,54 @@
   </aside>
 
   <main class="app-main">
-    <header class="app-header">
-      <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+    <header class="app-header no-print">
+      <div class="header-left">
         <button class="btn-toggle-sidebar" id="btn-toggle-sidebar" title="Thu gọn / Mở rộng thanh Menu">
           <i data-lucide="menu"></i>
-          <span class="btn-toggle-text">Thu gọn Menu</span>
+          <span class="btn-toggle-text">Thu gọn</span>
         </button>
         <div class="header-title-box">
           <h1 id="page-branch-title">Bảng Tổng Hợp Tính Lương</h1>
-          <p>Tự động tổng hợp ngày công, cho phép thêm, xóa, sửa từng thông số lương linh hoạt</p>
+          <p>Tự động tổng hợp ngày công, linh hoạt thêm/sửa thông số lương &amp; xuất Excel</p>
         </div>
       </div>
       <div class="header-actions">
-        <!-- Nút Thêm Cột / Thành Phần Phát Sinh -->
-        <button class="btn btn-secondary" id="btn-add-custom-col" title="Thêm cột thành phần lương tùy chỉnh (VD: Phát sinh, Chuyên cần, Phụ cấp thêm...) cho bảng lương tháng" style="color: #6D28D9; border-color: #DDD6FE; background: #F5F3FF;">
-          <i data-lucide="columns-3" style="color: #7C3AED;"></i>
-          <span>Thêm Cột Phát Sinh</span>
+        <button class="btn btn-hk-outline btn-sm" id="btn-add-custom-col" title="Thêm cột thành phần lương tùy chỉnh">
+          <i data-lucide="columns-3"></i>
+          <span class="hide-mobile">Cột Phát Sinh</span>
         </button>
-        <!-- Nút Cấu Hình Chuyên Cần Tháng -->
-        <button class="btn btn-secondary" id="btn-batch-attendance" title="Cấu hình tiền Chuyên cần cho tất cả giáo viên trong tháng 1 lần nhanh chóng" style="color: #1D4ED8; border-color: #BFDBFE; background: #EFF6FF;">
-          <i data-lucide="award" style="color: #2563EB;"></i>
-          <span>Cấu Hình Chuyên Cần</span>
+        <button class="btn btn-hk-outline btn-sm" id="btn-batch-attendance" title="Cấu hình tiền Chuyên cần cho toàn bộ giáo viên">
+          <i data-lucide="award"></i>
+          <span class="hide-mobile">Chuyên Cần</span>
         </button>
-        <!-- Nút Nhập Lương Thêm Bán Trú (Lương Theo Giờ) -->
-        <button class="btn btn-secondary" id="btn-batch-boarding" title="Nhập nhanh đơn giá bán trú & bật mở rộng ca cho giáo viên lương theo giờ (VD: Cô Hương, Cô Ngọc...)" style="display: none; color: #065F46; border-color: #6EE7B7; background: #ECFDF5; font-weight: 700;">
-          <i data-lucide="utensils" style="color: #059669;"></i>
-          <span>Nhập Lương Bán Trú</span>
+        <button class="btn btn-hk-outline btn-sm" id="btn-batch-boarding" title="Nhập nhanh lương bán trú cho giáo viên lương theo giờ" style="display: none;">
+          <i data-lucide="utensils"></i>
+          <span class="hide-mobile">Lương Bán Trú</span>
         </button>
-        <!-- Nút Xuất Excel Bản Đẹp -->
-        <button class="btn btn-secondary" id="btn-export-excel" title="Xuất toàn bộ bảng lương (cả 2 hình thức lương) ra file Excel định dạng đẹp chuyên nghiệp">
-          <i data-lucide="file-spreadsheet" style="color: #059669;"></i>
-          <span>Xuất Bảng Lương Excel</span>
+        <button class="btn btn-hk-outline btn-sm" id="btn-export-excel" title="Xuất bảng lương ra file Excel">
+          <i data-lucide="file-spreadsheet"></i>
+          <span class="hide-mobile">Xuất Excel</span>
         </button>
-        <!-- Nút Thêm Dòng Lương -->
-        <button class="btn btn-primary" id="btn-add-payroll">
-          <i data-lucide="plus"></i>
-          <span>Thêm Dòng Lương</span>
-        </button>
-        <!-- Nút Tính lại tự động từ chấm công -->
-        <button class="btn btn-secondary btn-sm" id="btn-recalculate" title="Tính toán lại toàn bộ bảng lương từ dữ liệu chấm công">
+        <button class="btn btn-hk-outline btn-sm" id="btn-recalculate" title="Tính toán lại toàn bộ bảng lương từ dữ liệu chấm công">
           <i data-lucide="refresh-cw"></i>
-          <span>Tính Lại Tự Động</span>
+          <span class="hide-mobile">Tính Lại</span>
+        </button>
+        <button class="btn btn-hk btn-sm" id="btn-add-payroll">
+          <i data-lucide="plus"></i>
+          <span>Thêm Dòng</span>
         </button>
       </div>
     </header>
 
-    <div class="app-content">
+    <div class="app-content app-content--wide">
+      <div class="page-stack">
       <!-- BỘ LỌC KỲ LƯƠNG & TAB -->
-      <div class="card" style="margin-bottom: 20px;">
-        <div class="card-body" style="padding: 16px 20px;">
-          <div class="filter-toolbar" style="margin-bottom: 0;">
+      <div class="card">
+        <div class="card-body" style="padding: 14px 18px;">
+          <div class="filter-toolbar">
             <div class="filter-group">
-              <label class="form-label" style="margin-bottom: 0; font-size: 13px;">Kỳ tính lương:</label>
-              <select id="select-month" class="form-control" style="width: 120px; padding: 6px 12px;">
+              <label class="form-label" style="margin-bottom: 0; font-size: 13px;">Kỳ lương:</label>
+              <select id="select-month" class="form-control" style="width: 118px;">
                 <option value="1">Tháng 1</option>
                 <option value="2">Tháng 2</option>
                 <option value="3">Tháng 3</option>
@@ -221,7 +524,7 @@
                 <option value="11">Tháng 11</option>
                 <option value="12">Tháng 12</option>
               </select>
-              <select id="select-year" class="form-control" style="width: 100px; padding: 6px 12px;">
+              <select id="select-year" class="form-control" style="width: 98px;">
                 <option value="2025">2025</option>
                 <option value="2026" selected>2026</option>
                 <option value="2027">2027</option>
@@ -233,12 +536,12 @@
               <button class="tab-pill" id="tab-hourly">Lương Theo Giờ</button>
             </div>
 
-            <div style="display: flex; align-items: center; gap: 10px; margin-left: auto;">
-              <div style="font-size: 13.5px; font-weight: 600; color: #B45309; background: #FEF3C7; padding: 6px 14px; border-radius: var(--radius-sm); border: 1px solid #FDE68A; display: none;" id="summary-total-ot">
-                <i data-lucide="clock" style="width: 14px; height: 14px; display: inline-block; vertical-align: -2px;"></i>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <div class="att-summary-pill att-summary-pill--leave" style="display: none;" id="summary-total-ot">
+                <i data-lucide="clock" style="width: 14px; height: 14px;"></i>
                 <span id="summary-total-ot-text">Tăng ca: 0h — 0 ₫</span>
               </div>
-              <div style="font-size: 14px; font-weight: 700; color: var(--color-primary); background: #EFF6FF; padding: 6px 14px; border-radius: var(--radius-sm); border: 1px solid #BFDBFE;" id="summary-total-cost">
+              <div class="att-summary-pill att-summary-pill--present" style="font-size: 13.5px; padding: 6px 14px;" id="summary-total-cost">
                 Tổng chi lương: 0 ₫
               </div>
             </div>
@@ -246,26 +549,47 @@
         </div>
       </div>
 
-      <!-- BẢNG TỔNG HỢP LƯƠNG -->
-      <div class="card">
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-          <div class="card-title" id="payroll-card-title">Bảng Lương Tháng 10/2026</div>
-          <div id="payroll-calendar-info" style="font-size: 12px; font-weight: 600; color: #1E40AF; background: #EFF6FF; border: 1px solid #BFDBFE; padding: 4px 10px; border-radius: 6px;"></div>
+      <!-- BẢNG TỔNG HỢP LƯƠNG (HỖ TRỢ LƯỚI THẺ & BẢNG CHI TIẾT) -->
+      <div class="table-card">
+        <div class="card-header" style="gap: 10px; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div class="card-title" id="payroll-card-title">Bảng Lương Tháng 10/2026</div>
+            <div id="payroll-calendar-info" class="badge badge-brand"></div>
+          </div>
+          <div class="emp-view-switch" role="group" aria-label="Chế độ hiển thị bảng lương">
+            <button type="button" class="emp-view-btn active" id="pay-view-grid" title="Xem dạng lưới thẻ dễ theo dõi">
+              <i data-lucide="layout-grid"></i><span>Lưới</span>
+            </button>
+            <button type="button" class="emp-view-btn" id="pay-view-table" title="Xem dạng bảng chi tiết">
+              <i data-lucide="table-2"></i><span>Bảng</span>
+            </button>
+          </div>
         </div>
         <div class="card-body p-0">
-          <div class="table-responsive">
+          <!-- CHẾ ĐỘ 1: LƯỚI THẺ BẢNG LƯƠNG (MẶC ĐỊNH) -->
+          <div id="payroll-grid" class="pay-card-grid">
+            <div class="hk-empty-state" style="grid-column: 1 / -1;">
+              <div class="hk-empty-state__title">Đang tính toán bảng lương...</div>
+            </div>
+          </div>
+
+          <!-- CHẾ ĐỘ 2: BẢNG CHI TIẾT -->
+          <div class="table-responsive" id="payroll-table-wrap" style="display: none;">
             <table class="table-clean" id="payroll-table">
               <thead id="payroll-thead"></thead>
               <tbody id="payroll-tbody">
                 <tr>
-                  <td colspan="15" style="text-align: center; padding: 40px; color: var(--color-text-secondary);">
-                    Đang tính toán bảng lương...
+                  <td colspan="15">
+                    <div class="hk-empty-state">
+                      <div class="hk-empty-state__title">Đang tính toán bảng lương...</div>
+                    </div>
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
         </div>
+      </div>
       </div>
     </div>
   </main>
@@ -719,7 +1043,7 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeEditPayrollModal()">Hủy</button>
-        <button type="button" class="btn btn-accent" id="btn-submit-edit-payroll">
+        <button type="button" class="btn btn-hk" id="btn-submit-edit-payroll">
           <i data-lucide="check"></i> Lưu Cập Nhật
         </button>
       </div>
@@ -916,7 +1240,7 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeAddPayrollModal()">Hủy</button>
-        <button type="button" class="btn btn-accent" id="btn-submit-add-payroll">
+        <button type="button" class="btn btn-hk" id="btn-submit-add-payroll">
           <i data-lucide="plus"></i> Thêm Vào Bảng Lương
         </button>
       </div>
@@ -962,7 +1286,7 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeAdjustmentModal()">Đóng</button>
-        <button type="button" class="btn btn-accent" id="btn-save-adjustment">
+        <button type="button" class="btn btn-hk" id="btn-save-adjustment">
           <i data-lucide="check"></i> Lưu Điều Chỉnh
         </button>
       </div>
@@ -1007,7 +1331,7 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeQuickAttendanceModal()">Hủy</button>
-        <button type="button" class="btn btn-accent" onclick="saveQuickAttendance()">
+        <button type="button" class="btn btn-hk" onclick="saveQuickAttendance()">
           <i data-lucide="check"></i> Lưu Chuyên Cần
         </button>
       </div>
@@ -1050,7 +1374,7 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeBatchAttendanceModal()">Đóng</button>
-        <button type="button" class="btn btn-accent" onclick="saveBatchAttendance()">
+        <button type="button" class="btn btn-hk" onclick="saveBatchAttendance()">
           <i data-lucide="check-check"></i> Lưu Toàn Bộ Chuyên Cần
         </button>
       </div>
@@ -1113,7 +1437,7 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeCustomColModal()">Đóng</button>
-        <button type="button" class="btn btn-accent" onclick="saveBatchCustomColumn()">
+        <button type="button" class="btn btn-hk" onclick="saveBatchCustomColumn()">
           <i data-lucide="check-check"></i> Lưu Cột Thành Phần
         </button>
       </div>
@@ -1154,7 +1478,7 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeQuickCustomItemModal()">Hủy</button>
-        <button type="button" class="btn btn-accent" onclick="saveQuickCustomItem()">
+        <button type="button" class="btn btn-hk" onclick="saveQuickCustomItem()">
           <i data-lucide="check"></i> Lưu Thành Phần
         </button>
       </div>
@@ -1203,7 +1527,7 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeBatchBoardingModal()">Đóng</button>
-        <button type="button" class="btn btn-accent" onclick="saveBatchBoardingConfig()">
+        <button type="button" class="btn btn-hk" onclick="saveBatchBoardingConfig()">
           <i data-lucide="check-check"></i> Lưu Lương Bán Trú
         </button>
       </div>
@@ -1295,7 +1619,7 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeQuickBoardingModal()">Hủy</button>
-        <button type="button" class="btn btn-accent" onclick="saveQuickBoarding()">
+        <button type="button" class="btn btn-hk" onclick="saveQuickBoarding()">
           <i data-lucide="check"></i> Lưu Lương Bán Trú
         </button>
       </div>
@@ -1303,12 +1627,12 @@
   </div>
 
   <script src="../js/api.js"></script>
-  <script src="../js/utils.js?v=20261206"></script>
+  <script src="../js/utils.js?v=20270112"></script>
   <script src="../js/auth.js"></script>
   <!-- Thư viện xuất Excel chuẩn đẹp chuyên nghiệp -->
   <script src="../js/libs/exceljs.min.js"></script>
   <script src="../js/libs/FileSaver.min.js"></script>
   <script src="../js/excel-export.js?v=20261215"></script>
-  <script src="../js/tinh-luong.js?v=20261215c"></script>
+  <script src="../js/tinh-luong.js?v=20270104"></script>
 </body>
 </html>

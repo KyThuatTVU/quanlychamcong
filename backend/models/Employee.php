@@ -98,6 +98,39 @@ class Employee {
             if (!in_array('evening_rate', $cols)) {
                 $this->db->exec("ALTER TABLE employees ADD COLUMN evening_rate DECIMAL(12,2) DEFAULT 0 COMMENT 'Đơn giá ca chiều/tối riêng khi luân chuyển ca (0 = dùng đơn giá mặc định)' AFTER morning_rate");
             }
+            if (!in_array('bank_name', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN bank_name VARCHAR(100) NULL COMMENT 'Mã/Tên ngân hàng nhận lương (VietQR)' AFTER phone");
+            }
+            if (!in_array('bank_account', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN bank_account VARCHAR(50) NULL COMMENT 'Số tài khoản ngân hàng nhận lương' AFTER bank_name");
+            }
+            if (!in_array('bank_owner', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN bank_owner VARCHAR(120) NULL COMMENT 'Tên chủ tài khoản ngân hàng' AFTER bank_account");
+            }
+            if (!in_array('bank_qr_image', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN bank_qr_image VARCHAR(255) NULL COMMENT 'Đường dẫn ảnh mã QR ngân hàng của nhân viên' AFTER bank_owner");
+            }
+            if (!in_array('birth_date', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN birth_date DATE NULL COMMENT 'Ngày tháng năm sinh' AFTER full_name");
+            }
+            if (!in_array('gender', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN gender VARCHAR(20) NULL COMMENT 'Giới tính' AFTER birth_date");
+            }
+            if (!in_array('cccd_number', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN cccd_number VARCHAR(30) NULL COMMENT 'Số CCCD' AFTER gender");
+            }
+            if (!in_array('personal_email', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN personal_email VARCHAR(150) NULL COMMENT 'Email cá nhân' AFTER phone");
+            }
+            if (!in_array('department', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN department VARCHAR(100) NULL COMMENT 'Bộ phận công tác' AFTER position");
+            }
+            if (!in_array('hr_profile', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN hr_profile LONGTEXT NULL COMMENT 'JSON thông tin hồ sơ nhân sự mở rộng (Nhóm 1-6)' AFTER notes");
+            }
+            if (!in_array('hr_documents', $cols)) {
+                $this->db->exec("ALTER TABLE employees ADD COLUMN hr_documents LONGTEXT NULL COMMENT 'JSON danh sách tệp hồ sơ đính kèm (Nhóm 7)' AFTER hr_profile");
+            }
 
             // Đồng bộ thông số thử việc -> chính thức cho Cô Vui (vào làm 21/10/2026, thử việc đến hết 21/11/2026, chính thức từ 22/11/2026: 150k/ca, 350k/bán trú)
             $this->db->exec("
@@ -131,7 +164,8 @@ class Employee {
     }
 
     /**
-     * Tự động tính ngày kết thúc thử việc (+1 tháng từ ngày vào làm) khi quản lý chỉ chọn ngày vào làm + nhập mức lương thử việc & chính thức
+     * Tự động tính ngày kết thúc thử việc (+1 tháng từ ngày vào làm, VD: 25/12 -> 25/01)
+     * Nếu quản lý chọn tay probation_end_date thì ưu tiên giá trị chọn tay; ngược lại tự suy ra từ start_date
      */
     private function resolveAutoProbationEndDate(array $data): ?string {
         $explicit = trim((string)($data['probation_end_date'] ?? ''));
@@ -142,22 +176,7 @@ class Employee {
         if ($startDate === '') {
             return null;
         }
-
-        $salaryType = strtoupper(trim((string)($data['salary_type'] ?? 'FIXED')));
-        if ($salaryType === 'HOURLY') {
-            $probH = (float)($data['probation_hourly_rate'] ?? 0);
-            $offH = (float)($data['official_hourly_rate'] ?? ($data['hourly_rate'] ?? 0));
-            $probB = (float)($data['probation_boarding_rate'] ?? 0);
-            $offB = (float)($data['official_boarding_rate'] ?? ($data['boarding_allowance'] ?? 0));
-            $hasDiff = ($probH > 0 && $offH > 0 && abs($probH - $offH) > 0.01)
-                    || ($probB > 0 && $offB > 0 && abs($probB - $offB) > 0.01);
-            return $hasDiff ? WorkDaysHelper::addOneMonth($startDate) : null;
-        } else {
-            $probS = (float)($data['probation_salary'] ?? 0);
-            $offS = (float)($data['official_salary'] ?? ($data['base_salary'] ?? 0));
-            $hasDiff = ($probS > 0 && $offS > 0 && abs($probS - $offS) > 0.01);
-            return $hasDiff ? WorkDaysHelper::addOneMonth($startDate) : null;
-        }
+        return WorkDaysHelper::addOneMonth($startDate);
     }
 
     /**
@@ -396,7 +415,7 @@ class Employee {
             $params[':status'] = $status;
         }
 
-        $sql .= " ORDER BY e.branch_id ASC, e.salary_type ASC, e.employee_code ASC";
+        $sql .= " ORDER BY e.branch_id ASC, e.salary_type ASC, LEFT(e.employee_code, 2) ASC, LENGTH(e.employee_code) ASC, e.employee_code ASC";
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll();
@@ -418,7 +437,291 @@ class Employee {
         return $res ?: null;
     }
 
+    /**
+    /**
+     * Suy luận tiền tố mã nhân sự chuẩn (GV = Giáo viên, NV = Nhân viên / Quản lý)
+     */
+    public static function inferCodePrefix(string $position = '', string $department = '', string $currentCode = ''): string {
+        $cleanCode = strtoupper(trim($currentCode));
+        if (preg_match('/^NV\d*/', $cleanCode)) return 'NV';
+        if (preg_match('/^GV\d*/', $cleanCode)) return 'GV';
+
+        $haystack = mb_strtolower(trim($position . ' ' . $department), 'UTF-8');
+        if ($haystack !== '') {
+            $nvKeywords = [
+                'nhân viên', 'nhan vien', 'quản lý', 'quan ly', 'kế toán', 'ke toan',
+                'hành chính', 'hanh chinh', 'nhân sự', 'nhan su', 'tư vấn', 'tu van',
+                'tuyển sinh', 'tuyen sinh', 'chăm sóc', 'cham soc', 'cskh',
+                'văn phòng', 'van phong', 'giám đốc', 'giam doc', 'kỹ thuật', 'ky thuat',
+                'bảo vệ', 'bao ve', 'tạp vụ', 'tap vu', 'lễ tân', 'le tan'
+            ];
+            foreach ($nvKeywords as $kw) {
+                if (mb_strpos($haystack, $kw) !== false) {
+                    return 'NV';
+                }
+            }
+        }
+        return 'GV';
+    }
+
+    /**
+     * Tự động sinh mã nhân sự tiếp theo (GV001..GV999 hoặc NV001..NV999) theo từng cơ sở
+     * - Kiểm tra tất cả hồ sơ (kể cả Đang làm, Tạm nghỉ, Đã nghỉ việc, Lương cứng & Lương giờ) của cơ sở
+     * - Đảm bảo không bao giờ trùng mã trong cùng cơ sở
+     */
+    public function generateNextEmployeeCode(int $branchId = 1, string $prefix = 'GV'): array {
+        $prefix = strtoupper(preg_replace('/[^A-Za-z]/', '', $prefix) ?: 'GV');
+        if (!in_array($prefix, ['GV', 'NV'], true)) {
+            $prefix = 'GV';
+        }
+
+        // Lấy toàn bộ mã nhân sự hiện có của chi nhánh (mọi trạng thái & hình thức lương)
+        $stmt = $this->db->prepare("SELECT employee_code FROM employees WHERE branch_id = :branch_id");
+        $stmt->execute([':branch_id' => $branchId]);
+        $branchCodesRaw = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+
+        $branchExistingSet = [];
+        $maxNum = 0;
+        $lastMatchedCode = '';
+        $pattern = '/^' . preg_quote($prefix, '/') . '0*(\d+)(?:_.*)?$/i';
+
+        foreach ($branchCodesRaw as $code) {
+            $clean = strtoupper(trim((string)$code));
+            if ($clean === '') continue;
+            $branchExistingSet[$clean] = true;
+
+            if (preg_match($pattern, $clean, $m)) {
+                $num = (int)$m[1];
+                if ($num > $maxNum) {
+                    $maxNum = $num;
+                    $lastMatchedCode = $clean;
+                }
+            }
+        }
+
+        // Tìm số tiếp theo liên tục chưa tồn tại trong chi nhánh
+        $nextNum = $maxNum + 1;
+        $candidate = sprintf('%s%03d', $prefix, $nextNum);
+        while (isset($branchExistingSet[$candidate])) {
+            $nextNum++;
+            $candidate = sprintf('%s%03d', $prefix, $nextNum);
+        }
+
+        return [
+            'next_code' => $candidate,
+            'prefix' => $prefix,
+            'last_code' => $lastMatchedCode ?: null,
+            'branch_total_codes' => count($branchExistingSet),
+            'branch_id' => $branchId
+        ];
+    }
+
+    /**
+     * Sắp xếp & chuẩn hóa lại mã nhân sự theo từng cơ sở, tách tiền tố GV / NV
+     * - Giữ nguyên thứ tự hồ sơ cũ từ trước đến nay (khóa các mã hợp lệ liên tục từ 001..)
+     * - Chỉ đánh lại các mã bị trùng, sai định dạng (VD: _GIO) hoặc nhảy cóc (VD: GV032) nối tiếp vào cuối dãy theo thứ tự ID cũ
+     * - Thực hiện cập nhật 2 pha trong transaction để không bao giờ vướng lỗi trùng UNIQUE KEY
+     */
+    public function reorderEmployeeCodes(int $branchId = 0, bool $dryRun = false): array {
+        $branchRows = [];
+        if ($branchId > 0) {
+            $st = $this->db->prepare("SELECT id, name FROM branches WHERE id = :id");
+            $st->execute([':id' => $branchId]);
+            $branchRows = $st->fetchAll(PDO::FETCH_ASSOC);
+        } else {
+            $branchRows = $this->db->query("SELECT id, name FROM branches ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+        }
+
+        $allChanges = [];
+        $totalChecked = 0;
+        $branchSummaries = [];
+
+        foreach ($branchRows as $br) {
+            $bid = (int)$br['id'];
+            $bName = (string)$br['name'];
+
+            $empStmt = $this->db->prepare("
+                SELECT id, branch_id, employee_code, full_name, position, department, salary_type, status, start_date
+                FROM employees
+                WHERE branch_id = :branch_id
+                ORDER BY id ASC
+            ");
+            $empStmt->execute([':branch_id' => $bid]);
+            $emps = $empStmt->fetchAll(PDO::FETCH_ASSOC);
+            $totalChecked += count($emps);
+
+            // Phân nhóm theo tiền tố GV / NV
+            $buckets = ['GV' => [], 'NV' => []];
+            foreach ($emps as $e) {
+                $pref = self::inferCodePrefix(
+                    (string)($e['position'] ?? ''),
+                    (string)($e['department'] ?? ''),
+                    (string)($e['employee_code'] ?? '')
+                );
+                $buckets[$pref][] = $e;
+            }
+
+            $branchChanged = 0;
+            $nextAfter = [];
+
+            foreach (['GV', 'NV'] as $pref) {
+                $list = $buckets[$pref];
+                if (empty($list)) {
+                    $nextAfter[$pref] = sprintf('%s%03d', $pref, 1);
+                    continue;
+                }
+
+                // Lập bản đồ các mã chuẩn (VD: GV001 -> số 1) để nhận diện trùng mã / sai định dạng / nhảy cóc
+                $cleanByNum = [];
+                $codeFreq = [];
+                foreach ($list as $e) {
+                    $upper = strtoupper(trim((string)$e['employee_code']));
+                    $codeFreq[$upper] = ($codeFreq[$upper] ?? 0) + 1;
+                    if (preg_match('/^' . $pref . '0*(\d+)$/i', $upper, $m)) {
+                        $num = (int)$m[1];
+                        if ($num > 0) {
+                            $cleanByNum[$num][] = $e;
+                        }
+                    }
+                }
+
+                // Bước 1: Khóa dãy liên tục hợp lệ từ 001..k (ưu tiên giữ hồ sơ ID nhỏ nhất ở mỗi số)
+                $lockedIds = [];
+                $n = 1;
+                while (isset($cleanByNum[$n])) {
+                    $owner = $cleanByNum[$n][0]; // đã sort theo id ASC
+                    $ownerId = (int)$owner['id'];
+                    $lockedIds[$ownerId] = true;
+
+                    $targetCode = sprintf('%s%03d', $pref, $n);
+                    $oldCode = trim((string)$owner['employee_code']);
+                    if ($oldCode !== $targetCode) {
+                        $allChanges[] = [
+                            'id' => $ownerId,
+                            'branch_id' => $bid,
+                            'branch_name' => $bName,
+                            'full_name' => (string)$owner['full_name'],
+                            'position' => (string)($owner['position'] ?? ''),
+                            'status' => (string)($owner['status'] ?? 'ACTIVE'),
+                            'old_code' => $oldCode,
+                            'new_code' => $targetCode,
+                            'reason' => 'Chuẩn hóa định dạng'
+                        ];
+                        $branchChanged++;
+                    }
+                    $n++;
+                }
+
+                // Bước 2: Gán nối tiếp cho các hồ sơ còn lại (trùng mã, có hậu tố _GIO, hoặc nhảy cóc) theo đúng thứ tự ID cũ
+                foreach ($list as $e) {
+                    $eid = (int)$e['id'];
+                    if (isset($lockedIds[$eid])) continue;
+
+                    $oldCode = trim((string)$e['employee_code']);
+                    $upper = strtoupper($oldCode);
+                    $targetCode = sprintf('%s%03d', $pref, $n);
+                    $n++;
+
+                    if ($oldCode !== $targetCode) {
+                        $reason = 'Chuẩn hóa nối tiếp';
+                        if (($codeFreq[$upper] ?? 0) > 1) {
+                            $reason = 'Trùng mã số';
+                        } elseif (!preg_match('/^' . $pref . '\d{3,}$/i', $upper)) {
+                            $reason = 'Sai định dạng mã';
+                        } elseif (preg_match('/^' . $pref . '0*(\d+)$/i', $upper, $m) && (int)$m[1] > ($n - 1)) {
+                            $reason = 'Nhảy cóc mã số';
+                        }
+
+                        $allChanges[] = [
+                            'id' => $eid,
+                            'branch_id' => $bid,
+                            'branch_name' => $bName,
+                            'full_name' => (string)$e['full_name'],
+                            'position' => (string)($e['position'] ?? ''),
+                            'status' => (string)($e['status'] ?? 'ACTIVE'),
+                            'old_code' => $oldCode,
+                            'new_code' => $targetCode,
+                            'reason' => $reason
+                        ];
+                        $branchChanged++;
+                    }
+                }
+
+                $nextAfter[$pref] = sprintf('%s%03d', $pref, $n);
+            }
+
+            $branchSummaries[] = [
+                'branch_id' => $bid,
+                'branch_name' => $bName,
+                'total_employees' => count($emps),
+                'changed_count' => $branchChanged,
+                'next_gv' => $nextAfter['GV'] ?? 'GV001',
+                'next_nv' => $nextAfter['NV'] ?? 'NV001'
+            ];
+        }
+
+        if (!$dryRun && !empty($allChanges)) {
+            $this->db->beginTransaction();
+            try {
+                $tmpStmt = $this->db->prepare("UPDATE employees SET employee_code = :tmp WHERE id = :id");
+                foreach ($allChanges as $ch) {
+                    $tmpStmt->execute([
+                        ':tmp' => '__TMP_CODE_' . $ch['id'] . '__',
+                        ':id' => $ch['id']
+                    ]);
+                }
+
+                $finalStmt = $this->db->prepare("UPDATE employees SET employee_code = :code WHERE id = :id");
+                foreach ($allChanges as $ch) {
+                    $finalStmt->execute([
+                        ':code' => $ch['new_code'],
+                        ':id' => $ch['id']
+                    ]);
+                }
+                $this->db->commit();
+            } catch (Throwable $e) {
+                if ($this->db->inTransaction()) {
+                    $this->db->rollBack();
+                }
+                throw $e;
+            }
+        }
+
+        return [
+            'dry_run' => $dryRun,
+            'total_checked' => $totalChecked,
+            'changed_count' => count($allChanges),
+            'branches' => $branchSummaries,
+            'changes' => $allChanges
+        ];
+    }
+
     public function create(array $data): int {
+        $branchId = (int)($data['branch_id'] ?? 1);
+        $empCode = strtoupper(trim((string)($data['employee_code'] ?? '')));
+        if ($empCode === '') {
+            $prefix = !empty($data['code_prefix'])
+                ? (string)$data['code_prefix']
+                : self::inferCodePrefix((string)($data['position'] ?? ''), (string)($data['department'] ?? ''));
+            $gen = $this->generateNextEmployeeCode($branchId, $prefix);
+            $empCode = $gen['next_code'];
+            $data['employee_code'] = $empCode;
+        }
+
+        // Kiểm tra trùng mã trong cùng chi nhánh (mọi hình thức lương) để không bao giờ phát sinh trùng mã
+        $dupStmt = $this->db->prepare("
+            SELECT id, full_name FROM employees
+            WHERE branch_id = :branch_id AND UPPER(employee_code) = UPPER(:code)
+            LIMIT 1
+        ");
+        $dupStmt->execute([
+            ':branch_id' => $branchId,
+            ':code' => $empCode
+        ]);
+        if ($dup = $dupStmt->fetch()) {
+            throw new Exception("Mã nhân sự \"{$empCode}\" đã tồn tại trong cơ sở này ({$dup['full_name']}). Vui lòng bấm Tạo lại mã hoặc nhập mã khác.");
+        }
+
         $stdDaysMode = isset($data['std_days_mode']) && in_array($data['std_days_mode'], WorkDaysHelper::validModes(), true)
             ? $data['std_days_mode']
             : WorkDaysHelper::inferMode($data);
@@ -426,27 +729,42 @@ class Employee {
             ? 'Thứ 2 - Thứ 6'
             : ($stdDaysMode === WorkDaysHelper::MODE_AUTO_HALF_SAT ? 'Thứ 2 - Sáng Thứ 7' : 'Thứ 2 - Thứ 7');
 
+        $hrProfileJson = null;
+        if (isset($data['hr_profile'])) {
+            $hrProfileJson = is_string($data['hr_profile'])
+                ? $data['hr_profile']
+                : json_encode($data['hr_profile'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+
         $sql = "INSERT INTO employees (
-            branch_id, employee_code, full_name, position, phone, salary_type, has_hourly_work, has_extended_shifts,
+            branch_id, employee_code, full_name, birth_date, gender, cccd_number, position, department, phone, personal_email, bank_name, bank_account, bank_owner, salary_type, has_hourly_work, has_extended_shifts,
             base_salary, probation_salary, official_salary, probation_hourly_rate, official_hourly_rate, hourly_rate, morning_rate, evening_rate, overtime_rate,
             attendance_allowance, efficiency_bonus, boarding_allowance, boarding_base_salary, probation_boarding_rate, official_boarding_rate,
             travel_allowance, has_lunch_allowance, other_allowance, time_frame, standard_hours, standard_work_days, std_days_mode,
-            default_time_in, default_time_out, work_schedule, start_date, probation_end_date, status, resigned_date, notes
+            default_time_in, default_time_out, work_schedule, start_date, probation_end_date, status, resigned_date, notes, hr_profile
         ) VALUES (
-            :branch_id, :employee_code, :full_name, :position, :phone, :salary_type, :has_hourly_work, :has_extended_shifts,
+            :branch_id, :employee_code, :full_name, :birth_date, :gender, :cccd_number, :position, :department, :phone, :personal_email, :bank_name, :bank_account, :bank_owner, :salary_type, :has_hourly_work, :has_extended_shifts,
             :base_salary, :probation_salary, :official_salary, :probation_hourly_rate, :official_hourly_rate, :hourly_rate, :morning_rate, :evening_rate, :overtime_rate,
             :attendance_allowance, :efficiency_bonus, :boarding_allowance, :boarding_base_salary, :probation_boarding_rate, :official_boarding_rate,
             :travel_allowance, :has_lunch_allowance, :other_allowance, :time_frame, :standard_hours, :standard_work_days, :std_days_mode,
-            :default_time_in, :default_time_out, :work_schedule, :start_date, :probation_end_date, :status, :resigned_date, :notes
+            :default_time_in, :default_time_out, :work_schedule, :start_date, :probation_end_date, :status, :resigned_date, :notes, :hr_profile
         )";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
-            ':branch_id' => $data['branch_id'] ?? 1,
-            ':employee_code' => trim($data['employee_code']),
+            ':branch_id' => $branchId,
+            ':employee_code' => $empCode,
             ':full_name' => trim($data['full_name']),
+            ':birth_date' => !empty($data['birth_date']) ? $data['birth_date'] : null,
+            ':gender' => trim((string)($data['gender'] ?? '')) ?: null,
+            ':cccd_number' => preg_replace('/\s+/', '', trim((string)($data['cccd_number'] ?? ''))) ?: null,
             ':position' => $data['position'] ?? '',
+            ':department' => trim((string)($data['department'] ?? '')) ?: null,
             ':phone' => $data['phone'] ?? '',
+            ':personal_email' => trim((string)($data['personal_email'] ?? '')) ?: null,
+            ':bank_name' => trim((string)($data['bank_name'] ?? '')) ?: null,
+            ':bank_account' => preg_replace('/\s+/', '', trim((string)($data['bank_account'] ?? ''))) ?: null,
+            ':bank_owner' => trim((string)($data['bank_owner'] ?? '')) ?: null,
             ':salary_type' => $data['salary_type'] ?? 'FIXED',
             ':has_hourly_work' => (($data['salary_type'] ?? 'FIXED') === 'FIXED' && !empty($data['has_hourly_work'])) ? 1 : 0,
             ':has_extended_shifts' => !empty($data['has_extended_shifts']) ? 1 : 0,
@@ -479,7 +797,8 @@ class Employee {
             ':probation_end_date' => $this->resolveAutoProbationEndDate($data),
             ':status' => $data['status'] ?? 'ACTIVE',
             ':resigned_date' => !empty($data['resigned_date']) ? $data['resigned_date'] : null,
-            ':notes' => $data['notes'] ?? ''
+            ':notes' => $data['notes'] ?? '',
+            ':hr_profile' => $hrProfileJson
         ]);
 
         $newId = (int)$this->db->lastInsertId();
@@ -501,6 +820,24 @@ class Employee {
 
     public function update(int $id, array $data): bool {
         $oldEmp = $this->getById($id);
+        $targetBranchId = (int)($data['branch_id'] ?? ($oldEmp['branch_id'] ?? 1));
+        $targetCode = strtoupper(trim((string)($data['employee_code'] ?? ($oldEmp['employee_code'] ?? ''))));
+        if ($targetCode !== '') {
+            $dupStmt = $this->db->prepare("
+                SELECT id, full_name FROM employees
+                WHERE branch_id = :branch_id AND UPPER(employee_code) = UPPER(:code) AND id != :id
+                LIMIT 1
+            ");
+            $dupStmt->execute([
+                ':branch_id' => $targetBranchId,
+                ':code' => $targetCode,
+                ':id' => $id
+            ]);
+            if ($dup = $dupStmt->fetch()) {
+                throw new Exception("Mã nhân sự \"{$targetCode}\" đã thuộc về hồ sơ \"{$dup['full_name']}\" trong cơ sở này. Vui lòng chọn mã khác.");
+            }
+            $data['employee_code'] = $targetCode;
+        }
         $autoProbEndDate = $this->resolveAutoProbationEndDate($data);
 
         $stdDaysMode = isset($data['std_days_mode']) && in_array($data['std_days_mode'], WorkDaysHelper::validModes(), true)
@@ -510,12 +847,27 @@ class Employee {
             ? 'Thứ 2 - Thứ 6'
             : ($stdDaysMode === WorkDaysHelper::MODE_AUTO_HALF_SAT ? 'Thứ 2 - Sáng Thứ 7' : 'Thứ 2 - Thứ 7');
 
+        $hrProfileJson = $oldEmp['hr_profile'] ?? null;
+        if (array_key_exists('hr_profile', $data)) {
+            $hrProfileJson = is_string($data['hr_profile'])
+                ? $data['hr_profile']
+                : json_encode($data['hr_profile'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+
         $sql = "UPDATE employees SET 
             branch_id = :branch_id,
             employee_code = :employee_code,
             full_name = :full_name,
+            birth_date = :birth_date,
+            gender = :gender,
+            cccd_number = :cccd_number,
             position = :position,
+            department = :department,
             phone = :phone,
+            personal_email = :personal_email,
+            bank_name = :bank_name,
+            bank_account = :bank_account,
+            bank_owner = :bank_owner,
             salary_type = :salary_type,
             has_hourly_work = :has_hourly_work,
             has_extended_shifts = :has_extended_shifts,
@@ -548,7 +900,8 @@ class Employee {
             probation_end_date = :probation_end_date,
             status = :status,
             resigned_date = :resigned_date,
-            notes = :notes
+            notes = :notes,
+            hr_profile = :hr_profile
         WHERE id = :id";
 
         $stmt = $this->db->prepare($sql);
@@ -556,8 +909,16 @@ class Employee {
             ':branch_id' => $data['branch_id'] ?? 1,
             ':employee_code' => trim($data['employee_code']),
             ':full_name' => trim($data['full_name']),
+            ':birth_date' => array_key_exists('birth_date', $data) ? (!empty($data['birth_date']) ? $data['birth_date'] : null) : ($oldEmp['birth_date'] ?? null),
+            ':gender' => array_key_exists('gender', $data) ? (trim((string)$data['gender']) ?: null) : ($oldEmp['gender'] ?? null),
+            ':cccd_number' => array_key_exists('cccd_number', $data) ? (preg_replace('/\s+/', '', trim((string)$data['cccd_number'])) ?: null) : ($oldEmp['cccd_number'] ?? null),
             ':position' => $data['position'] ?? '',
+            ':department' => array_key_exists('department', $data) ? (trim((string)$data['department']) ?: null) : ($oldEmp['department'] ?? null),
             ':phone' => $data['phone'] ?? '',
+            ':personal_email' => array_key_exists('personal_email', $data) ? (trim((string)$data['personal_email']) ?: null) : ($oldEmp['personal_email'] ?? null),
+            ':bank_name' => array_key_exists('bank_name', $data) ? (trim((string)$data['bank_name']) ?: null) : ($oldEmp['bank_name'] ?? null),
+            ':bank_account' => array_key_exists('bank_account', $data) ? (preg_replace('/\s+/', '', trim((string)$data['bank_account'])) ?: null) : ($oldEmp['bank_account'] ?? null),
+            ':bank_owner' => array_key_exists('bank_owner', $data) ? (trim((string)$data['bank_owner']) ?: null) : ($oldEmp['bank_owner'] ?? null),
             ':salary_type' => $data['salary_type'] ?? 'FIXED',
             ':has_hourly_work' => (($data['salary_type'] ?? 'FIXED') === 'FIXED' && !empty($data['has_hourly_work'])) ? 1 : 0,
             ':has_extended_shifts' => !empty($data['has_extended_shifts']) ? 1 : 0,
@@ -591,6 +952,7 @@ class Employee {
             ':status' => $data['status'] ?? 'ACTIVE',
             ':resigned_date' => !empty($data['resigned_date']) ? $data['resigned_date'] : null,
             ':notes' => $data['notes'] ?? '',
+            ':hr_profile' => $hrProfileJson,
             ':id' => $id
         ]);
 
@@ -702,6 +1064,74 @@ class Employee {
         $sql = "UPDATE employees SET " . implode(', ', $sets) . " WHERE id = :id";
         $stmt = $this->db->prepare($sql);
         return $stmt->execute($params);
+    }
+
+    /**
+     * Cập nhật nhanh thông tin tài khoản ngân hàng & ảnh QR của nhân viên
+     */
+    public function updateBankInfo(int $id, string $bankName, string $bankAccount, string $bankOwner = '', ?string $bankQrImage = null, bool $updateQrImage = false): bool {
+        if ($updateQrImage) {
+            $stmt = $this->db->prepare("
+                UPDATE employees
+                SET bank_name = :bank_name,
+                    bank_account = :bank_account,
+                    bank_owner = :bank_owner,
+                    bank_qr_image = :bank_qr_image
+                WHERE id = :id
+            ");
+            return $stmt->execute([
+                ':bank_name'     => trim($bankName) ?: null,
+                ':bank_account'  => preg_replace('/\s+/', '', trim($bankAccount)) ?: null,
+                ':bank_owner'    => trim($bankOwner) ?: null,
+                ':bank_qr_image' => $bankQrImage ? trim($bankQrImage) : null,
+                ':id'            => $id,
+            ]);
+        }
+
+        $stmt = $this->db->prepare("
+            UPDATE employees
+            SET bank_name = :bank_name,
+                bank_account = :bank_account,
+                bank_owner = :bank_owner
+            WHERE id = :id
+        ");
+        return $stmt->execute([
+            ':bank_name'    => trim($bankName) ?: null,
+            ':bank_account' => preg_replace('/\s+/', '', trim($bankAccount)) ?: null,
+            ':bank_owner'   => trim($bankOwner) ?: null,
+            ':id'           => $id,
+        ]);
+    }
+
+    public function updateBankQrImage(int $id, ?string $qrRelativePath): bool {
+        $stmt = $this->db->prepare("UPDATE employees SET bank_qr_image = :qr WHERE id = :id");
+        return $stmt->execute([
+            ':qr' => $qrRelativePath ? trim($qrRelativePath) : null,
+            ':id' => $id,
+        ]);
+    }
+
+    /**
+     * Đọc & cập nhật bản đồ tệp đính kèm hồ sơ nhân sự (Nhóm 7 — 8 loại giấy tờ)
+     */
+    public function getHrDocuments(int $id): array {
+        $stmt = $this->db->prepare("SELECT hr_documents FROM employees WHERE id = :id LIMIT 1");
+        $stmt->execute([':id' => $id]);
+        $raw = $stmt->fetchColumn();
+        if (!is_string($raw) || trim($raw) === '') {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    public function updateHrDocuments(int $id, array $docs): bool {
+        $json = empty($docs) ? null : json_encode($docs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $stmt = $this->db->prepare("UPDATE employees SET hr_documents = :docs WHERE id = :id");
+        return $stmt->execute([
+            ':docs' => $json,
+            ':id'   => $id,
+        ]);
     }
 
     public function delete(int $id, bool $permanent = false, ?string $resignedDate = null): bool {

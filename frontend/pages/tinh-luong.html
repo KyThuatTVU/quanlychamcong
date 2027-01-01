@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="icon" type="image/webp" href="../assets/logo-happykids-ck.webp">
-  <link rel="stylesheet" href="../css/style.css?v=20270112">
+  <link rel="stylesheet" href="../css/style.css?v=20270114">
   <style>
     .cell-currency-bold {
       font-weight: 700;
@@ -345,11 +345,18 @@
     @media (max-width: 640px) {
       .pay-card-grid {
         grid-template-columns: 1fr;
-        padding: 12px;
-        gap: 12px;
+        padding: 10px;
+        gap: 10px;
+      }
+      .pay-card {
+        padding: 13px;
+        border-radius: 13px;
       }
       .pay-card__metrics {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .pay-view-switch {
+        display: none;
       }
     }
     .custom-item-row {
@@ -390,6 +397,45 @@
     }
     .custom-chip-btn.deduct:hover {
       background: #fbd9d9;
+    }
+    /* ===== CHỐT LƯƠNG & CHI TRẢ ===== */
+    .payroll-lock-bar {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      background: #FFFFFF; border: 1px solid #E2EAE6; border-radius: 14px;
+      padding: 12px 16px; margin-bottom: 14px;
+    }
+    .payroll-lock-bar.is-locked { background: #FFFBEB; border-color: #FCD34D; }
+    .payroll-lock-bar__status { display: flex; flex-direction: column; gap: 3px; min-width: 190px; }
+    .payroll-lock-badge {
+      display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px;
+      color: #0B5E4E; background: #E7F3EF; border-radius: 999px; padding: 4px 11px; width: fit-content;
+    }
+    .payroll-lock-bar.is-locked .payroll-lock-badge { color: #92400E; background: #FEF3C7; }
+    .payroll-lock-meta { font-size: 12px; color: #6B7C76; }
+    .payroll-paid-progress { flex: 1 1 260px; min-width: 220px; display: flex; flex-direction: column; gap: 6px; }
+    .payroll-paid-progress__text { font-size: 12.5px; color: #34463F; font-weight: 600; display: flex; flex-wrap: wrap; gap: 4px 6px; }
+    .payroll-paid-progress__sep { color: #A3B3AD; }
+    .payroll-paid-progress__track { height: 7px; background: #EEF3F1; border-radius: 999px; overflow: hidden; }
+    .payroll-paid-progress__fill { height: 100%; background: linear-gradient(90deg, #0B5E4E, #22A38A); border-radius: 999px; transition: width .35s ease; }
+    .payroll-lock-bar__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .payroll-lock-toggle { background: #0B4239; color: #fff; border: 1px solid #0B4239; display: inline-flex; align-items: center; gap: 6px; }
+    .payroll-lock-toggle:hover { background: #0B5E4E; color: #fff; }
+    .payroll-lock-bar.is-locked .payroll-lock-toggle { background: #fff; color: #92400E; border-color: #F59E0B; }
+    #btn-mark-all-paid { display: inline-flex; align-items: center; gap: 6px; }
+    .pay-paid-btn {
+      display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 5px 11px;
+      font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid #D5DED9; background: #fff; color: #5B6B65;
+      white-space: nowrap; font-family: inherit; line-height: 1.2;
+    }
+    .pay-paid-btn:hover { border-color: #0B5E4E; color: #0B5E4E; }
+    .pay-paid-btn.is-paid { background: #E7F6EF; border-color: #86D0B2; color: #047857; }
+    .pay-paid-btn:disabled { opacity: .6; cursor: wait; }
+    .pay-card.is-paid { box-shadow: inset 3px 0 0 #10B981; }
+    @media (max-width: 640px) {
+      .payroll-lock-bar { padding: 12px; gap: 10px; }
+      .payroll-lock-bar__status { min-width: 0; width: 100%; flex-direction: row; align-items: center; justify-content: space-between; }
+      .payroll-lock-bar__actions { width: 100%; }
+      .payroll-lock-bar__actions .btn { flex: 1; justify-content: center; }
     }
   </style>
 </head>
@@ -546,6 +592,34 @@
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- THANH CHỐT LƯƠNG & TIẾN ĐỘ CHI TRẢ -->
+      <div class="payroll-lock-bar" id="payroll-lock-bar">
+        <div class="payroll-lock-bar__status">
+          <span class="payroll-lock-badge" id="payroll-lock-badge">
+            <i data-lucide="unlock" style="width:14px;height:14px;"></i><span>Kỳ lương đang mở</span>
+          </span>
+          <span class="payroll-lock-meta" id="payroll-lock-meta">Có thể chỉnh sửa chấm công & lương</span>
+        </div>
+        <div class="payroll-paid-progress" id="summary-paid-progress">
+          <div class="payroll-paid-progress__text">
+            <span id="paid-progress-count">Đã chuyển: 0/0</span>
+            <span class="payroll-paid-progress__sep">·</span>
+            <span id="paid-progress-amount">Đã chi: 0 ₫</span>
+            <span class="payroll-paid-progress__sep">·</span>
+            <span id="paid-progress-remain">Còn lại: 0 ₫</span>
+          </div>
+          <div class="payroll-paid-progress__track"><div class="payroll-paid-progress__fill" id="paid-progress-fill" style="width:0%;"></div></div>
+        </div>
+        <div class="payroll-lock-bar__actions">
+          <button type="button" class="btn btn-hk-outline btn-sm" id="btn-mark-all-paid" title="Đánh dấu tất cả đã chuyển khoản">
+            <i data-lucide="check-check" style="width:14px;height:14px;"></i><span>Chuyển hết</span>
+          </button>
+          <button type="button" class="btn btn-sm payroll-lock-toggle" id="btn-toggle-period-lock">
+            <i data-lucide="lock" style="width:14px;height:14px;"></i><span>Khóa kỳ lương</span>
+          </button>
         </div>
       </div>
 
@@ -1633,6 +1707,6 @@
   <script src="../js/libs/exceljs.min.js"></script>
   <script src="../js/libs/FileSaver.min.js"></script>
   <script src="../js/excel-export.js?v=20261215"></script>
-  <script src="../js/tinh-luong.js?v=20270104"></script>
+  <script src="../js/tinh-luong.js?v=20270115"></script>
 </body>
 </html>

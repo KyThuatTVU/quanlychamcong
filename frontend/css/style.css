@@ -2016,6 +2016,38 @@ h1, h2, h3, h4, h5, h6 {
   background: #15803D;
 }
 
+/* Nút xóa công 1 dòng tinh gọn khi chấm nhầm */
+.att-confirm-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.att-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid #F4D2D2;
+  background: #FFF6F6;
+  color: #DC2626;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: all 0.14s ease;
+}
+.att-clear-btn:hover {
+  background: #DC2626;
+  border-color: #DC2626;
+  color: #FFFFFF;
+}
+.att-clear-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
 .att-note-toggle {
   display: none;
   width: 34px;
@@ -2382,34 +2414,151 @@ thead th.sticky-col-name {
   }
 }
 
-/* Mobile Phone (<= 767.98px) */
+/* ==========================================================================
+   MOBILE PHONE — NATIVE-APP QUALITY HRIS REDESIGN (<= 767.98px)
+   ========================================================================== */
 @media (max-width: 767.98px) {
   :root {
-    --hk-topbar-h: 58px;
+    --hk-topbar-h: 56px;
+    --hk-mobile-nav-h: 60px;
   }
 
+  /* 1. Native Single-Row 56px Top App Bar (Zero Wrapping, Zero Clipped Titles) */
   .app-header {
-    min-height: 58px;
-    padding: 8px 12px;
+    height: 56px;
+    min-height: 56px;
+    padding: 0 12px;
+    flex-wrap: nowrap;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 1px 0 var(--hk-border);
   }
-  .header-title-box h1 {
-    font-size: 16.5px;
+  .header-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+    overflow: hidden;
   }
-  .header-title-box p {
-    display: none;
+  .btn-toggle-sidebar {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    min-width: 36px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 9px;
+    flex-shrink: 0;
   }
   .btn-toggle-sidebar .btn-toggle-text {
     display: none;
   }
+  .header-title-box {
+    min-width: 0;
+    flex: 1;
+  }
+  .header-title-box h1 {
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .header-title-box p {
+    display: none;
+  }
+  .header-actions {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
   .header-actions .btn span.hide-mobile {
     display: none;
   }
+  /* Ẩn nút chỉ dành cho desktop / nút trùng trên thanh hành động chấm công */
+  #btn-toggle-compact,
+  #btn-att-snapshot-header {
+    display: none !important;
+  }
+  .header-actions .btn.btn-hk-outline {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 9px;
+    flex-shrink: 0;
+  }
+  .header-actions .btn.btn-hk-outline span {
+    display: none;
+  }
+  .header-actions .btn.btn-hk,
+  .header-actions a.btn.btn-hk {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 9px;
+    white-space: nowrap;
+    gap: 5px;
+  }
+  .header-actions .btn svg {
+    width: 15px;
+    height: 15px;
+  }
 
-  /* Anti-iOS Safari Auto-Zoom on Input Focus (16px mandatory!) */
-  .form-control,
+  /* 2. Content Shell & Cards */
+  .app-content {
+    padding: 12px 12px calc(var(--hk-mobile-nav-h) + env(safe-area-inset-bottom, 0px) + 18px);
+  }
+  .page-stack {
+    gap: 12px;
+  }
+  .card,
+  .table-card {
+    border-radius: 14px;
+  }
+  .card-header {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+  .card-body {
+    padding: 12px 14px;
+  }
+
+  /* 3. Bottom Tab Navigation Bar — Native Polish */
+  .mobile-nav {
+    height: calc(var(--hk-mobile-nav-h) + env(safe-area-inset-bottom, 0px));
+    padding: 4px 6px env(safe-area-inset-bottom, 0px);
+    background: rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid #DCE5E1;
+    box-shadow: 0 -2px 10px rgba(16, 42, 36, 0.05);
+  }
+  .mobile-nav__item {
+    border-radius: 10px;
+    font-size: 10.5px;
+    font-weight: 600;
+    gap: 3px;
+    padding: 4px 2px;
+  }
+  .mobile-nav__item.active {
+    background: #E8F5F0;
+    color: #0B5E4E;
+    font-weight: 700;
+  }
+
+  /* 4. Anti-iOS Safari Auto-Zoom (giữ riêng .att-mini-input nhỏ gọn để không bị cắt chữ) */
+  .form-control:not(.att-mini-input),
   .form-select,
-  input[type="text"],
-  input[type="number"],
+  input[type="text"]:not(.att-mini-input),
+  input[type="number"]:not(.att-mini-input),
   input[type="email"],
   input[type="password"],
   input[type="date"],
@@ -2419,21 +2568,79 @@ thead th.sticky-col-name {
     font-size: 16px !important;
   }
 
-  /* Thumb-friendly button height >= 40px */
   .btn:not(.btn-sm):not(.btn-icon) {
-    min-height: 42px;
+    min-height: 40px;
   }
 
   .toast-container {
-    top: calc(58px + 8px);
+    top: calc(56px + 8px);
+    left: 10px;
+    right: 10px;
   }
 
-  /* Hide secondary table columns on mobile */
   .hk-col-mobile-hide {
     display: none !important;
   }
 
-  /* Modals become crisp bottom/full sheets on mobile */
+  /* 5. Filter Toolbar & Single-Row Date Navigator */
+  .filter-toolbar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+  }
+  .tab-pill-group {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 3px;
+    border-radius: 10px;
+  }
+  .tab-pill-group .tab-pill {
+    min-height: 36px;
+    padding: 6px 6px;
+    font-size: 12.5px;
+    justify-content: center;
+  }
+  .filter-group {
+    width: 100%;
+  }
+  .att-date-nav {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) 38px auto;
+    gap: 6px;
+    width: 100%;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+  .att-date-nav .btn-icon {
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0;
+    border-radius: 9px;
+  }
+  .att-date-nav .form-control {
+    width: 100%;
+    min-width: 0;
+    height: 38px;
+    min-height: 38px;
+    padding: 0 8px;
+    font-size: 14px !important;
+    text-align: center;
+    border-radius: 9px;
+  }
+  #btn-today {
+    height: 38px;
+    min-height: 38px;
+    padding: 0 11px;
+    font-size: 12.5px;
+    border-radius: 9px;
+    white-space: nowrap;
+  }
+
+  /* 6. Modals -> Crisp Native Bottom Sheets */
   .modal-overlay,
   .modal {
     padding: 0;
@@ -2443,15 +2650,16 @@ thead th.sticky-col-name {
   .modal-dialog.modal-lg,
   .modal > .modal-content {
     max-width: 100%;
+    width: 100%;
     max-height: 92dvh;
-    border-radius: var(--hk-radius-lg) var(--hk-radius-lg) 0 0;
+    border-radius: 16px 16px 0 0;
     border-bottom: none;
   }
   .modal-header {
-    padding: 14px 16px;
+    padding: 13px 16px;
   }
   .modal-body {
-    padding: 16px;
+    padding: 14px 16px;
   }
   .modal-footer {
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
@@ -2461,8 +2669,76 @@ thead th.sticky-col-name {
   }
 
   /* ========================================================================
-     ATTENDANCE BOARD: TABLE-TO-CARD TRANSFORMATION ON PHONE (Chapter 5.3)
+     7. ATTENDANCE BOARD: NATIVE MOBILE COMMAND HEADER & ZERO-CLIP CARDS
      ======================================================================== */
+  .att-board-header {
+    padding: 12px 14px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .att-board-header__left {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .att-board-header__icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+  .att-board-header__title {
+    font-size: 14.5px;
+  }
+  .att-summary-strip {
+    gap: 5px;
+  }
+  .att-summary-pill {
+    padding: 3px 9px;
+    font-size: 11.5px;
+  }
+
+  /* Thanh 3 nút hành động nhanh nằm gọn trên ĐÚNG 1 HÀNG NGANG */
+  #daily-quick-actions {
+    display: flex !important;
+    align-items: center;
+    gap: 6px !important;
+    width: 100%;
+    flex-wrap: nowrap !important;
+  }
+  #btn-mark-all-present,
+  #btn-att-snapshot-bar {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 38px;
+    min-height: 38px;
+    padding: 0 8px;
+    font-size: 12px;
+    justify-content: center;
+    white-space: nowrap;
+    border-radius: 9px;
+    gap: 5px;
+  }
+  #btn-mark-all-present svg,
+  #btn-att-snapshot-bar svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+  #btn-clear-all-daily {
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0;
+    flex: 0 0 38px;
+    justify-content: center;
+    border-radius: 9px;
+  }
+  #btn-clear-all-daily span {
+    display: none;
+  }
+
+  /* Table-to-Card Transformation */
   .att-board-wrap {
     overflow-x: visible !important;
   }
@@ -2479,48 +2755,49 @@ thead th.sticky-col-name {
     flex-direction: column;
     gap: 10px;
     padding: 10px;
-    background: var(--hk-bg);
+    background: #F3F6F5;
   }
   .att-board tbody tr {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 10px;
-    background: var(--hk-surface) !important;
-    border: 1px solid var(--hk-border);
-    border-left: 4px solid var(--hk-border-strong);
-    border-radius: var(--hk-radius);
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 8px;
+    background: #FFFFFF !important;
+    border: 1px solid #E2EAE6;
+    border-left: 4px solid #CBD8D3;
+    border-radius: 13px;
     padding: 12px;
-    box-shadow: var(--hk-shadow-sm);
+    box-shadow: 0 1px 3px rgba(16, 42, 36, 0.04);
   }
-  .att-board tbody tr.row-status-present { border-left-color: var(--hk-success); }
-  .att-board tbody tr.row-status-half    { border-left-color: var(--hk-brand-600); }
-  .att-board tbody tr.row-status-leave   { border-left-color: var(--hk-accent-500); }
-  .att-board tbody tr.row-status-absent  { border-left-color: var(--hk-danger); }
-  .att-board tbody tr.row-status-holiday { border-left-color: var(--hk-info); }
+  .att-board tbody tr.row-status-present { border-left-color: #15803D; }
+  .att-board tbody tr.row-status-half    { border-left-color: #147E6D; }
+  .att-board tbody tr.row-status-leave   { border-left-color: #D97706; }
+  .att-board tbody tr.row-status-absent  { border-left-color: #DC2626; }
+  .att-board tbody tr.row-status-holiday { border-left-color: #2563EB; }
 
   .att-board tbody td {
     display: block;
     padding: 0 !important;
     border: none !important;
     text-align: left !important;
+    min-width: 0;
   }
+  /* Ẩn cột STT trên mobile để nhường không gian cho Tên + Chức vụ */
   .att-board tbody td.att-cell-stt {
+    display: none !important;
+  }
+  .att-board tbody td.att-cell-person {
     grid-column: 1;
     grid-row: 1;
     align-self: center;
   }
-  .att-board tbody td.att-cell-person {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: center;
-  }
   .att-board tbody td.att-cell-confirm {
-    grid-column: 3;
+    grid-column: 2;
     grid-row: 1;
     align-self: center;
     display: flex;
     align-items: center;
-    gap: 6px;
+    justify-content: flex-end;
+    gap: 5px;
   }
   .att-board tbody td.att-cell-status {
     grid-column: 1 / -1;
@@ -2530,19 +2807,19 @@ thead th.sticky-col-name {
   .att-board tbody td.att-cell-shifts {
     grid-column: 1 / -1;
     grid-row: 3;
-    padding-top: 8px !important;
-    border-top: 1px dashed var(--hk-border) !important;
+    padding-top: 9px !important;
+    border-top: 1px dashed #E2EAE6 !important;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 8px;
   }
   .att-board tbody td.att-cell-boarding {
     grid-column: 1 / -1;
     grid-row: 4;
-    padding-top: 8px !important;
-    border-top: 1px dashed var(--hk-border) !important;
+    padding-top: 9px !important;
+    border-top: 1px dashed #E2EAE6 !important;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -2559,33 +2836,109 @@ thead th.sticky-col-name {
   }
   .att-note-toggle {
     display: inline-flex;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
   }
   .att-mobile-label {
     display: inline-block !important;
     font-size: 12px;
     font-weight: 600;
-    color: var(--hk-muted);
+    color: #5C726B;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
+
+  /* 5 nút trạng thái Lương Cứng chia đều 5 cột không rớt chữ */
   .att-seg-group {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
     max-width: 100%;
+    padding: 3px;
+    gap: 2px;
   }
   .att-seg-btn {
     min-height: 38px;
-    font-size: 12px;
-    padding: 6px 4px;
+    font-size: 11.5px;
+    padding: 4px 2px;
+    letter-spacing: -0.015em;
   }
-  .att-slot-group {
+
+  /* Ca tối (Không | +1 | +2 | Khác) chia lưới 4 cột chuẩn — KHÔNG BAO GIỜ CẮT CHỮ KHÁC */
+  .att-ot-group {
+    flex: 1 1 auto;
+    min-width: 0;
     width: 100%;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1.25fr 0.78fr 0.78fr 1.15fr;
+    gap: 2px;
+    padding: 3px;
+  }
+  .att-ot-group .att-pill-btn {
+    width: 100%;
+    min-width: 0;
+    height: 32px;
+    padding: 0 3px;
+    font-size: 12px;
+  }
+  .att-ot-group .att-mini-input {
+    width: 100% !important;
+    min-width: 0;
+    height: 32px;
+    margin-left: 0;
+    padding: 0 4px;
+    font-size: 12px !important;
+  }
+
+  /* Lương Theo Giờ: Số ca dạy dạng lưới 4 cột x 2 hàng cực dễ chạm */
+  .att-slot-group {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
     height: auto;
+    gap: 3px;
+    padding: 4px;
   }
   .att-slot-group .att-pill-btn {
-    flex: 1 1 auto;
-    height: 34px;
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    padding: 0 4px;
+    font-size: 12.5px;
   }
   .att-slot-group .att-mini-input {
+    grid-column: span 2;
+    width: 100% !important;
+    height: 36px;
+    margin-left: 0;
+    border-left: none;
+    border: 1px dashed #CBD8D3;
+    border-radius: 7px;
+    background: #FFFFFF;
+    font-size: 12.5px !important;
+  }
+
+  /* Buổi dạy & Bán trú dàn đều hết chiều ngang */
+  .att-cell-shifts .att-rail,
+  .att-cell-boarding .att-rail {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    width: 100%;
+  }
+  .att-cell-shifts .att-pill-btn,
+  .att-cell-boarding .att-pill-btn {
+    width: 100%;
+    min-width: 0;
     height: 34px;
-    width: 60px;
+    font-size: 12px;
+  }
+  .att-cell-shifts .att-ghost-action {
+    flex: 1;
+    justify-content: center;
   }
 
   /* Employee Cards on Mobile (nhan-su.html) */
@@ -2644,7 +2997,7 @@ thead th.sticky-col-name {
   }
 }
 
-/* Small Phone (<= 575.98px) */
+/* Small Phone (<= 575.98px) — Dashboard, KPI & Compact Cards */
 @media (max-width: 575.98px) {
   html {
     font-size: 14px;
@@ -2655,15 +3008,19 @@ thead th.sticky-col-name {
     gap: 8px;
   }
   .stat-card {
-    padding: 12px;
-    gap: 10px;
+    padding: 11px 12px;
+    gap: 9px;
+    border-radius: 12px;
   }
   .stat-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
   }
-  .stat-icon svg { width: 17px; height: 17px; }
+  .stat-icon svg { width: 16px; height: 16px; }
+  .stat-meta .stat-label {
+    font-size: 11.5px;
+  }
   .stat-meta .stat-value {
     font-size: 19px;
   }
@@ -2674,36 +3031,37 @@ thead th.sticky-col-name {
     grid-template-columns: 1fr;
     gap: 2px;
   }
-  .filter-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .tab-pill-group {
-    width: 100%;
-  }
-  .tab-pill-group .tab-pill {
-    flex: 1;
-    padding: 8px 6px;
-    font-size: 12.5px;
-  }
-  .filter-group {
-    width: 100%;
-  }
   .welcome-strip {
-    padding: 16px;
+    padding: 14px 16px;
+    gap: 10px;
+    border-radius: 14px;
+  }
+  .welcome-strip__badge {
+    font-size: 11px;
+    margin-bottom: 6px;
   }
   .welcome-strip h2 {
-    font-size: 17.5px;
+    font-size: 16.5px;
+    line-height: 1.3;
+  }
+  .welcome-strip p {
+    display: none;
   }
   .welcome-clock {
     width: 100%;
+    padding: 8px 12px;
     text-align: left;
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
+    border-radius: 10px;
+  }
+  .welcome-clock__time {
+    font-size: 18px;
   }
   .auth-card {
-    padding: 26px 20px;
+    padding: 24px 18px;
+    border-radius: 14px;
   }
 }
 

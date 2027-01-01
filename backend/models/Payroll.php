@@ -120,6 +120,23 @@ class Payroll {
             if (!in_array('custom_items', $cols)) {
                 $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN custom_items TEXT NULL COMMENT 'JSON các thành phần lương tùy chỉnh thêm (phát sinh, phụ cấp, khấu trừ)' AFTER uniform_fee");
             }
+            if (!in_array('paid_at', $cols)) {
+                $this->db->exec("ALTER TABLE monthly_payroll ADD COLUMN paid_at DATETIME NULL COMMENT 'Thời điểm đánh dấu đã chuyển khoản lương' AFTER status");
+            }
+            // Bảng khóa kỳ lương theo từng cơ sở & tháng/năm
+            $this->db->exec("
+                CREATE TABLE IF NOT EXISTS payroll_period_locks (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    branch_id INT NOT NULL,
+                    month TINYINT NOT NULL,
+                    year SMALLINT NOT NULL,
+                    is_locked TINYINT(1) NOT NULL DEFAULT 1,
+                    locked_by VARCHAR(120) NULL,
+                    locked_at DATETIME NULL,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    UNIQUE KEY uq_lock_branch_period (branch_id, month, year)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ");
             // Đảm bảo số ca, tăng ca và số buổi bán trú hỗ trợ số thập phân (ví dụ 0.67 ca, 0.5 buổi bán trú)
             $this->db->exec("ALTER TABLE monthly_payroll MODIFY COLUMN ot_count DECIMAL(5,2) DEFAULT 0 COMMENT 'Số ca tăng ca'");
             $this->db->exec("ALTER TABLE monthly_payroll MODIFY COLUMN total_slots DECIMAL(6,2) DEFAULT 0 COMMENT 'Tổng số ca dạy'");
@@ -3165,6 +3182,176 @@ class Payroll {
             'boarding_pay' => $boardingPay,
             'total_income' => $totalIncome,
             'net_salary' => $netSalary
+        ];
+    }
+
+    /**
+     * Thống kê quỹ lương thực lãnh theo tháng (6 tháng gần nhất) cho Biểu đồ Dashboard
+     */
+    public function getMonthlyTrend(int $branchId, int $months = 6): array {
+        $months = max(3, min(12, $months));
+        $stmt = $this->db->prepare("
+            SELECT p.year, p.month,
+                   SUM(CASE WHEN e.salary_type = 'FIXED' THEN COALESCE(p.net_salary, 0) ELSE 0 END) AS fixed_total,
+                   SUM(CASE WHEN e.salary_type = 'HOURLY' THEN COALESCE(p.net_salary, 0) ELSE 0 END) AS hourly_total,
+                   SUM(COALESCE(p.net_salary, 0)) AS total_net,
+                   COUNT(DISTINCT p.employee_id) AS emp_count
+            FROM monthly_payroll p
+            INNER JOIN employees e ON e.id = p.employee_id
+            WHERE e.branch_id = :branch_id
+            GROUP BY p.year, p.month
+            ORDER BY p.year DESC, p.month DESC
+            LIMIT 12
+        ");
+        $stmt->execute([':branch_id' => $branchId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        $byKey = [];
+        foreach ($rows as $r) {
+            $k = sprintf('%04d-%02d', (int)$r['year'], (int)$r['month']);
+            $byKey[$k] = [
+                'year'         => (int)$r['year'],
+                'month'        => (int)$r['month'],
+                'fixed_total'  => round((float)$r['fixed_total']),
+                'hourly_total' => round((float)$r['hourly_total']),
+                'total_net'    => round((float)$r['total_net']),
+                'emp_count'    => (int)$r['emp_count'],
+            ];
+        }
+
+        // Xây dãy N tháng liên tục kết thúc tại tháng hiện tại
+        $curY = (int)date('Y');
+        $curM = (int)date('n');
+        $series = [];
+        for ($i = $months - 1; $i >= 0; $i--) {
+            $ts = mktime(0, 0, 0, $curM - $i, 1, $curY);
+            $y = (int)date('Y', $ts);
+            $m = (int)date('n', $ts);
+            $k = sprintf('%04d-%02d', $y, $m);
+            $series[] = $byKey[$k] ?? [
+                'year'         => $y,
+                'month'        => $m,
+                'fixed_total'  => 0,
+                'hourly_total' => 0,
+                'total_net'    => 0,
+                'emp_count'    => 0,
+            ];
+        }
+
+        return [
+            'branch_id' => $branchId,
+            'months'    => $months,
+            'series'    => $series,
+        ];
+    }
+
+    /**
+     * Kiểm tra trạng thái khóa sổ kỳ lương của cơ sở trong tháng/năm
+     */
+    public function getPeriodLockInfo(int $branchId, int $month, int $year): array {
+        try {
+            $stmt = $this->db->prepare("
+                SELECT is_locked, locked_by, locked_at
+                FROM payroll_period_locks
+                WHERE branch_id = :bid AND month = :m AND year = :y
+                LIMIT 1
+            ");
+            $stmt->execute([':bid' => $branchId, ':m' => $month, ':y' => $year]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($row && (int)$row['is_locked'] === 1) {
+                return [
+                    'is_locked' => true,
+                    'locked_by' => (string)($row['locked_by'] ?? ''),
+                    'locked_at' => (string)($row['locked_at'] ?? ''),
+                ];
+            }
+        } catch (Throwable $e) {
+            // Bảng chưa tồn tại -> mặc định mở
+        }
+        return ['is_locked' => false, 'locked_by' => '', 'locked_at' => ''];
+    }
+
+    public function assertPeriodNotLocked(int $branchId, int $month, int $year): void {
+        $lock = $this->getPeriodLockInfo($branchId, $month, $year);
+        if ($lock['is_locked']) {
+            $by = $lock['locked_by'] !== '' ? " (khóa bởi {$lock['locked_by']})" : '';
+            throw new Exception("Kỳ lương Tháng {$month}/{$year} đã được KHÓA SỔ{$by}. Vui lòng mở khóa ở trang Bảng Lương trước khi chỉnh sửa.");
+        }
+    }
+
+    /**
+     * Khóa hoặc mở khóa kỳ lương cho một cơ sở
+     */
+    public function setPeriodLock(int $branchId, int $month, int $year, bool $lock, string $actorName = ''): array {
+        $stmt = $this->db->prepare("
+            INSERT INTO payroll_period_locks (branch_id, month, year, is_locked, locked_by, locked_at)
+            VALUES (:bid, :m, :y, :locked, :by, :at)
+            ON DUPLICATE KEY UPDATE
+                is_locked = VALUES(is_locked),
+                locked_by = VALUES(locked_by),
+                locked_at = VALUES(locked_at)
+        ");
+        $now = date('Y-m-d H:i:s');
+        $stmt->execute([
+            ':bid'    => $branchId,
+            ':m'      => $month,
+            ':y'      => $year,
+            ':locked' => $lock ? 1 : 0,
+            ':by'     => $lock ? ($actorName ?: 'Quản trị viên') : null,
+            ':at'     => $lock ? $now : null,
+        ]);
+
+        // Khi khóa sổ, chuyển các phiếu lương DRAFT của kỳ đó sang CONFIRMED (giữ nguyên PAID)
+        if ($lock) {
+            $upd = $this->db->prepare("
+                UPDATE monthly_payroll p
+                INNER JOIN employees e ON e.id = p.employee_id
+                SET p.status = 'CONFIRMED'
+                WHERE e.branch_id = :bid AND p.month = :m AND p.year = :y AND p.status = 'DRAFT'
+            ");
+            $upd->execute([':bid' => $branchId, ':m' => $month, ':y' => $year]);
+        }
+
+        return $this->getPeriodLockInfo($branchId, $month, $year);
+    }
+
+    /**
+     * Đánh dấu trạng thái Đã chuyển khoản (PAID) / Chờ chi (CONFIRMED/DRAFT) cho 1 giáo viên
+     */
+    public function setPaymentStatus(int $employeeId, int $month, int $year, bool $isPaid): array {
+        $status = $isPaid ? 'PAID' : 'DRAFT';
+        $paidAt = $isPaid ? date('Y-m-d H:i:s') : null;
+
+        // Đảm bảo có bản ghi monthly_payroll trước khi cập nhật
+        $chk = $this->db->prepare("SELECT id FROM monthly_payroll WHERE employee_id = :eid AND month = :m AND year = :y LIMIT 1");
+        $chk->execute([':eid' => $employeeId, ':m' => $month, ':y' => $year]);
+        if (!$chk->fetch()) {
+            $empModel = new Employee();
+            $emp = $empModel->getById($employeeId);
+            if ($emp) {
+                $this->calculateMonth((int)$emp['branch_id'], (string)$emp['salary_type'], $month, $year);
+            }
+        }
+
+        $upd = $this->db->prepare("
+            UPDATE monthly_payroll
+            SET status = :status, paid_at = :paid_at
+            WHERE employee_id = :eid AND month = :m AND year = :y
+        ");
+        $upd->execute([
+            ':status'  => $status,
+            ':paid_at' => $paidAt,
+            ':eid'     => $employeeId,
+            ':m'       => $month,
+            ':y'       => $year,
+        ]);
+
+        return [
+            'employee_id' => $employeeId,
+            'month'       => $month,
+            'year'        => $year,
+            'status'      => $status,
+            'paid_at'     => $paidAt,
         ];
     }
 }

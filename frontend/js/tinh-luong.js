@@ -11,6 +11,163 @@ let currentMonth = _urlParams.get('month') ? parseInt(_urlParams.get('month')) :
 let currentYear = _urlParams.get('year') ? parseInt(_urlParams.get('year')) : _now.getFullYear();
 let currentPayrollViewMode = localStorage.getItem('happykids_payroll_view') || 'grid';
 let payrollList = [];
+let currentPeriodLock = { is_locked: false, locked_by: '', locked_at: '' };
+
+/* ================= CHỐT LƯƠNG & TRẠNG THÁI CHI TRẢ ================= */
+function isItemPaid(item) {
+  return String(item?.status || '').toUpperCase() === 'PAID';
+}
+
+function buildPaidButtonHtml(item) {
+  const empId = item.employee_id || item.id;
+  const paid = isItemPaid(item);
+  const title = paid
+    ? `Đã chuyển khoản${item.paid_at ? ' lúc ' + escapeHtml(String(item.paid_at)) : ''} — bấm để chuyển về Chờ chi`
+    : 'Bấm khi đã chuyển khoản lương cho nhân sự này';
+  return `<button type="button" class="pay-paid-btn${paid ? ' is-paid' : ''}" data-paid-emp="${empId}" onclick="toggleEmployeePaidStatus(${empId})" title="${title}">${paid ? '✓ Đã chuyển' : '○ Chờ chi'}</button>`;
+}
+
+function canManagePeriodLock() {
+  const u = (typeof auth !== 'undefined' && auth.getUser) ? auth.getUser() : null;
+  return !!u && ['SUPER_ADMIN', 'ADMIN_CANGLONG', 'ADMIN_TANNHUT'].includes(u.role);
+}
+
+function renderPeriodLockUI() {
+  const bar = document.getElementById('payroll-lock-bar');
+  const badge = document.getElementById('payroll-lock-badge');
+  const meta = document.getElementById('payroll-lock-meta');
+  const btn = document.getElementById('btn-toggle-period-lock');
+  if (!bar || !badge || !meta || !btn) return;
+
+  const locked = !!currentPeriodLock?.is_locked;
+  bar.classList.toggle('is-locked', locked);
+  badge.innerHTML = locked
+    ? `<i data-lucide="lock" style="width:14px;height:14px;"></i><span>Đã khóa sổ T${currentMonth}/${currentYear}</span>`
+    : `<i data-lucide="unlock" style="width:14px;height:14px;"></i><span>Kỳ lương đang mở</span>`;
+
+  if (locked) {
+    const by = currentPeriodLock.locked_by ? escapeHtml(currentPeriodLock.locked_by) : 'Quản trị viên';
+    const at = currentPeriodLock.locked_at ? ' · ' + escapeHtml(utils.formatDate ? utils.formatDate(currentPeriodLock.locked_at) : currentPeriodLock.locked_at) : '';
+    meta.innerHTML = `Khóa bởi ${by}${at} — chỉ còn cập nhật trạng thái chuyển khoản`;
+  } else {
+    meta.textContent = 'Có thể chỉnh sửa chấm công & lương';
+  }
+
+  btn.innerHTML = locked
+    ? `<i data-lucide="unlock" style="width:14px;height:14px;"></i><span>Mở khóa kỳ lương</span>`
+    : `<i data-lucide="lock" style="width:14px;height:14px;"></i><span>Khóa kỳ lương</span>`;
+  btn.style.display = canManagePeriodLock() ? '' : 'none';
+
+  if (window.lucide) lucide.createIcons();
+}
+
+async function togglePeriodLock() {
+  const willLock = !currentPeriodLock?.is_locked;
+  const msg = willLock
+    ? `KHÓA SỔ kỳ lương Tháng ${currentMonth}/${currentYear}?\n\nSau khi khóa: không thể sửa chấm công, tính lại hay chỉnh số liệu lương của tháng này (vẫn đánh dấu chuyển khoản được).`
+    : `Mở khóa kỳ lương Tháng ${currentMonth}/${currentYear} để chỉnh sửa lại?`;
+  if (!confirm(msg)) return;
+
+  const btn = document.getElementById('btn-toggle-period-lock');
+  if (btn) btn.disabled = true;
+  const res = await api.post('payroll.php?action=toggle_lock', {
+    branch_id: currentBranchId,
+    month: currentMonth,
+    year: currentYear,
+    locked: willLock ? 1 : 0
+  });
+  if (btn) btn.disabled = false;
+
+  if (res.status === 'success') {
+    currentPeriodLock = res.data || { is_locked: willLock };
+    utils.showToast(res.message || (willLock ? 'Đã khóa sổ kỳ lương' : 'Đã mở khóa kỳ lương'), 'success');
+    renderPeriodLockUI();
+  } else {
+    utils.showToast(res.message || 'Không thể thay đổi trạng thái khóa kỳ lương', 'error');
+  }
+}
+
+function updatePaidProgressSummary() {
+  const total = payrollList.length;
+  let paidCount = 0, paidAmt = 0, totalAmt = 0;
+  payrollList.forEach(item => {
+    const net = parseFloat(item.net_salary || 0) || 0;
+    totalAmt += net;
+    if (isItemPaid(item)) { paidCount++; paidAmt += net; }
+  });
+  const remain = Math.max(0, totalAmt - paidAmt);
+  const pct = totalAmt > 0 ? Math.round((paidAmt / totalAmt) * 100) : (total > 0 ? Math.round(paidCount / total * 100) : 0);
+
+  const setText = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  setText('paid-progress-count', `Đã chuyển: ${paidCount}/${total} người`);
+  setText('paid-progress-amount', `Đã chi: ${utils.formatCurrency(paidAmt)}`);
+  setText('paid-progress-remain', `Còn lại: ${utils.formatCurrency(remain)}`);
+  const fill = document.getElementById('paid-progress-fill');
+  if (fill) fill.style.width = `${pct}%`;
+
+  const allBtn = document.getElementById('btn-mark-all-paid');
+  if (allBtn) allBtn.style.display = (total > 0 && paidCount < total) ? '' : 'none';
+}
+
+function refreshPaidButtonsFor(empId) {
+  const item = payrollList.find(x => Number(x.employee_id || x.id) === Number(empId));
+  if (!item) return;
+  const paid = isItemPaid(item);
+  document.querySelectorAll(`[data-paid-emp="${empId}"]`).forEach(b => {
+    b.classList.toggle('is-paid', paid);
+    b.textContent = paid ? '✓ Đã chuyển' : '○ Chờ chi';
+    b.disabled = false;
+  });
+  document.querySelectorAll(`.pay-card[data-emp-id="${empId}"]`).forEach(c => c.classList.toggle('is-paid', paid));
+}
+
+window.toggleEmployeePaidStatus = async function (empId) {
+  const item = payrollList.find(x => Number(x.employee_id || x.id) === Number(empId));
+  if (!item) return;
+  const willPay = !isItemPaid(item);
+  document.querySelectorAll(`[data-paid-emp="${empId}"]`).forEach(b => { b.disabled = true; });
+
+  const res = await api.post('payroll.php?action=toggle_paid', {
+    employee_id: empId,
+    month: currentMonth,
+    year: currentYear,
+    paid: willPay ? 1 : 0
+  });
+
+  if (res.status === 'success') {
+    const info = res.data?.items?.[0] || {};
+    item.status = info.status || (willPay ? 'PAID' : 'DRAFT');
+    item.paid_at = info.paid_at || null;
+    utils.showToast(willPay ? `Đã chuyển khoản: ${item.full_name}` : `Chuyển về Chờ chi: ${item.full_name}`, 'success');
+  } else {
+    utils.showToast(res.message || 'Không thể cập nhật trạng thái chuyển khoản', 'error');
+  }
+  refreshPaidButtonsFor(empId);
+  updatePaidProgressSummary();
+};
+
+async function markAllPaid() {
+  const pending = payrollList.filter(x => !isItemPaid(x));
+  if (pending.length === 0) return;
+  if (!confirm(`Đánh dấu ĐÃ CHUYỂN KHOẢN cho ${pending.length} nhân sự còn lại của Tháng ${currentMonth}/${currentYear}?`)) return;
+
+  const ids = pending.map(x => Number(x.employee_id || x.id));
+  const res = await api.post('payroll.php?action=toggle_paid', {
+    employee_ids: ids,
+    month: currentMonth,
+    year: currentYear,
+    paid: 1
+  });
+  if (res.status === 'success') {
+    const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    pending.forEach(x => { x.status = 'PAID'; x.paid_at = now; });
+    ids.forEach(refreshPaidButtonsFor);
+    updatePaidProgressSummary();
+    utils.showToast(`Đã đánh dấu chuyển khoản cho ${ids.length} nhân sự`, 'success');
+  } else {
+    utils.showToast(res.message || 'Không thể cập nhật trạng thái chuyển khoản', 'error');
+  }
+}
 let allBranchEmployees = [];
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -52,6 +209,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('pay-view-grid')?.addEventListener('click', () => setPayrollViewMode('grid'));
   document.getElementById('pay-view-table')?.addEventListener('click', () => setPayrollViewMode('table'));
   applyPayrollViewMode();
+
+  // Chốt lương & chi trả
+  document.getElementById('btn-toggle-period-lock')?.addEventListener('click', togglePeriodLock);
+  document.getElementById('btn-mark-all-paid')?.addEventListener('click', markAllPaid);
 
   // Nút Tính lại tự động toàn bộ
   document.getElementById('btn-recalculate')?.addEventListener('click', () => {
@@ -230,7 +391,10 @@ async function loadPayroll(forceRecalculate = false) {
 
   if (res.status === 'success' && res.data) {
     payrollList = res.data.payroll_list || [];
+    currentPeriodLock = res.data.period_lock || { is_locked: false, locked_by: '', locked_at: '' };
     renderPayrollTable();
+    renderPeriodLockUI();
+    updatePaidProgressSummary();
   } else {
     const safeErr = escapeHtml(res.message || 'Không thể tải dữ liệu');
     if (gridEl) {
@@ -245,6 +409,7 @@ async function loadPayroll(forceRecalculate = false) {
 function renderPayrollGrid(customCols, isNov) {
   const gridEl = document.getElementById('payroll-grid');
   if (!gridEl) return;
+  const paidBtn = (item) => buildPaidButtonHtml(item);
 
   if (payrollList.length === 0) {
     gridEl.innerHTML = `
@@ -338,7 +503,7 @@ function renderPayrollGrid(customCols, isNov) {
       const uniformFee = isNov ? parseFloat(item.uniform_fee || 0) : 0;
 
       return `
-        <article class="pay-card">
+        <article class="pay-card${isItemPaid(item) ? ' is-paid' : ''}" data-emp-id="${empId}">
           <div class="pay-card__head">
             <div class="pay-card__who">
               <div class="pay-card__avatar">${escapeHtml(utils.getInitials(item.full_name))}</div>
@@ -422,6 +587,7 @@ function renderPayrollGrid(customCols, isNov) {
           <div class="pay-card__foot">
             <div class="pay-card__note" title="${escapeHtml(noteText)}">${noteText ? escapeHtml(noteText) : 'Bấm vào từng ô để chỉnh nhanh'}</div>
             <div class="action-btn-group">
+              ${paidBtn(item)}
               <button type="button" class="btn btn-hk-outline btn-sm" onclick="openEditPayrollModal(${empId})" title="Chỉnh sửa đầy đủ phiếu lương">
                 <i data-lucide="edit-3" style="width:13px;height:13px;"></i> Sửa
               </button>
@@ -464,7 +630,7 @@ function renderPayrollGrid(customCols, isNov) {
       }
 
       return `
-        <article class="pay-card">
+        <article class="pay-card${isItemPaid(item) ? ' is-paid' : ''}" data-emp-id="${empId}">
           <div class="pay-card__head">
             <div class="pay-card__who">
               <div class="pay-card__avatar pay-card__avatar--hourly">${escapeHtml(utils.getInitials(item.full_name))}</div>
@@ -516,6 +682,7 @@ function renderPayrollGrid(customCols, isNov) {
           <div class="pay-card__foot">
             <div class="pay-card__note" title="${escapeHtml(noteText)}">${noteText ? escapeHtml(noteText) : 'Bấm vào từng ô để chỉnh nhanh'}</div>
             <div class="action-btn-group">
+              ${paidBtn(item)}
               <button type="button" class="btn btn-hk-outline btn-sm" onclick="openEditPayrollModal(${empId})" title="Chỉnh sửa đầy đủ phiếu lương">
                 <i data-lucide="edit-3" style="width:13px;height:13px;"></i> Sửa
               </button>
@@ -831,6 +998,7 @@ function renderPayrollTable() {
           <td style="max-width: 250px; font-size: 12px; color: #374151;" title="${escapeHtml(item.director_review || item.note || '')}">${(item.director_review || item.note) ? `<em>${escapeHtml(item.director_review || item.note)}</em>` : '-'}</td>
           <td style="text-align: right;">
             <div class="action-btn-group">
+              ${buildPaidButtonHtml(item)}
               <button class="btn btn-secondary btn-sm" onclick="openEditPayrollModal(${empId})" title="Chỉnh sửa đầy đủ phiếu lương của giáo viên" style="color: #1D4ED8; border-color: #93C5FD; background: #EFF6FF; font-weight: 600;">
                 <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i> Chỉnh sửa
               </button>
@@ -1065,6 +1233,7 @@ function renderPayrollTable() {
           <td><strong class="cell-net-salary">${utils.formatCurrency(item.net_salary)}</strong></td>
           <td style="text-align: right;">
             <div class="action-btn-group">
+              ${buildPaidButtonHtml(item)}
               <button class="btn btn-secondary btn-sm" onclick="openEditPayrollModal(${empId})" title="Chỉnh sửa đầy đủ phiếu lương & số ca" style="color: #1D4ED8; border-color: #93C5FD; background: #EFF6FF; font-weight: 600;">
                 <i data-lucide="edit-3" style="width: 14px; height: 14px;"></i> Chỉnh sửa
               </button>

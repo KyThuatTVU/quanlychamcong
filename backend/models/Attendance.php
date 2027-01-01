@@ -242,6 +242,11 @@ class Attendance {
             throw new Exception("Không tìm thấy hồ sơ giáo viên ID $employeeId");
         }
 
+        // Chặn chỉnh sửa chấm công nếu kỳ lương tháng đó đã được khóa sổ
+        if (preg_match('/^(\d{4})-(\d{2})-\d{2}$/', $workDate, $dm)) {
+            $this->assertAttendancePeriodUnlocked((int)$emp['branch_id'], (int)$dm[2], (int)$dm[1]);
+        }
+
         $salaryType = $emp['salary_type'];
         $isDual = ($salaryType === 'FIXED' && !empty($emp['has_hourly_work']));
         $saveAsHourly = ($salaryType === 'HOURLY')
@@ -872,6 +877,103 @@ class Attendance {
             }
         } catch (Throwable $e) {
             error_log("Error in syncMonthlyPayroll: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Xóa sạch chấm công của 1 nhân sự trong 1 ngày (khi chấm nhầm hoặc không phát sinh công ngày đó)
+     * - Hỗ trợ tách chế độ cho nhân sự kiêm nhiệm (FIXED + HOURLY) để không xóa nhầm phần kia
+     * - Tự động đồng bộ lại bảng lương tháng ngay sau khi xóa
+     */
+    public function deleteDailyRecord(int $employeeId, string $workDate, string $mode = 'ALL'): array {
+        $workDate = trim($workDate);
+        if ($employeeId <= 0 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $workDate)) {
+            throw new Exception('Thông tin ngày cần xóa chấm công không hợp lệ');
+        }
+
+        $empModel = new Employee();
+        $emp = $empModel->getById($employeeId);
+        if (!$emp) {
+            throw new Exception("Không tìm thấy hồ sơ giáo viên ID $employeeId");
+        }
+
+        // Chặn chỉnh sửa chấm công nếu kỳ lương tháng đó đã được khóa sổ
+        if (preg_match('/^(\d{4})-(\d{2})-\d{2}$/', $workDate, $dm)) {
+            $this->assertAttendancePeriodUnlocked((int)$emp['branch_id'], (int)$dm[2], (int)$dm[1]);
+        }
+
+        $stmt = $this->db->prepare("SELECT * FROM daily_attendance WHERE employee_id = :eid AND work_date = :d LIMIT 1");
+        $stmt->execute([':eid' => $employeeId, ':d' => $workDate]);
+        $existing = $stmt->fetch();
+
+        $deleted = false;
+        if ($existing) {
+            $isDual = (($emp['salary_type'] ?? 'FIXED') === 'FIXED' && !empty($emp['has_hourly_work']));
+            $modeUpper = strtoupper(trim($mode));
+
+            $hasHourlyData = ((float)($existing['slots_count'] ?? 0) > 0)
+                || ((int)($existing['has_boarding'] ?? 0) === 1)
+                || ((float)($existing['boarding_unit'] ?? 0) > 0);
+            $sym = strtoupper(trim((string)($existing['work_symbol'] ?? '')));
+            $hasFixedData = ($sym !== '' && $sym !== '-' && !preg_match('/^\d+(\.\d+)?\s*(CA|S|C|T)/i', $sym))
+                || ((int)($existing['is_overtime'] ?? 0) === 1)
+                || ((float)($existing['ot_hours'] ?? 0) > 0);
+
+            if ($isDual && $modeUpper === 'FIXED' && $hasHourlyData) {
+                $upd = $this->db->prepare("
+                    UPDATE daily_attendance
+                    SET work_symbol = '-', time_in = NULL, time_out = NULL,
+                        is_overtime = 0, ot_hours = 0, late_minutes = 0
+                    WHERE id = :id
+                ");
+                $upd->execute([':id' => $existing['id']]);
+                $deleted = true;
+            } elseif ($isDual && $modeUpper === 'HOURLY' && $hasFixedData) {
+                $upd = $this->db->prepare("
+                    UPDATE daily_attendance
+                    SET slots_count = 0, has_boarding = 0, boarding_unit = 0,
+                        morning_in = NULL, morning_out = NULL,
+                        afternoon_in = NULL, afternoon_out = NULL,
+                        evening_in = NULL, evening_out = NULL
+                    WHERE id = :id
+                ");
+                $upd->execute([':id' => $existing['id']]);
+                $deleted = true;
+            } else {
+                $del = $this->db->prepare("DELETE FROM daily_attendance WHERE id = :id");
+                $del->execute([':id' => $existing['id']]);
+                $deleted = true;
+            }
+        }
+
+        // Đồng bộ lại bảng lương tháng ngay sau khi xóa công
+        $month = (int)date('n', strtotime($workDate));
+        $year  = (int)date('Y', strtotime($workDate));
+        $this->syncMonthlyPayroll($employeeId, $month, $year);
+
+        return [
+            'employee_id' => $employeeId,
+            'work_date'   => $workDate,
+            'deleted'     => $deleted,
+        ];
+    }
+
+    private function assertAttendancePeriodUnlocked(int $branchId, int $month, int $year): void {
+        try {
+            $stmt = $this->db->prepare("
+                SELECT is_locked, locked_by
+                FROM payroll_period_locks
+                WHERE branch_id = :bid AND month = :m AND year = :y
+                LIMIT 1
+            ");
+            $stmt->execute([':bid' => $branchId, ':m' => $month, ':y' => $year]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($row && (int)$row['is_locked'] === 1) {
+                $by = !empty($row['locked_by']) ? " (khóa bởi {$row['locked_by']})" : '';
+                throw new Exception("Kỳ lương Tháng {$month}/{$year} đã được KHÓA SỔ{$by}. Vui lòng mở khóa ở trang Bảng Lương trước khi sửa chấm công.");
+            }
+        } catch (PDOException $e) {
+            // Bảng payroll_period_locks chưa tạo -> kỳ đang mở
         }
     }
 }

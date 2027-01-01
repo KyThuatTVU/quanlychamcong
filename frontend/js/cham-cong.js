@@ -118,8 +118,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('btn-prev-day')?.addEventListener('click', () => changeDay(-1));
   document.getElementById('btn-next-day')?.addEventListener('click', () => changeDay(1));
 
-  // Chấm nhanh tất cả Đi làm (X)
+  // Chấm nhanh tất cả Đi làm (X), Xóa sạch công cả ngày & Sao chép ảnh gửi Zalo
   document.getElementById('btn-mark-all-present')?.addEventListener('click', markAllFixedPresent);
+  document.getElementById('btn-clear-all-daily')?.addEventListener('click', clearAllDailyAttendance);
+  document.getElementById('btn-att-snapshot-header')?.addEventListener('click', () => openAttendanceSnapshotModal(true));
+  document.getElementById('btn-att-snapshot-bar')?.addEventListener('click', () => openAttendanceSnapshotModal(true));
+  document.getElementById('chk-snapshot-combine-all')?.addEventListener('change', () => regenerateAttendanceSnapshot(false));
+  document.getElementById('btn-snapshot-copy')?.addEventListener('click', copyAttendanceSnapshotToClipboard);
+  document.getElementById('btn-snapshot-share')?.addEventListener('click', shareAttendanceSnapshotNative);
+  document.getElementById('btn-snapshot-download')?.addEventListener('click', downloadAttendanceSnapshotPng);
 
   // Xuất Excel bảng công
   document.getElementById('btn-export-attendance-excel')?.addEventListener('click', () => {
@@ -427,15 +434,23 @@ function renderDailyFixedTable(employees) {
                  onchange="onFixedNoteChange(${emp.id}, this.value)">
         </td>
 
-        <!-- KÝ HIỆU TỔNG HỢP + NÚT MỞ GHI CHÚ TRÊN MOBILE -->
+        <!-- KÝ HIỆU TỔNG HỢP + NÚT XÓA CÔNG 1 DÒNG + NÚT GHI CHÚ MOBILE -->
         <td class="att-cell-confirm" style="text-align: center;">
-          <span class="badge ${vis.badgeClass}" id="badge-fsym-${emp.id}">
-            ${sym === '-' ? 'Chưa chấm' : escapeHtml(sym)}
-          </span>
-          <button type="button" class="att-note-toggle ${st.notes ? 'has-note' : ''}" id="btn-fnote-toggle-${emp.id}"
-                  onclick="toggleRowNote('fixed-row-${emp.id}')" title="Mở/ẩn ô ghi chú">
-            <i data-lucide="message-square"></i>
-          </button>
+          <div class="att-confirm-wrap">
+            <span class="badge ${vis.badgeClass}" id="badge-fsym-${emp.id}">
+              ${sym === '-' ? 'Chưa chấm' : escapeHtml(sym)}
+            </span>
+            <button type="button" class="att-clear-btn" id="btn-fclear-${emp.id}"
+                    style="${(st.baseStatus || st.otSlots > 0 || st.notes) ? '' : 'display:none;'}"
+                    onclick="clearSingleDailyFixed(${emp.id})"
+                    title="Xóa công ngày này của ${escapeHtml(emp.full_name)}">
+              <i data-lucide="x"></i>
+            </button>
+            <button type="button" class="att-note-toggle ${st.notes ? 'has-note' : ''}" id="btn-fnote-toggle-${emp.id}"
+                    onclick="toggleRowNote('fixed-row-${emp.id}')" title="Mở/ẩn ô ghi chú">
+              <i data-lucide="message-square"></i>
+            </button>
+          </div>
         </td>
       </tr>
     `;
@@ -494,6 +509,12 @@ function updateFixedRowUI(empId) {
     badge.textContent = sym === '-' ? 'Chưa chấm' : sym;
   }
 
+  const clearBtn = document.getElementById(`btn-fclear-${empId}`);
+  if (clearBtn) {
+    const hasAny = Boolean(st.baseStatus || st.otSlots > 0 || (st.notes && st.notes.trim()));
+    clearBtn.style.display = hasAny ? 'inline-flex' : 'none';
+  }
+
   const noteBtn = document.getElementById(`btn-fnote-toggle-${empId}`);
   if (noteBtn) {
     noteBtn.classList.toggle('has-note', Boolean(st.notes && st.notes.trim()));
@@ -530,6 +551,10 @@ function updateFixedSummaryStrip() {
     ${holiday > 0 ? `<span class="att-summary-pill att-summary-pill--ot">Nghỉ lễ: <strong>${holiday}</strong></span>` : ''}
     ${otCount > 0 ? `<span class="att-summary-pill att-summary-pill--ot">Ca tối: <strong>${otCount}</strong></span>` : ''}
   `;
+  const clearAllBtn = document.getElementById('btn-clear-all-daily');
+  if (clearAllBtn) {
+    clearAllBtn.style.display = marked > 0 ? 'inline-flex' : 'none';
+  }
 }
 
 window.toggleRowNote = function(rowId) {
@@ -595,6 +620,13 @@ window.onFixedNoteChange = function(empId, val) {
 async function saveSingleDailyFixed(empId) {
   const st = fixedStateMap[empId] || { baseStatus: '', otSlots: 0, notes: '' };
   const sym = composeFixedSymbol(st.baseStatus, st.otSlots);
+
+  // Nếu bỏ chọn hết trạng thái, tăng ca và ghi chú -> xóa sạch bản ghi ngày đó khỏi CSDL
+  if (sym === '-' && !(st.notes && st.notes.trim())) {
+    await clearSingleDailyFixed(empId, true);
+    return;
+  }
+
   const otHours = st.otSlots > 0 ? Math.round(st.otSlots * 1.5 * 100) / 100 : 0;
 
   setSaveDirty(true);
@@ -618,6 +650,94 @@ async function saveSingleDailyFixed(empId) {
     utils.showToast(`${nameTxt ? nameTxt + ': ' : ''}${statusTxt}`, 'success');
   } else {
     utils.showToast(res.message || 'Lỗi lưu chấm công', 'error');
+  }
+}
+
+window.clearSingleDailyFixed = async function(empId, silent = false) {
+  fixedStateMap[empId] = { baseStatus: '', otSlots: 0, notes: '' };
+  const noteInp = document.getElementById(`in-fnote-${empId}`);
+  if (noteInp) noteInp.value = '';
+  updateFixedRowUI(empId);
+
+  const res = await api.post('attendance.php?action=delete_day', {
+    employee_id: empId,
+    work_date: currentWorkDate,
+    mode: 'FIXED'
+  });
+  if (res.status === 'success') {
+    setSaveDirty(false);
+    const emp = dailyEmployeesList.find(e => e.id == empId);
+    utils.showToast(
+      `Đã xóa chấm công ngày ${utils.formatDate(currentWorkDate)}${emp ? ' — ' + emp.full_name : ''}`,
+      'success'
+    );
+  } else if (!silent) {
+    utils.showToast(res.message || 'Lỗi khi xóa chấm công', 'error');
+  }
+};
+
+window.clearSingleDailyHourly = async function(empId) {
+  const actInp = document.getElementById(`h-actslots-${empId}`);
+  const btHidden = document.getElementById(`h-bt-unit-${empId}`);
+  const noteInp = document.getElementById(`h-note-${empId}`);
+  if (actInp) actInp.value = '';
+  if (btHidden) btHidden.value = '0';
+  if (noteInp) noteInp.value = '';
+  clearHourlyShiftCheckboxes(empId);
+  syncQuickSlotButtons(empId, null);
+
+  const fullBtn = document.getElementById(`btn-bt-full-${empId}`);
+  if (fullBtn) { fullBtn.classList.remove('is-active-success'); fullBtn.textContent = '1 ngày'; }
+  const halfBtn = document.getElementById(`btn-bt-half-${empId}`);
+  if (halfBtn) { halfBtn.classList.remove('is-active-teal'); halfBtn.textContent = '½ ngày'; }
+  document.getElementById(`btn-hnote-toggle-${empId}`)?.classList.remove('has-note');
+
+  updateHourlyRowConfirmUI(empId);
+
+  const res = await api.post('attendance.php?action=delete_day', {
+    employee_id: empId,
+    work_date: currentWorkDate,
+    mode: 'HOURLY'
+  });
+  if (res.status === 'success') {
+    setSaveDirty(false);
+    const emp = dailyEmployeesList.find(e => e.id == empId);
+    utils.showToast(
+      `Đã xóa chấm công ngày ${utils.formatDate(currentWorkDate)}${emp ? ' — ' + emp.full_name : ''}`,
+      'success'
+    );
+  } else {
+    utils.showToast(res.message || 'Lỗi khi xóa chấm công', 'error');
+  }
+};
+
+async function clearAllDailyAttendance() {
+  if (!dailyEmployeesList || dailyEmployeesList.length === 0) return;
+  const dateLabel = utils.formatDate(currentWorkDate);
+  const tabLabel = currentSalaryType === 'HOURLY' ? 'Lương Theo Giờ' : 'Lương Cứng';
+  if (!confirm(`Xóa sạch toàn bộ dữ liệu chấm công (${tabLabel}) ngày ${dateLabel}? Thao tác này cũng sẽ tự động cập nhật lại bảng lương tháng.`)) {
+    return;
+  }
+
+  const ids = dailyEmployeesList.map(e => e.id);
+  const btn = document.getElementById('btn-clear-all-daily');
+  if (btn) btn.disabled = true;
+
+  try {
+    const res = await api.post('attendance.php?action=delete_day', {
+      employee_ids: ids,
+      work_date: currentWorkDate,
+      mode: currentSalaryType
+    });
+    if (res.status === 'success') {
+      setSaveDirty(false);
+      utils.showToast(`Đã xóa sạch công ngày ${dateLabel} (${res.data?.deleted_count || 0} hồ sơ)`, 'success');
+      await loadDailyAttendance();
+    } else {
+      utils.showToast(res.message || 'Không thể xóa chấm công ngày này', 'error');
+    }
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -785,6 +905,11 @@ function updateHourlyRowConfirmUI(empId) {
     else if (btUnit > 0) badge.textContent = btUnit === 1 ? '1 BT' : `${btUnit} BT`;
     else badge.textContent = 'Chưa chấm';
   }
+  const hClearBtn = document.getElementById(`btn-hclear-${empId}`);
+  if (hClearBtn) {
+    const note = (document.getElementById(`h-note-${empId}`)?.value || '').trim();
+    hClearBtn.style.display = (isEntered || note !== '') ? 'inline-flex' : 'none';
+  }
   updateHourlySummaryStrip();
 }
 
@@ -808,6 +933,10 @@ function updateHourlySummaryStrip() {
     <span class="att-summary-pill att-summary-pill--present">Tổng ca: <strong>${formatSlotsNumber(totalSlots) || '0'} ca</strong></span>
     ${totalBt > 0 ? `<span class="att-summary-pill att-summary-pill--half">Bán trú: <strong>${Math.round(totalBt * 10) / 10} buổi</strong></span>` : ''}
   `;
+  const clearAllBtn = document.getElementById('btn-clear-all-daily');
+  if (clearAllBtn) {
+    clearAllBtn.style.display = marked > 0 ? 'inline-flex' : 'none';
+  }
 }
 
 function buildHourlyWorkSymbol(empId, actSlots, note) {
@@ -975,15 +1104,23 @@ function renderDailyHourlyTable(employees) {
                  onchange="saveSingleDailyHourly(${emp.id})">
         </td>
 
-        <!-- TRẠNG THÁI + NÚT GHI CHÚ MOBILE -->
+        <!-- TRẠNG THÁI + NÚT XÓA CÔNG 1 DÒNG + NÚT GHI CHÚ MOBILE -->
         <td class="att-cell-confirm" style="text-align: center;">
-          <span class="att-status-pill ${isEntered ? 'is-done' : ''}" id="badge-hconfirm-${emp.id}">
-            ${escapeHtml(badgeText)}
-          </span>
-          <button type="button" class="att-note-toggle ${note ? 'has-note' : ''}" id="btn-hnote-toggle-${emp.id}"
-                  onclick="toggleRowNote('hourly-row-${emp.id}')" title="Mở/ẩn ô ghi chú">
-            <i data-lucide="message-square"></i>
-          </button>
+          <div class="att-confirm-wrap">
+            <span class="att-status-pill ${isEntered ? 'is-done' : ''}" id="badge-hconfirm-${emp.id}">
+              ${escapeHtml(badgeText)}
+            </span>
+            <button type="button" class="att-clear-btn" id="btn-hclear-${emp.id}"
+                    style="${(isEntered || note) ? '' : 'display:none;'}"
+                    onclick="clearSingleDailyHourly(${emp.id})"
+                    title="Xóa công ngày này của ${escapeHtml(emp.full_name)}">
+              <i data-lucide="x"></i>
+            </button>
+            <button type="button" class="att-note-toggle ${note ? 'has-note' : ''}" id="btn-hnote-toggle-${emp.id}"
+                    onclick="toggleRowNote('hourly-row-${emp.id}')" title="Mở/ẩn ô ghi chú">
+              <i data-lucide="message-square"></i>
+            </button>
+          </div>
         </td>
       </tr>
     `;
@@ -1398,3 +1535,782 @@ window.jumpToDailyDate = function(day) {
   if (inp) inp.value = currentWorkDate;
   setMode('daily');
 };
+
+// =========================================================================
+// 3. TẠO & SAO CHÉP ẢNH BẢNG CHẤM CÔNG NGÀY GỬI ZALO (HIGH-DPI CANVAS)
+// =========================================================================
+let attSnapshotBlob = null;
+let attSnapshotObjectUrl = null;
+let attSnapshotFilename = 'ChamCong_Ngay.png';
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+function fitCanvasText(ctx, text, maxW) {
+  const str = String(text || '');
+  if (!str) return '';
+  if (ctx.measureText(str).width <= maxW) return str;
+  let out = str;
+  while (out.length > 1 && ctx.measureText(out + '…').width > maxW) {
+    out = out.slice(0, -1);
+  }
+  return out + '…';
+}
+
+function drawStatusPillCanvas(ctx, x, y, text, bg, border, fg) {
+  ctx.save();
+  ctx.font = '700 12.5px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  const tw = ctx.measureText(text).width;
+  const pw = Math.max(76, tw + 20);
+  const ph = 26;
+  drawRoundedRectPath(ctx, x, y, pw, ph, 7);
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = fg;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + pw / 2, y + ph / 2 + 0.5);
+  ctx.restore();
+  return pw;
+}
+
+function getFixedStatusVisualForCanvas(baseStatus) {
+  switch (baseStatus) {
+    case 'X':   return { text: 'Đi làm (X)',    bg: '#E7F6EC', bd: '#B5E2C5', fg: '#15803D' };
+    case '0.5': return { text: 'Nửa ngày (0.5)', bg: '#E2F3EE', bd: '#B2DFD3', fg: '#0B5E4E' };
+    case 'P':   return { text: 'Nghỉ phép (P)',  bg: '#FEF3C7', bd: '#F4D58D', fg: '#B45309' };
+    case 'K':   return { text: 'Nghỉ KP (K)',    bg: '#FEF2F2', bd: '#FECACA', fg: '#DC2626' };
+    case 'L':   return { text: 'Nghỉ lễ (L)',    bg: '#EFF6FF', bd: '#BFDBFE', fg: '#1D4ED8' };
+    default:    return { text: 'Chưa chấm',      bg: '#F2F6F4', bd: '#DCE5E1', fg: '#647973' };
+  }
+}
+
+function extractFixedRowsFromLiveOrApi(list, useLiveState) {
+  return (list || []).map((emp, idx) => {
+    let baseStatus = '';
+    let otSlots = 0;
+    let notes = '';
+    if (useLiveState && fixedStateMap[emp.id]) {
+      baseStatus = fixedStateMap[emp.id].baseStatus || '';
+      otSlots = Number(fixedStateMap[emp.id].otSlots || 0);
+      notes = fixedStateMap[emp.id].notes || '';
+    } else {
+      const att = emp.attendance || {};
+      const parsed = parseFixedAttendance(att);
+      baseStatus = parsed.baseStatus;
+      otSlots = parsed.otSlots;
+      notes = parsed.notes;
+    }
+    return {
+      stt: idx + 1,
+      code: emp.employee_code || '',
+      name: emp.full_name || '',
+      position: emp.position || '',
+      baseStatus,
+      otSlots,
+      notes
+    };
+  });
+}
+
+function extractHourlyRowsFromLiveOrApi(list, useLiveState) {
+  return (list || []).map((emp, idx) => {
+    let slots = 0;
+    let btUnit = 0;
+    let isS = false, isC = false, isT = false;
+    let notes = '';
+    const isDual = (emp.salary_type === 'FIXED' && emp.has_hourly_work == 1);
+    const hasExt = hasExtendedShiftAccess(emp);
+    const mRate = parseFloat(emp.morning_rate || 0);
+    const eRate = parseFloat(emp.evening_rate || 0);
+    const hasDiffRates = (mRate > 0 || eRate > 0) && mRate !== eRate;
+    const subLabel = `${emp.employee_code || ''}${isDual ? ' · Lương cứng + Giờ' : (hasDiffRates ? ` · Sáng ${Math.round((mRate || 120000) / 1000)}k / Tối ${Math.round((eRate || 100000) / 1000)}k` : '')}`;
+
+    if (useLiveState) {
+      slots = parseHourlySlotsValue(document.getElementById(`h-actslots-${emp.id}`)?.value) || 0;
+      btUnit = Math.max(0, Math.round((parseFloat(document.getElementById(`h-bt-unit-${emp.id}`)?.value || '0') || 0) * 10) / 10);
+      notes = (document.getElementById(`h-note-${emp.id}`)?.value || '').trim();
+      isS = Boolean(document.getElementById(`chk-s-${emp.id}`)?.checked);
+      isC = Boolean(document.getElementById(`chk-c-${emp.id}`)?.checked);
+      isT = Boolean(document.getElementById(`chk-t-${emp.id}`)?.checked);
+    } else {
+      const att = emp.attendance || {};
+      slots = parseFloat(att.slots_count || 0) || 0;
+      btUnit = getAttendanceBoardingUnit(att);
+      notes = String(att.notes || '').trim();
+      const sym = String(att.work_symbol || '').toUpperCase();
+      isS = sym.includes('S');
+      isC = sym.includes('C');
+      isT = sym.includes('T');
+    }
+    return {
+      stt: idx + 1,
+      code: emp.employee_code || '',
+      name: emp.full_name || '',
+      initials: utils.getInitials(emp.full_name || ''),
+      subLabel,
+      hasExt,
+      slots: Math.round(slots * 100) / 100,
+      btUnit,
+      isS, isC, isT,
+      notes
+    };
+  });
+}
+
+function drawSegmentedRailCanvas(ctx, x, y, items, railH = 34) {
+  const PAD = 3;
+  const GAP = 2;
+  const innerH = railH - PAD * 2;
+  const totalW = items.reduce((s, it) => s + it.w, 0) + PAD * 2 + GAP * Math.max(0, items.length - 1);
+
+  drawRoundedRectPath(ctx, x, y, totalW, railH, 9);
+  ctx.fillStyle = '#EEF3F1';
+  ctx.fill();
+  ctx.strokeStyle = '#DCE5E1';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  let curX = x + PAD;
+  items.forEach((it, idx) => {
+    if (it.dividerLeft) {
+      ctx.strokeStyle = '#D3DFDA';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(curX - 1, y + 6);
+      ctx.lineTo(curX - 1, y + railH - 6);
+      ctx.stroke();
+    }
+    if (it.bg) {
+      drawRoundedRectPath(ctx, curX, y + PAD, it.w, innerH, 6.5);
+      ctx.fillStyle = it.bg;
+      ctx.fill();
+      if (it.shadow) {
+        ctx.strokeStyle = 'rgba(16,42,36,0.08)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = it.fg || '#4D625C';
+    ctx.font = `${it.bold ? '700' : '600'} 12px "Be Vietnam Pro", "Segoe UI", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(it.label, curX + it.w / 2, y + railH / 2 + 0.5);
+    curX += it.w + GAP;
+  });
+
+  return totalW;
+}
+
+function drawAvatarCircleCanvas(ctx, cx, cy, r, initials) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = '#E2F3EE';
+  ctx.fill();
+  ctx.strokeStyle = '#CBE7DE';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = '#0B5E4E';
+  ctx.font = '700 12.5px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(initials || 'GV', cx, cy + 0.5);
+  ctx.restore();
+}
+
+function drawNoteBoxCanvas(ctx, x, y, w, h, text, placeholder) {
+  drawRoundedRectPath(ctx, x, y, w, h, 8);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.strokeStyle = '#D6E0DC';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = text ? '#102A24' : '#93A59F';
+  ctx.font = '500 12px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(fitCanvasText(ctx, text || placeholder, w - 18), x + 10, y + h / 2 + 0.5);
+}
+
+function drawDotStatusPillCanvas(ctx, x, y, w, h, text, isDone) {
+  drawRoundedRectPath(ctx, x, y, w, h, 8);
+  ctx.fillStyle = isDone ? '#E7F6EC' : '#F2F6F4';
+  ctx.fill();
+  ctx.strokeStyle = isDone ? '#BCE4CA' : '#DCE5E1';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.font = '700 11.5px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  const tw = ctx.measureText(text).width;
+  const contentW = 6 + 6 + tw;
+  const startX = x + (w - contentW) / 2;
+
+  ctx.beginPath();
+  ctx.arc(startX + 3, y + h / 2, 3, 0, Math.PI * 2);
+  ctx.fillStyle = isDone ? '#15803D' : '#B4C3BD';
+  ctx.fill();
+
+  ctx.fillStyle = isDone ? '#15803D' : '#637771';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, startX + 11, y + h / 2 + 0.5);
+}
+
+async function buildDailySnapshotCanvas(combineAll) {
+  const branchName = currentBranchId === 1 ? 'Cơ sở Càng Long' : 'Cơ sở Tân Nhựt';
+  const [y, m, d] = currentWorkDate.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const weekdays = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+  const dateFullLabel = `${weekdays[dt.getDay()]}, ngày ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+
+  let fixedRows = [];
+  let hourlyRows = [];
+
+  if (combineAll) {
+    if (currentSalaryType === 'FIXED') {
+      fixedRows = extractFixedRowsFromLiveOrApi(dailyEmployeesList, true);
+      const rH = await api.get('attendance.php', { branch_id: currentBranchId, salary_type: 'HOURLY', view: 'daily', work_date: currentWorkDate });
+      hourlyRows = extractHourlyRowsFromLiveOrApi(rH.status === 'success' ? (rH.data?.employees || []) : [], false);
+    } else {
+      hourlyRows = extractHourlyRowsFromLiveOrApi(dailyEmployeesList, true);
+      const rF = await api.get('attendance.php', { branch_id: currentBranchId, salary_type: 'FIXED', view: 'daily', work_date: currentWorkDate });
+      fixedRows = extractFixedRowsFromLiveOrApi(rF.status === 'success' ? (rF.data?.employees || []) : [], false);
+    }
+  } else if (currentSalaryType === 'FIXED') {
+    fixedRows = extractFixedRowsFromLiveOrApi(dailyEmployeesList, true);
+  } else {
+    hourlyRows = extractHourlyRowsFromLiveOrApi(dailyEmployeesList, true);
+  }
+
+  // Bố cục Full Desktop 1240px giống hệt giao diện bảng chấm công thật
+  const W = 1240;
+  const OUTER_PAD = 18;
+  const CARD_X = OUTER_PAD;
+  const CARD_W = W - OUTER_PAD * 2;
+  const CMD_BAR_H = 62;
+  const SEC_H = 38;
+  const THEAD_H = 42;
+  const ROW_H = 62;
+  const FOOT_H = 64;
+
+  const showFixed = combineAll ? fixedRows.length > 0 : (currentSalaryType === 'FIXED');
+  const showHourly = combineAll ? hourlyRows.length > 0 : (currentSalaryType === 'HOURLY');
+
+  let contentH = CMD_BAR_H;
+  if (showFixed) {
+    contentH += (combineAll ? SEC_H : 0) + THEAD_H + Math.max(1, fixedRows.length) * ROW_H;
+  }
+  if (showHourly) {
+    contentH += (combineAll ? SEC_H : 0) + THEAD_H + Math.max(1, hourlyRows.length) * ROW_H;
+  }
+  contentH += FOOT_H;
+  const H = contentH + OUTER_PAD * 2;
+
+  const dpr = 2; // 2x Retina (2480px) siêu nét trên Zalo điện thoại
+  const canvas = document.createElement('canvas');
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  // Nền ngoài Cool-Sage HRIS
+  ctx.fillStyle = '#F3F6F5';
+  ctx.fillRect(0, 0, W, H);
+
+  // Khung card bảng chấm công trắng tinh bo góc
+  ctx.save();
+  drawRoundedRectPath(ctx, CARD_X, OUTER_PAD, CARD_W, contentH, 14);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.strokeStyle = '#E1E9E6';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.clip();
+
+  // --- THANH COMMAND HEADER TRÊN CÙNG (Y HỆT GIAO DIỆN WEB) ---
+  let curY = OUTER_PAD;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(CARD_X, curY, CARD_W, CMD_BAR_H);
+
+  // Icon lịch xanh ngọc
+  drawRoundedRectPath(ctx, CARD_X + 20, curY + 14, 34, 34, 10);
+  ctx.fillStyle = '#E2F3EE';
+  ctx.fill();
+  ctx.strokeStyle = '#0B5E4E';
+  ctx.lineWidth = 1.6;
+  drawRoundedRectPath(ctx, CARD_X + 29, curY + 23, 16, 16, 3);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(CARD_X + 29, curY + 28);
+  ctx.lineTo(CARD_X + 45, curY + 28);
+  ctx.stroke();
+
+  // Ngày chấm công
+  ctx.fillStyle = '#102A24';
+  ctx.font = '700 15.5px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(dateFullLabel, CARD_X + 64, curY + CMD_BAR_H / 2 + 0.5);
+  const dateTextW = ctx.measureText(dateFullLabel).width;
+
+  // Vạch ngăn dọc
+  const divX = CARD_X + 64 + dateTextW + 16;
+  ctx.strokeStyle = '#CBD8D3';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(divX, curY + 20);
+  ctx.lineTo(divX, curY + 42);
+  ctx.stroke();
+
+  // Các pill thống kê tức thì
+  let px = divX + 14;
+  const py = curY + 18;
+  if (showFixed) {
+    const fMarked = fixedRows.filter(r => r.baseStatus || r.otSlots > 0).length;
+    const fPresent = fixedRows.filter(r => r.baseStatus === 'X').length;
+    const fHalf = fixedRows.filter(r => r.baseStatus === '0.5').length;
+    const fLeave = fixedRows.filter(r => r.baseStatus === 'P' || r.baseStatus === 'K').length;
+    px += drawStatusPillCanvas(ctx, px, py, `${combineAll ? 'Cứng: ' : 'Đã chấm: '}${fMarked}/${fixedRows.length}`, '#F4F7F6', '#DDE6E2', '#465B55') + 8;
+    if (fPresent > 0) px += drawStatusPillCanvas(ctx, px, py, `Đi làm: ${fPresent}`, '#E7F6EC', '#BCE4CA', '#15803D') + 8;
+    if (fHalf > 0) px += drawStatusPillCanvas(ctx, px, py, `Nửa ngày: ${fHalf}`, '#E2F3EE', '#B5DFD4', '#0B5E4E') + 8;
+    if (fLeave > 0) px += drawStatusPillCanvas(ctx, px, py, `Nghỉ/Phép: ${fLeave}`, '#FEF3C7', '#F4D58D', '#B45309') + 8;
+  }
+  if (showHourly) {
+    const hMarked = hourlyRows.filter(r => r.slots > 0 || r.btUnit > 0).length;
+    const totalSlots = Math.round(hourlyRows.reduce((s, r) => s + r.slots, 0) * 100) / 100;
+    const totalBt = Math.round(hourlyRows.reduce((s, r) => s + r.btUnit, 0) * 10) / 10;
+    px += drawStatusPillCanvas(ctx, px, py, `${combineAll ? 'Giờ: ' : 'Đã chấm: '}${hMarked}/${hourlyRows.length}`, '#F4F7F6', '#DDE6E2', '#465B55') + 8;
+    px += drawStatusPillCanvas(ctx, px, py, `Tổng ca: ${formatSlotsNumber(totalSlots) || '0'} ca`, '#E7F6EC', '#BCE4CA', '#15803D') + 8;
+    if (totalBt > 0) px += drawStatusPillCanvas(ctx, px, py, `Bán trú: ${totalBt} buổi`, '#E2F3EE', '#B5DFD4', '#0B5E4E') + 8;
+  }
+
+  // Badge Cơ sở & Nhóm bên phải
+  const groupTag = combineAll ? 'Cứng & Giờ' : (currentSalaryType === 'FIXED' ? 'Lương Cứng' : 'Lương Theo Giờ');
+  const rightLabel = `HappyKids-CK · ${branchName} (${groupTag})`;
+  ctx.font = '700 12px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  const rw = ctx.measureText(rightLabel).width + 22;
+  drawRoundedRectPath(ctx, CARD_X + CARD_W - 20 - rw, curY + 17, rw, 28, 8);
+  ctx.fillStyle = '#E6F5F0';
+  ctx.fill();
+  ctx.strokeStyle = '#9BD4C3';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = '#0B4D40';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(rightLabel, CARD_X + CARD_W - 20 - rw / 2, curY + 31.5);
+
+  curY += CMD_BAR_H;
+  ctx.strokeStyle = '#E1E9E6';
+  ctx.beginPath();
+  ctx.moveTo(CARD_X, curY);
+  ctx.lineTo(CARD_X + CARD_W, curY);
+  ctx.stroke();
+
+  // =========================================================================
+  // BẢNG LƯƠNG CỨNG (ĐẦY ĐỦ 6 CỘT + THANH CHỌN 1 CHẠM Y HỆT DESKTOP)
+  // =========================================================================
+  if (showFixed) {
+    if (combineAll) {
+      ctx.fillStyle = '#EFF6F3';
+      ctx.fillRect(CARD_X, curY, CARD_W, SEC_H);
+      ctx.fillStyle = '#0B4239';
+      ctx.font = '800 12.5px "Be Vietnam Pro", "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`I. BẢNG CHẤM CÔNG LƯƠNG CỨNG (${fixedRows.length} GIÁO VIÊN)`, CARD_X + 20, curY + SEC_H / 2);
+      curY += SEC_H;
+    }
+
+    // Thead
+    ctx.fillStyle = '#F6F9F8';
+    ctx.fillRect(CARD_X, curY, CARD_W, THEAD_H);
+    ctx.strokeStyle = '#E1E9E6';
+    ctx.beginPath();
+    ctx.moveTo(CARD_X, curY + THEAD_H);
+    ctx.lineTo(CARD_X + CARD_W, curY + THEAD_H);
+    ctx.stroke();
+
+    ctx.fillStyle = '#566B65';
+    ctx.font = '700 11px "Be Vietnam Pro", "Segoe UI", sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillText('STT', CARD_X + 34, curY + THEAD_H / 2);
+    ctx.textAlign = 'left';
+    ctx.fillText('GIÁO VIÊN', CARD_X + 70, curY + THEAD_H / 2);
+    ctx.fillText('TRẠNG THÁI ĐI LÀM HÔM NAY (1 CHẠM)', CARD_X + 325, curY + THEAD_H / 2);
+    ctx.fillText('CA TỐI / TĂNG CA (CT)', CARD_X + 740, curY + THEAD_H / 2);
+    ctx.fillText('GHI CHÚ', CARD_X + 940, curY + THEAD_H / 2);
+    ctx.textAlign = 'center';
+    ctx.fillText('KÝ HIỆU', CARD_X + CARD_W - 60, curY + THEAD_H / 2);
+    curY += THEAD_H;
+
+    if (fixedRows.length === 0) {
+      ctx.fillStyle = '#738781';
+      ctx.font = '500 13px "Be Vietnam Pro", "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Không có giáo viên lương cứng trong ngày này', CARD_X + CARD_W / 2, curY + ROW_H / 2);
+      curY += ROW_H;
+    } else {
+      fixedRows.forEach((r) => {
+        // Màu nền dòng nhẹ theo trạng thái
+        const rowBg = r.baseStatus === 'X' ? 'rgba(15,118,110,0.025)'
+          : (r.baseStatus === 'P' ? 'rgba(245,158,11,0.04)'
+          : (r.baseStatus === 'K' ? 'rgba(220,38,38,0.035)' : '#FFFFFF'));
+        ctx.fillStyle = rowBg;
+        ctx.fillRect(CARD_X, curY, CARD_W, ROW_H);
+        ctx.strokeStyle = '#ECF1EF';
+        ctx.beginPath();
+        ctx.moveTo(CARD_X, curY + ROW_H);
+        ctx.lineTo(CARD_X + CARD_W, curY + ROW_H);
+        ctx.stroke();
+
+        // STT
+        ctx.fillStyle = '#60756F';
+        ctx.font = '700 13px "Be Vietnam Pro", "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(r.stt), CARD_X + 34, curY + ROW_H / 2);
+
+        // Avatar + Tên + Chức vụ
+        drawAvatarCircleCanvas(ctx, CARD_X + 86, curY + ROW_H / 2, 17, utils.getInitials(r.name));
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#102A24';
+        ctx.font = '700 13.5px "Be Vietnam Pro", "Segoe UI", sans-serif';
+        ctx.fillText(fitCanvasText(ctx, r.name, 200), CARD_X + 112, curY + 23);
+        ctx.fillStyle = '#627771';
+        ctx.font = '500 11.5px "Be Vietnam Pro", "Segoe UI", sans-serif';
+        ctx.fillText(fitCanvasText(ctx, `${r.code}${r.position ? ' · ' + r.position : ''}`, 200), CARD_X + 112, curY + 41);
+
+        // Thanh 1 chạm Trạng thái (Đi làm | Nửa ngày | Phép | Nghỉ KP | Nghỉ lễ)
+        drawSegmentedRailCanvas(ctx, CARD_X + 325, curY + 14, [
+          { label: 'Đi làm',   w: 76, bg: r.baseStatus === 'X'   ? '#0B5E4E' : null, fg: r.baseStatus === 'X'   ? '#FFFFFF' : '#4D625C', bold: r.baseStatus === 'X' },
+          { label: 'Nửa ngày', w: 82, bg: r.baseStatus === '0.5' ? '#147E6D' : null, fg: r.baseStatus === '0.5' ? '#FFFFFF' : '#4D625C', bold: r.baseStatus === '0.5' },
+          { label: 'Phép',     w: 64, bg: r.baseStatus === 'P'   ? '#D97706' : null, fg: r.baseStatus === 'P'   ? '#FFFFFF' : '#4D625C', bold: r.baseStatus === 'P' },
+          { label: 'Nghỉ KP',  w: 76, bg: r.baseStatus === 'K'   ? '#DC2626' : null, fg: r.baseStatus === 'K'   ? '#FFFFFF' : '#4D625C', bold: r.baseStatus === 'K' },
+          { label: 'Nghỉ lễ',  w: 72, bg: r.baseStatus === 'L'   ? '#2563EB' : null, fg: r.baseStatus === 'L'   ? '#FFFFFF' : '#4D625C', bold: r.baseStatus === 'L' }
+        ], 34);
+
+        // Thanh Ca tối (Không | +1 | +2 | Khác)
+        const isCustomOt = r.otSlots > 0 && r.otSlots !== 1 && r.otSlots !== 2;
+        drawSegmentedRailCanvas(ctx, CARD_X + 740, curY + 14, [
+          { label: 'Không', w: 54, bg: r.otSlots === 0 ? '#FFFFFF' : null, fg: r.otSlots === 0 ? '#102A24' : '#556761', bold: r.otSlots === 0, shadow: r.otSlots === 0 },
+          { label: '+1',    w: 36, bg: r.otSlots === 1 ? '#D97706' : null, fg: r.otSlots === 1 ? '#FFFFFF' : '#556761', bold: r.otSlots === 1 },
+          { label: '+2',    w: 36, bg: r.otSlots === 2 ? '#D97706' : null, fg: r.otSlots === 2 ? '#FFFFFF' : '#556761', bold: r.otSlots === 2 },
+          { label: isCustomOt ? formatNumberClean(r.otSlots) : 'Khác', w: 46, dividerLeft: true, bg: isCustomOt ? '#0F6A5B' : null, fg: isCustomOt ? '#FFFFFF' : '#829690', bold: isCustomOt }
+        ], 34);
+
+        // Ô Ghi chú
+        drawNoteBoxCanvas(ctx, CARD_X + 940, curY + 13, 156, 36, r.notes, 'Ghi chú...');
+
+        // Ký hiệu
+        const sym = composeFixedSymbol(r.baseStatus, r.otSlots);
+        const symIsDone = sym !== '-';
+        drawDotStatusPillCanvas(ctx, CARD_X + CARD_W - 104, curY + 17, 88, 28, symIsDone ? sym : 'Chưa chấm', symIsDone);
+
+        curY += ROW_H;
+      });
+    }
+  }
+
+  // =========================================================================
+  // BẢNG LƯƠNG THEO GIỜ (ĐẦY ĐỦ 7 CỘT Y HỆT ẢNH MẪU CỦA NGƯỜI DÙNG!)
+  // =========================================================================
+  if (showHourly) {
+    if (combineAll) {
+      ctx.fillStyle = '#EFF6F3';
+      ctx.fillRect(CARD_X, curY, CARD_W, SEC_H);
+      ctx.fillStyle = '#0B4239';
+      ctx.font = '800 12.5px "Be Vietnam Pro", "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${showFixed ? 'II.' : 'I.'} BẢNG CHẤM CÔNG LƯƠNG THEO GIỜ (${hourlyRows.length} GIÁO VIÊN)`, CARD_X + 20, curY + SEC_H / 2);
+      curY += SEC_H;
+    }
+
+    // Thead
+    ctx.fillStyle = '#F6F9F8';
+    ctx.fillRect(CARD_X, curY, CARD_W, THEAD_H);
+    ctx.strokeStyle = '#E1E9E6';
+    ctx.beginPath();
+    ctx.moveTo(CARD_X, curY + THEAD_H);
+    ctx.lineTo(CARD_X + CARD_W, curY + THEAD_H);
+    ctx.stroke();
+
+    ctx.fillStyle = '#566B65';
+    ctx.font = '700 11px "Be Vietnam Pro", "Segoe UI", sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillText('STT', CARD_X + 32, curY + THEAD_H / 2);
+    ctx.textAlign = 'left';
+    ctx.fillText('GIÁO VIÊN', CARD_X + 64, curY + THEAD_H / 2);
+    ctx.fillText('SỐ CA DẠY HÔM NAY', CARD_X + 278, curY + THEAD_H / 2);
+    ctx.fillText('BUỔI DẠY', CARD_X + 602, curY + THEAD_H / 2);
+    ctx.fillText('BÁN TRÚ (BT)', CARD_X + 784, curY + THEAD_H / 2);
+    ctx.fillText('GHI CHÚ', CARD_X + 942, curY + THEAD_H / 2);
+    ctx.textAlign = 'center';
+    ctx.fillText('TRẠNG THÁI', CARD_X + CARD_W - 64, curY + THEAD_H / 2);
+    curY += THEAD_H;
+
+    if (hourlyRows.length === 0) {
+      ctx.fillStyle = '#738781';
+      ctx.font = '500 13px "Be Vietnam Pro", "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Không có giáo viên lương theo giờ trong ngày này', CARD_X + CARD_W / 2, curY + ROW_H / 2);
+      curY += ROW_H;
+    } else {
+      hourlyRows.forEach((r) => {
+        const isEntered = (r.slots > 0 || r.btUnit > 0);
+        ctx.fillStyle = isEntered ? 'rgba(15,118,110,0.025)' : '#FFFFFF';
+        ctx.fillRect(CARD_X, curY, CARD_W, ROW_H);
+        ctx.strokeStyle = '#ECF1EF';
+        ctx.beginPath();
+        ctx.moveTo(CARD_X, curY + ROW_H);
+        ctx.lineTo(CARD_X + CARD_W, curY + ROW_H);
+        ctx.stroke();
+
+        // STT
+        ctx.fillStyle = '#60756F';
+        ctx.font = '700 13px "Be Vietnam Pro", "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(r.stt), CARD_X + 32, curY + ROW_H / 2);
+
+        // Avatar + Tên + Sub
+        drawAvatarCircleCanvas(ctx, CARD_X + 80, curY + ROW_H / 2, 17, r.initials);
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#102A24';
+        ctx.font = '700 13px "Be Vietnam Pro", "Segoe UI", sans-serif';
+        ctx.fillText(fitCanvasText(ctx, r.name, 162), CARD_X + 106, curY + 23);
+        ctx.fillStyle = '#627771';
+        ctx.font = '500 11px "Be Vietnam Pro", "Segoe UI", sans-serif';
+        ctx.fillText(fitCanvasText(ctx, r.subLabel, 162), CARD_X + 106, curY + 41);
+
+        // SỐ CA DẠY HÔM NAY: [Nghỉ | 0.5 | 1 | 1.5 | 2 | 3 | Khác]
+        const presetSlots = [0.5, 1, 1.5, 2, 3];
+        const isCustomSlot = r.slots > 0 && !presetSlots.some(p => Math.abs(p - r.slots) < 0.01);
+        const isOff = r.slots <= 0;
+        drawSegmentedRailCanvas(ctx, CARD_X + 278, curY + 14, [
+          { label: 'Nghỉ', w: 48, bg: isOff ? '#FFFFFF' : null, fg: isOff ? '#102A24' : '#556761', bold: isOff, shadow: isOff },
+          { label: '0.5',  w: 38, bg: Math.abs(r.slots - 0.5) < 0.01 ? '#0F6A5B' : null, fg: Math.abs(r.slots - 0.5) < 0.01 ? '#FFFFFF' : '#556761', bold: Math.abs(r.slots - 0.5) < 0.01 },
+          { label: '1',    w: 34, bg: Math.abs(r.slots - 1)   < 0.01 ? '#0F6A5B' : null, fg: Math.abs(r.slots - 1)   < 0.01 ? '#FFFFFF' : '#556761', bold: Math.abs(r.slots - 1)   < 0.01 },
+          { label: '1.5',  w: 38, bg: Math.abs(r.slots - 1.5) < 0.01 ? '#0F6A5B' : null, fg: Math.abs(r.slots - 1.5) < 0.01 ? '#FFFFFF' : '#556761', bold: Math.abs(r.slots - 1.5) < 0.01 },
+          { label: '2',    w: 34, bg: Math.abs(r.slots - 2)   < 0.01 ? '#0F6A5B' : null, fg: Math.abs(r.slots - 2)   < 0.01 ? '#FFFFFF' : '#556761', bold: Math.abs(r.slots - 2)   < 0.01 },
+          { label: '3',    w: 34, bg: Math.abs(r.slots - 3)   < 0.01 ? '#0F6A5B' : null, fg: Math.abs(r.slots - 3)   < 0.01 ? '#FFFFFF' : '#556761', bold: Math.abs(r.slots - 3)   < 0.01 },
+          { label: isCustomSlot ? formatSlotsNumber(r.slots) : 'Khác', w: 46, dividerLeft: true, bg: isCustomSlot ? '#0F6A5B' : null, fg: isCustomSlot ? '#FFFFFF' : '#829690', bold: isCustomSlot }
+        ], 34);
+
+        // BUỔI DẠY: [Sáng | Chiều | Tối] hoặc [+ Mở rộng ca]
+        if (r.hasExt) {
+          drawSegmentedRailCanvas(ctx, CARD_X + 602, curY + 14, [
+            { label: 'Sáng',  w: 50, bg: r.isS ? '#D97706' : null, fg: r.isS ? '#FFFFFF' : '#556761', bold: r.isS },
+            { label: 'Chiều', w: 54, bg: r.isC ? '#0284C7' : null, fg: r.isC ? '#FFFFFF' : '#556761', bold: r.isC },
+            { label: 'Tối',   w: 44, bg: r.isT ? '#334155' : null, fg: r.isT ? '#FFFFFF' : '#556761', bold: r.isT }
+          ], 34);
+        } else {
+          ctx.save();
+          drawRoundedRectPath(ctx, CARD_X + 602, curY + 14, 128, 34, 9);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fill();
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = '#BFCFC9';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#566B65';
+          ctx.font = '600 12px "Be Vietnam Pro", "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('+ Mở rộng ca', CARD_X + 602 + 64, curY + 31.5);
+          ctx.restore();
+        }
+
+        // BÁN TRÚ (BT): [1 ngày | ½ ngày]
+        const isBtFull = r.btUnit >= 1;
+        const isBtHalf = r.btUnit > 0 && r.btUnit < 1;
+        drawSegmentedRailCanvas(ctx, CARD_X + 784, curY + 14, [
+          { label: isBtFull ? '✓ 1 ngày' : '1 ngày', w: 66, bg: isBtFull ? '#0F6A5B' : null, fg: isBtFull ? '#FFFFFF' : '#556761', bold: isBtFull },
+          { label: isBtHalf ? '✓ ½ ngày' : '½ ngày', w: 66, bg: isBtHalf ? '#1B8270' : null, fg: isBtHalf ? '#FFFFFF' : '#556761', bold: isBtHalf }
+        ], 34);
+
+        // GHI CHÚ
+        drawNoteBoxCanvas(ctx, CARD_X + 942, curY + 13, 134, 36, r.notes, 'Ghi chú ca...');
+
+        // TRẠNG THÁI
+        let badgeTxt = 'Chưa chấm';
+        if (r.slots > 0 && r.btUnit > 0) badgeTxt = `${formatSlotsNumber(r.slots)} ca + ${r.btUnit} BT`;
+        else if (r.slots > 0) badgeTxt = `${formatSlotsNumber(r.slots)} ca`;
+        else if (r.btUnit > 0) badgeTxt = r.btUnit === 1 ? '1 BT' : `${r.btUnit} BT`;
+        drawDotStatusPillCanvas(ctx, CARD_X + CARD_W - 114, curY + 17, 98, 28, badgeTxt, isEntered);
+
+        curY += ROW_H;
+      });
+    }
+  }
+
+  // Footer xác nhận Quản lý nhân sự
+  const now = new Date();
+  const stamp = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} · ${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+  ctx.fillStyle = '#F7FAF9';
+  ctx.fillRect(CARD_X, curY, CARD_W, FOOT_H);
+  ctx.strokeStyle = '#E2EAE6';
+  ctx.beginPath();
+  ctx.moveTo(CARD_X, curY);
+  ctx.lineTo(CARD_X + CARD_W, curY);
+  ctx.stroke();
+
+  ctx.fillStyle = '#102A24';
+  ctx.font = '700 12px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Báo cáo chấm công ngày — HappyKids-CK HRM', CARD_X + 20, curY + 23);
+
+  ctx.fillStyle = '#60756F';
+  ctx.font = '500 11.5px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.fillText(`Xuất ảnh lúc ${stamp} · Gửi Zalo nội bộ`, CARD_X + 20, curY + 43);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#566B65';
+  ctx.font = '700 11px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.fillText('XÁC NHẬN · QUẢN LÝ NHÂN SỰ', CARD_X + CARD_W - 20, curY + 21);
+
+  ctx.fillStyle = '#0B4239';
+  ctx.font = '800 14.5px "Be Vietnam Pro", "Segoe UI", sans-serif';
+  ctx.fillText('Nguyễn Huỳnh Kỹ Thuật', CARD_X + CARD_W - 20, curY + 43);
+
+  ctx.restore();
+  return canvas;
+}
+
+async function openAttendanceSnapshotModal(autoCopy = false) {
+  const modal = document.getElementById('att-snapshot-modal');
+  if (!modal) return;
+  modal.classList.add('active');
+  utils.initIcons();
+  await regenerateAttendanceSnapshot(autoCopy);
+}
+
+window.closeAttendanceSnapshotModal = function() {
+  document.getElementById('att-snapshot-modal')?.classList.remove('active');
+};
+
+async function regenerateAttendanceSnapshot(autoCopy = false) {
+  const imgEl = document.getElementById('att-snapshot-img');
+  const statusEl = document.getElementById('att-snapshot-status');
+  const shareBtn = document.getElementById('btn-snapshot-share');
+  const combineAll = Boolean(document.getElementById('chk-snapshot-combine-all')?.checked);
+
+  if (statusEl) statusEl.textContent = 'Đang tạo ảnh chấm công sắc nét...';
+
+  try {
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
+    const canvas = await buildDailySnapshotCanvas(combineAll);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png', 1.0));
+    if (!blob) throw new Error('Không thể xuất ảnh PNG');
+
+    attSnapshotBlob = blob;
+    const brSlug = currentBranchId === 1 ? 'CangLong' : 'TanNhut';
+    const dSlug = currentWorkDate.split('-').reverse().join('-');
+    attSnapshotFilename = `ChamCong_${brSlug}_${dSlug}.png`;
+
+    if (attSnapshotObjectUrl) URL.revokeObjectURL(attSnapshotObjectUrl);
+    attSnapshotObjectUrl = URL.createObjectURL(blob);
+    if (imgEl) imgEl.src = attSnapshotObjectUrl;
+
+    // Hiển thị nút Chia sẻ trực tiếp (Zalo) nếu trình duyệt điện thoại hỗ trợ Web Share Files
+    if (shareBtn) {
+      let canShareFile = false;
+      try {
+        const testFile = new File([blob], attSnapshotFilename, { type: 'image/png' });
+        canShareFile = Boolean(navigator.canShare && navigator.canShare({ files: [testFile] }));
+      } catch (_) {}
+      shareBtn.style.display = canShareFile ? 'inline-flex' : 'none';
+    }
+
+    if (statusEl) statusEl.textContent = 'Ảnh đã sẵn sàng gửi Zalo';
+
+    if (autoCopy) {
+      await copyAttendanceSnapshotToClipboard(true);
+    }
+  } catch (err) {
+    console.error('Lỗi tạo ảnh chấm công:', err);
+    if (statusEl) statusEl.textContent = 'Không thể tạo ảnh';
+    utils.showToast('Lỗi tạo ảnh chấm công ngày', 'error');
+  }
+}
+
+async function copyAttendanceSnapshotToClipboard(silentFallback = false) {
+  if (!attSnapshotBlob) return;
+  const statusEl = document.getElementById('att-snapshot-status');
+
+  if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem !== 'undefined') {
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({ 'image/png': attSnapshotBlob })
+      ]);
+      if (statusEl) statusEl.textContent = '✓ Đã sao chép ảnh! Dán ngay vào Zalo';
+      utils.showToast('Đã sao chép ảnh chấm công! Mở Zalo và bấm Dán để gửi.', 'success');
+      return;
+    } catch (err) {
+      console.warn('Clipboard image write blocked:', err);
+    }
+  }
+
+  // Fallback thân thiện cho điện thoại (trình duyệt HTTP hoặc Safari cũ)
+  if (!silentFallback) {
+    const shareBtn = document.getElementById('btn-snapshot-share');
+    if (shareBtn && shareBtn.style.display !== 'none') {
+      await shareAttendanceSnapshotNative();
+      return;
+    }
+    if (statusEl) statusEl.textContent = 'Chạm giữ vào ảnh để Sao chép hoặc bấm Tải ảnh PNG';
+    utils.showToast('Trình duyệt điện thoại chưa hỗ trợ chép trực tiếp — bạn chạm giữ ảnh chọn Sao chép hoặc bấm Tải ảnh PNG nhé!', 'info');
+  } else if (statusEl) {
+    statusEl.textContent = 'Bấm Chia sẻ Zalo, Sao chép ảnh hoặc chạm giữ ảnh';
+  }
+}
+
+async function shareAttendanceSnapshotNative() {
+  if (!attSnapshotBlob) return;
+  try {
+    const file = new File([attSnapshotBlob], attSnapshotFilename, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        title: `Chấm công ngày ${utils.formatDate(currentWorkDate)}`,
+        text: `Bảng chấm công ngày ${utils.formatDate(currentWorkDate)} — HappyKids-CK`,
+        files: [file]
+      });
+      utils.showToast('Đã mở chia sẻ ảnh!', 'success');
+      return;
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+  }
+  downloadAttendanceSnapshotPng();
+}
+
+function downloadAttendanceSnapshotPng() {
+  if (!attSnapshotBlob) return;
+  const a = document.createElement('a');
+  const url = attSnapshotObjectUrl || URL.createObjectURL(attSnapshotBlob);
+  a.href = url;
+  a.download = attSnapshotFilename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  utils.showToast(`Đã tải ảnh ${attSnapshotFilename}`, 'success');
+}

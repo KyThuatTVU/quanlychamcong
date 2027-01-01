@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="icon" type="image/webp" href="../assets/logo-happykids-ck.webp">
-  <link rel="stylesheet" href="../css/style.css?v=20270112">
+  <link rel="stylesheet" href="../css/style.css?v=20270114">
 </head>
 <body>
   <!-- SIDEBAR ĐIỀU HƯỚNG (BOTANICAL TEAL #0B4239) -->
@@ -100,6 +100,10 @@
           <i data-lucide="minimize-2"></i>
           <span class="hide-mobile">Xem gọn</span>
         </button>
+        <button class="btn btn-hk-outline btn-sm" id="btn-att-snapshot-header" title="Sao chép ảnh chấm công ngày gửi qua Zalo">
+          <i data-lucide="camera"></i>
+          <span>Ảnh Zalo</span>
+        </button>
         <button class="btn btn-hk-outline btn-sm" id="btn-export-attendance-excel" title="Xuất bảng chấm công ma trận tháng ra file Excel">
           <i data-lucide="file-spreadsheet"></i>
           <span class="hide-mobile">Xuất Excel</span>
@@ -184,7 +188,15 @@
                 </div>
               </div>
 
-              <div class="filter-group" id="daily-quick-actions">
+              <div class="filter-group" id="daily-quick-actions" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-soft-danger btn-sm" id="btn-clear-all-daily" style="display: none;" title="Xóa sạch toàn bộ chấm công ngày đang chọn nếu chấm nhầm">
+                  <i data-lucide="trash-2"></i>
+                  <span>Xóa công ngày này</span>
+                </button>
+                <button type="button" class="btn btn-hk-outline btn-sm" id="btn-att-snapshot-bar" title="Tạo & sao chép ảnh chấm công ngày để dán gửi qua Zalo">
+                  <i data-lucide="camera"></i>
+                  <span>Sao chép ảnh Zalo</span>
+                </button>
                 <button type="button" class="btn btn-accent btn-sm" id="btn-mark-all-present" title="Đánh dấu tất cả giáo viên chưa chấm là Đi làm (X)">
                   <i data-lucide="check-check"></i>
                   <span>Đi làm tất cả (X)</span>
@@ -284,12 +296,54 @@
     </div>
   </main>
 
+  <!-- MODAL XEM TRƯỚC & SAO CHÉP ẢNH CHẤM CÔNG NGÀY GỬI ZALO -->
+  <div class="modal-overlay" id="att-snapshot-modal">
+    <div class="modal-dialog" style="max-width: 760px; width: 96%;">
+      <div class="modal-header">
+        <div class="modal-title" style="display:flex; align-items:center; gap:8px;">
+          <i data-lucide="image" style="color: var(--hk-brand-700);"></i>
+          <span>Ảnh Chấm Công Ngày Gửi Zalo</span>
+        </div>
+        <button class="modal-close" onclick="closeAttendanceSnapshotModal()" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 16px 18px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; font-weight:600; color:var(--hk-text);">
+            <input type="checkbox" id="chk-snapshot-combine-all" style="width:17px; height:17px; accent-color:var(--hk-brand-700);">
+            <span>Gộp cả Lương Cứng &amp; Lương Theo Giờ vào 1 ảnh</span>
+          </label>
+          <span id="att-snapshot-status" style="font-size:12px; font-weight:600; color:var(--hk-brand-700);"></span>
+        </div>
+
+        <div id="att-snapshot-preview-box" style="background:#EEF3F1; border:1px solid #D5E0DC; border-radius:12px; padding:10px; text-align:center; max-height:58vh; overflow:auto;">
+          <img id="att-snapshot-img" src="" alt="Ảnh bảng chấm công ngày" style="max-width:100%; height:auto; border-radius:8px; box-shadow:0 4px 16px rgba(16,42,36,0.10); display:block; margin:0 auto;">
+        </div>
+        <div style="margin-top:8px; font-size:12px; color:var(--hk-muted); text-align:center;">
+          Mẹo trên điện thoại: bấm <strong>Sao chép ảnh</strong>, <strong>Chia sẻ Zalo</strong>, hoặc <strong>chạm giữ vào ảnh phía trên &rarr; Sao chép</strong> rồi dán vào nhóm Zalo.
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+        <button type="button" class="btn btn-hk-outline btn-sm" id="btn-snapshot-download">
+          <i data-lucide="download"></i> Tải ảnh PNG
+        </button>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-hk-outline btn-sm" id="btn-snapshot-share" style="display: none;">
+            <i data-lucide="share-2"></i> Chia sẻ Zalo
+          </button>
+          <button type="button" class="btn btn-hk" id="btn-snapshot-copy">
+            <i data-lucide="copy"></i> Sao chép ảnh
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="../js/api.js"></script>
   <script src="../js/utils.js?v=20270112"></script>
   <script src="../js/auth.js"></script>
   <script src="../js/libs/exceljs.min.js"></script>
   <script src="../js/libs/FileSaver.min.js"></script>
   <script src="../js/excel-export.js?v=20261215"></script>
-  <script src="../js/cham-cong.js?v=20270102"></script>
+  <script src="../js/cham-cong.js?v=20270115"></script>
 </body>
 </html>

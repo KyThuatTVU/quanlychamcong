@@ -37,7 +37,16 @@ switch ($method) {
         $user = AuthHelper::requireAuth();
         AuthHelper::releaseSession();
 
-        if ($action === 'payslip') {
+        if ($action === 'trend') {
+            $branchId = AuthHelper::assertBranchAccess($user, (int)($_GET['branch_id'] ?? 1));
+            $months = max(3, min(12, (int)($_GET['months'] ?? 6)));
+            try {
+                $trend = $payrollModel->getMonthlyTrend($branchId, $months);
+                jsonResponse('success', $trend);
+            } catch (Throwable $e) {
+                safeErrorResponse($e, 'Lỗi nạp biểu đồ quỹ lương');
+            }
+        } elseif ($action === 'payslip') {
             $employeeId = (int)($_GET['employee_id'] ?? 0);
             $month = max(1, min(12, (int)($_GET['month'] ?? date('n'))));
             $year = max(2020, min(2100, (int)($_GET['year'] ?? date('Y'))));
@@ -63,6 +72,7 @@ switch ($method) {
                 if (!$payslip) {
                     jsonResponse('error', null, 'Chưa có dữ liệu phiếu lương cho nhân viên này', 404);
                 }
+                $payslip['period_lock'] = $payrollModel->getPeriodLockInfo((int)$emp['branch_id'], $month, $year);
                 jsonResponse('success', $payslip);
             } catch (Throwable $e) {
                 safeErrorResponse($e, 'Lỗi nạp phiếu lương');
@@ -78,16 +88,21 @@ switch ($method) {
             $forceRecalc = !empty($_GET['force_recalculate']) || !empty($_GET['recalculate']);
 
             try {
+                if ($forceRecalc) {
+                    $payrollModel->assertPeriodNotLocked($branchId, $month, $year);
+                }
                 $summary = $payrollModel->getMonthlyList($branchId, $salaryType, $month, $year, $forceRecalc);
+                $periodLock = $payrollModel->getPeriodLockInfo($branchId, $month, $year);
                 jsonResponse('success', [
                     'branch_id'    => $branchId,
                     'salary_type'  => $salaryType,
                     'month'        => $month,
                     'year'         => $year,
+                    'period_lock'  => $periodLock,
                     'payroll_list' => $summary
                 ]);
             } catch (Throwable $e) {
-                safeErrorResponse($e, 'Lỗi nạp bảng lương');
+                businessOrSafeErrorResponse($e, 'Lỗi nạp bảng lương');
             }
         }
         break;
@@ -101,12 +116,73 @@ switch ($method) {
         $month = max(1, min(12, (int)($data['month'] ?? date('n'))));
         $year = max(2020, min(2100, (int)($data['year'] ?? date('Y'))));
 
+        // 1. Khóa / Mở khóa kỳ lương (Chỉ Quản trị viên cơ sở hoặc SUPER_ADMIN)
+        if ($action === 'toggle_lock') {
+            AuthHelper::requireRoles(['SUPER_ADMIN', 'ADMIN_CANGLONG', 'ADMIN_TANNHUT']);
+            $branchId = AuthHelper::assertBranchAccess($user, (int)($data['branch_id'] ?? 1));
+            $lock = !empty($data['locked']);
+            $actor = trim((string)($user['name'] ?? $user['username'] ?? 'Quản trị viên'));
+            try {
+                $info = $payrollModel->setPeriodLock($branchId, $month, $year, $lock, $actor);
+                AppLogger::info($lock ? 'Payroll period locked' : 'Payroll period unlocked', [
+                    'branch_id' => $branchId, 'month' => $month, 'year' => $year, 'by' => $actor
+                ]);
+                jsonResponse('success', $info, $lock ? "Đã khóa sổ kỳ lương Tháng {$month}/{$year}" : "Đã mở khóa kỳ lương Tháng {$month}/{$year}");
+            } catch (Throwable $e) {
+                safeErrorResponse($e, 'Lỗi thay đổi trạng thái khóa kỳ lương');
+            }
+        }
+
+        // 2. Đánh dấu Đã chuyển khoản (PAID) / Chờ chi — cho phép thao tác kể cả khi kỳ đã khóa sổ
+        if ($action === 'toggle_paid') {
+            $ids = [];
+            if (!empty($data['employee_ids']) && is_array($data['employee_ids'])) {
+                foreach ($data['employee_ids'] as $eid) {
+                    if ((int)$eid > 0) $ids[] = (int)$eid;
+                }
+            } elseif ($employeeId > 0) {
+                $ids[] = $employeeId;
+            }
+            if (empty($ids)) {
+                jsonResponse('error', null, 'Thiếu giáo viên cần cập nhật trạng thái chi trả', 400);
+            }
+            assertPayrollEmployeesAccess($user, $empModel, $ids);
+            $isPaid = !empty($data['paid']);
+            try {
+                $results = [];
+                foreach ($ids as $eid) {
+                    $results[] = $payrollModel->setPaymentStatus($eid, $month, $year, $isPaid);
+                }
+                jsonResponse('success', [
+                    'items' => $results,
+                    'paid'  => $isPaid,
+                ], $isPaid ? 'Đã đánh dấu Đã chuyển khoản lương' : 'Đã chuyển lại trạng thái Chờ chi');
+            } catch (Throwable $e) {
+                safeErrorResponse($e, 'Lỗi cập nhật trạng thái chuyển khoản');
+            }
+        }
+
         if (!in_array($action, ['batch_custom_item', 'batch_boarding_config'], true) && $employeeId <= 0) {
             jsonResponse('error', null, 'Thiếu employee_id', 400);
         }
 
         if ($employeeId > 0) {
             assertPayrollEmployeesAccess($user, $empModel, [$employeeId]);
+            $targetEmp = $empModel->getById($employeeId);
+            if ($targetEmp) {
+                try {
+                    $payrollModel->assertPeriodNotLocked((int)$targetEmp['branch_id'], $month, $year);
+                } catch (Throwable $e) {
+                    jsonResponse('error', null, $e->getMessage(), 423);
+                }
+            }
+        } elseif (!empty($data['branch_id'])) {
+            $checkBid = AuthHelper::assertBranchAccess($user, (int)$data['branch_id']);
+            try {
+                $payrollModel->assertPeriodNotLocked($checkBid, $month, $year);
+            } catch (Throwable $e) {
+                jsonResponse('error', null, $e->getMessage(), 423);
+            }
         }
 
         try {

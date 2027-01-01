@@ -76,10 +76,56 @@ switch ($method) {
         break;
 
     case 'POST':
+    case 'DELETE':
         $user = AuthHelper::requireWriteAccess();
         CsrfGuard::verify();
 
         $data = getJsonInput();
+        $action = (string)($_GET['action'] ?? ($data['action'] ?? ''));
+
+        // Xóa sạch chấm công 1 người hoặc cả ngày (khi chấm nhầm)
+        if ($method === 'DELETE' || $action === 'delete_day') {
+            $workDate = trim((string)($data['work_date'] ?? ($_GET['work_date'] ?? '')));
+            $mode = strtoupper(trim((string)($data['mode'] ?? ($data['salary_type'] ?? 'ALL'))));
+            if (!in_array($mode, ['ALL', 'FIXED', 'HOURLY'], true)) {
+                $mode = 'ALL';
+            }
+
+            if ($workDate === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $workDate)) {
+                jsonResponse('error', null, 'Thiếu hoặc sai định dạng ngày cần xóa chấm công (YYYY-MM-DD)', 400);
+            }
+
+            $ids = [];
+            if (!empty($data['employee_ids']) && is_array($data['employee_ids'])) {
+                foreach ($data['employee_ids'] as $eid) {
+                    if ((int)$eid > 0) $ids[] = (int)$eid;
+                }
+            } elseif (!empty($data['employee_id']) || !empty($_GET['employee_id'])) {
+                $ids[] = (int)($data['employee_id'] ?? $_GET['employee_id']);
+            }
+
+            if (empty($ids)) {
+                jsonResponse('error', null, 'Thiếu danh sách giáo viên cần xóa chấm công', 400);
+            }
+
+            assertEmployeesInUserBranch($user, $ids);
+
+            try {
+                $deletedCount = 0;
+                foreach ($ids as $eid) {
+                    $res = $attModel->deleteDailyRecord($eid, $workDate, $mode);
+                    if (!empty($res['deleted'])) {
+                        $deletedCount++;
+                    }
+                }
+                jsonResponse('success', [
+                    'work_date'     => $workDate,
+                    'deleted_count' => $deletedCount,
+                ], $deletedCount > 0 ? 'Đã xóa chấm công ngày thành công' : 'Ngày này chưa có dữ liệu chấm công');
+            } catch (Throwable $e) {
+                businessOrSafeErrorResponse($e, 'Lỗi khi xóa chấm công');
+            }
+        }
 
         // Xử lý lưu hàng loạt (Batch save cả bảng ngày)
         if (!empty($data['batch']) && is_array($data['batch'])) {

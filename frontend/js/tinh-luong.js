@@ -205,6 +205,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('tab-fixed')?.addEventListener('click', () => switchTab('FIXED'));
   document.getElementById('tab-hourly')?.addEventListener('click', () => switchTab('HOURLY'));
+  document.getElementById('tab-stats')?.addEventListener('click', () => switchTab('STATS'));
 
   document.getElementById('pay-view-grid')?.addEventListener('click', () => setPayrollViewMode('grid'));
   document.getElementById('pay-view-table')?.addEventListener('click', () => setPayrollViewMode('table'));
@@ -249,10 +250,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('btn-logout')?.addEventListener('click', () => auth.logout());
 
-  // Đồng bộ tab ban đầu theo URL (?type=HOURLY)
+  // Đồng bộ tab ban đầu theo URL (?type=HOURLY hoặc ?type=STATS)
   document.querySelectorAll('.tab-pill').forEach(b => b.classList.remove('active'));
   if (currentSalaryType === 'HOURLY') {
     document.getElementById('tab-hourly')?.classList.add('active');
+  } else if (currentSalaryType === 'STATS') {
+    document.getElementById('tab-stats')?.classList.add('active');
   } else {
     document.getElementById('tab-fixed')?.classList.add('active');
   }
@@ -262,9 +265,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 function updateHeaderButtonsVisibility() {
+  const isStats = currentSalaryType === 'STATS';
   const btnBatchAtt = document.getElementById('btn-batch-attendance');
   if (btnBatchAtt) {
-    // Bảng lương giờ không mặc định có Chuyên cần
+    // Bảng lương giờ & tab thống kê không hiện nút Chuyên cần
     btnBatchAtt.style.display = currentSalaryType === 'FIXED' ? '' : 'none';
   }
   const btnBatchBt = document.getElementById('btn-batch-boarding');
@@ -272,6 +276,17 @@ function updateHeaderButtonsVisibility() {
     // Nút nhập lương thêm bán trú hiện ở bảng Lương Theo Giờ
     btnBatchBt.style.display = currentSalaryType === 'HOURLY' ? 'inline-flex' : 'none';
   }
+  const btnCustomCol = document.getElementById('btn-add-custom-col');
+  if (btnCustomCol) btnCustomCol.style.display = isStats ? 'none' : '';
+  const btnAddPayroll = document.getElementById('btn-add-payroll');
+  if (btnAddPayroll) btnAddPayroll.style.display = isStats ? 'none' : '';
+
+  const listCard = document.getElementById('payroll-list-card');
+  const statsSec = document.getElementById('payroll-stats-section');
+  const lockBar = document.getElementById('payroll-lock-bar');
+  if (listCard) listCard.style.display = isStats ? 'none' : '';
+  if (statsSec) statsSec.style.display = isStats ? 'flex' : 'none';
+  if (lockBar) lockBar.style.display = isStats ? 'none' : '';
 }
 
 function firstPosNum(...vals) {
@@ -330,8 +345,10 @@ function switchTab(type) {
   document.querySelectorAll('.tab-pill').forEach(b => b.classList.remove('active'));
   if (type === 'FIXED') {
     document.getElementById('tab-fixed')?.classList.add('active');
-  } else {
+  } else if (type === 'HOURLY') {
     document.getElementById('tab-hourly')?.classList.add('active');
+  } else if (type === 'STATS') {
+    document.getElementById('tab-stats')?.classList.add('active');
   }
   updateHeaderButtonsVisibility();
   loadPayroll();
@@ -357,6 +374,11 @@ function applyPayrollViewMode() {
 }
 
 async function loadPayroll(forceRecalculate = false) {
+  if (currentSalaryType === 'STATS' && window.payrollStatsModule) {
+    const res = await window.payrollStatsModule.loadAndRender(currentBranchId, currentMonth, currentYear, forceRecalculate);
+    if (res && res.periodLock) currentPeriodLock = res.periodLock;
+    return;
+  }
   const branchName = currentBranchId === 1 ? 'Chi nhánh Càng Long' : 'Chi nhánh Tân Nhựt';
   const typeText = currentSalaryType === 'FIXED' ? 'Lương Cứng' : 'Lương Theo Giờ';
   document.getElementById('page-branch-title').textContent = `Bảng Lương — ${branchName} (${typeText})`;

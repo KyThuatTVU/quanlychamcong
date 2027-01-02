@@ -1268,6 +1268,7 @@ window.calcEmpDailyRateLive = function() {
 };
 
 let empModalPendingQrFile = null;
+let empModalQrProcessPromise = null;
 let empModalRemoveQr = false;
 let currentHrTab = 1;
 let empModalCurrentDocs = {};
@@ -1724,6 +1725,19 @@ function applyEmpModalQrFile(file) {
     };
     reader.readAsDataURL(file);
   }
+  // Tự động cắt gọn mã QR thành khung vuông sắc nét + đọc Ngân hàng & Số tài khoản
+  if (window.VietQrDecoder) {
+    empModalQrProcessPromise = window.VietQrDecoder.autoFillFromFile(file, {
+      bankEl: document.getElementById('emp-form-bank-name'),
+      accountEl: document.getElementById('emp-form-bank-account'),
+      ownerEl: document.getElementById('emp-form-bank-owner'),
+      statusEl: hint,
+      previewEl: preview,
+      onCroppedFile: (croppedFile) => {
+        empModalPendingQrFile = croppedFile;
+      }
+    }).catch(() => null);
+  }
 }
 
 window.markEmpModalRemoveQr = function() {
@@ -1756,7 +1770,7 @@ document.addEventListener('paste', (e) => {
   }
 });
 
-function resetEmpModalQrUI(existingPath = '') {
+function resetEmpModalQrUI(existingPath = '', empId = null) {
   empModalPendingQrFile = null;
   empModalRemoveQr = false;
   const inp = document.getElementById('emp-form-qr-file');
@@ -1765,11 +1779,26 @@ function resetEmpModalQrUI(existingPath = '') {
   const rmBtn = document.getElementById('btn-emp-remove-qr');
   if (inp) inp.value = '';
   if (existingPath) {
-    const appBase = typeof window.__APP_BASE__ === 'string' ? window.__APP_BASE__ : '';
-    const src = /^https?:\/\//i.test(existingPath) || existingPath.startsWith('/')
-      ? existingPath
-      : `${appBase}/frontend/${existingPath.replace(/^(\.\.\/)+/, '').replace(/^\/+/, '')}`;
-    if (preview) { preview.src = src; preview.style.display = 'block'; }
+    const fileKey = String(existingPath).split('/').pop() || 'qr';
+    let src = existingPath;
+    if (!/^https?:\/\//i.test(existingPath) && !existingPath.startsWith('data:')) {
+      if (empId) {
+        src = `${API_BASE}/employees.php?action=get_bank_qr&id=${encodeURIComponent(empId)}&v=${encodeURIComponent(fileKey)}`;
+      } else {
+        const appBase = (typeof window.__APP_BASE__ === 'string' && window.__APP_BASE__)
+          ? window.__APP_BASE__
+          : (typeof APP_BASE === 'string' ? APP_BASE : '');
+        src = `${appBase}/frontend/${existingPath.replace(/^(\.\.\/)+/, '').replace(/^\/+/, '')}`;
+      }
+    }
+    if (preview) {
+      preview.onerror = () => {
+        preview.style.display = 'none';
+        if (hint) hint.textContent = 'Không tìm thấy file ảnh QR trên máy chủ — bấm "Tải ảnh mã QR lên" (hệ thống sẽ tự điền NH & STK).';
+      };
+      preview.src = src;
+      preview.style.display = 'block';
+    }
     if (hint) hint.textContent = 'Đang có ảnh mã QR ngân hàng — bấm Chọn ảnh hoặc Ctrl+V để thay thế.';
     if (rmBtn) rmBtn.style.display = 'inline-flex';
   } else {
@@ -1898,7 +1927,7 @@ window.openEditModal = function(id, startTab = 1, focusBankSection = false) {
   if (document.getElementById('emp-form-bank-name')) document.getElementById('emp-form-bank-name').value = emp.bank_name || '';
   if (document.getElementById('emp-form-bank-account')) document.getElementById('emp-form-bank-account').value = emp.bank_account || '';
   if (document.getElementById('emp-form-bank-owner')) document.getElementById('emp-form-bank-owner').value = emp.bank_owner || '';
-  resetEmpModalQrUI(emp.bank_qr_image || '');
+  resetEmpModalQrUI(emp.bank_qr_image || '', emp.id);
   fillHrProfileFields(emp);
   document.getElementById('emp-form-salary-type').value = emp.salary_type;
   
@@ -2170,12 +2199,17 @@ async function saveEmployee() {
         remove_qr_image: true
       });
     }
+    let qrUploadFailedMsg = '';
+    if (empModalQrProcessPromise) {
+      try { await empModalQrProcessPromise; } catch (_) {}
+      empModalQrProcessPromise = null;
+    }
     if (savedEmpId > 0 && empModalPendingQrFile) {
       const fd = new FormData();
       fd.append('qr_image', empModalPendingQrFile, empModalPendingQrFile.name || 'qr_bank.png');
       const upRes = await api.upload(`employees.php?action=upload_bank_qr&id=${savedEmpId}`, fd);
       if (upRes.status !== 'success') {
-        utils.showToast(upRes.message || 'Đã lưu hồ sơ nhưng tải ảnh QR thất bại', 'warning');
+        qrUploadFailedMsg = upRes.message || 'Đã lưu hồ sơ nhưng tải ảnh QR lên máy chủ thất bại';
       }
     }
     // Tải lên toàn bộ giấy tờ đính kèm (Nhóm 7) đang chờ nếu vừa tạo mới nhân sự
@@ -2189,6 +2223,12 @@ async function saveEmployee() {
     empModalPendingQrFile = null;
     empModalRemoveQr = false;
     empModalPendingDocs = {};
+
+    if (qrUploadFailedMsg) {
+      utils.showToast(qrUploadFailedMsg, 'error');
+      await loadEmployees();
+      return;
+    }
 
     utils.showToast(id ? 'Cập nhật thành công!' : 'Thêm giáo viên mới thành công!', 'success');
     closeEmployeeModal();

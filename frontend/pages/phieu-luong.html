@@ -52,28 +52,28 @@
     }
 
     /* =====================================================================
-       PHIẾU LƯƠNG NHÂN SỰ CHÍNH THỨC — TỐI GIẢN, CHUẨN HÀNH CHÍNH & IN A4
-       Tông màu: Trắng tinh khiết + Xanh Navy thương hiệu HappyKids-CK (#0B2253)
+       PHIẾU LƯƠNG NHÂN SỰ CHÍNH THỨC — CHUẨN HÀNH CHÍNH & KẾ TOÁN VIỆT NAM
+       Tông màu điềm đạm: Trắng tinh khiết + Xanh Navy doanh nghiệp (#1B365D) + Chữ đen than (#111827)
        ===================================================================== */
     .excel-payslip-wrapper {
       width: 100%;
-      max-width: 940px;
+      max-width: 920px;
       background: #FFFFFF;
-      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+      box-shadow: 0 2px 14px rgba(15, 23, 42, 0.06);
       border: 1px solid #CBD5E1;
-      border-radius: 8px;
-      padding: 26px 28px 24px;
+      border-radius: 4px;
+      padding: 28px 34px 26px;
       color: #111827;
-      font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
     }
 
-    /* 1. QUỐC HIỆU / TIÊU ĐỀ ĐƠN VỊ (LETTERHEAD TRẮNG SẠCH, KHÔNG NỀN MÀU MÈ) */
+    /* 1. TIÊU ĐỀ ĐƠN VỊ (LETTERHEAD TRẮNG SẠCH, KẺ ĐÔI CHUẨN HÀNH CHÍNH) */
     .slip-org-banner {
       display: flex;
       align-items: center;
       gap: 16px;
-      padding-bottom: 14px;
-      border-bottom: 2px solid #0B2253;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #1B365D;
       position: relative;
     }
     .slip-org-banner::after {
@@ -83,11 +83,11 @@
       right: 0;
       bottom: -5px;
       height: 1px;
-      background: #CBD5E1;
+      background: #94A3B8;
     }
     .slip-org-logo {
-      width: 80px;
-      height: 80px;
+      width: 76px;
+      height: 76px;
       flex-shrink: 0;
       display: flex;
       align-items: center;
@@ -101,20 +101,20 @@
     .slip-org-info {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 2px;
       min-width: 0;
     }
     .slip-org-fullname {
       font-size: 13.5px;
       font-weight: 800;
       line-height: 1.35;
-      color: #0B2253;
+      color: #1B365D;
       text-transform: uppercase;
       letter-spacing: 0.01em;
     }
     .slip-org-meta-line {
       font-size: 12px;
-      color: #374151;
+      color: #334155;
       line-height: 1.45;
     }
     .slip-org-meta-line strong {
@@ -125,21 +125,21 @@
     /* 2. TIÊU ĐỀ CHÍNH GIỮA PHIẾU LƯƠNG */
     .slip-title-block {
       text-align: center;
-      padding: 16px 0 14px;
+      padding: 16px 0 12px;
     }
     .slip-doc-title {
       font-size: 19px;
       font-weight: 800;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
-      color: #0B2253;
+      color: #1B365D;
       line-height: 1.25;
       margin: 0;
     }
     .slip-period-meta {
       margin-top: 4px;
       font-size: 12.5px;
-      color: #4B5563;
+      color: #475569;
       font-weight: 500;
     }
     .slip-period-meta strong {
@@ -147,7 +147,7 @@
       font-weight: 700;
     }
 
-    /* 3. BẢNG THÔNG TIN NHÂN SỰ (GỌN GÀNG 2×2 CHUẨN CHỨNG TỪ) */
+    /* 3. BẢNG THÔNG TIN NHÂN SỰ (KẺ Ô 2×2 VUÔNG VẮN CHUẨN CHỨNG TỪ) */
     .slip-emp-table {
       width: 100%;
       border-collapse: collapse;
@@ -155,19 +155,19 @@
       font-size: 12.5px;
     }
     .slip-emp-table td {
-      border: 1px solid #D1D5DB;
+      border: 1px solid #94A3B8;
       padding: 7px 11px;
       line-height: 1.4;
     }
     .slip-emp-table td.emp-lbl {
-      width: 16%;
-      background: #F8FAFC;
-      color: #4B5563;
+      width: 17%;
+      background: #F4F6F9;
+      color: #334155;
       font-weight: 600;
       white-space: nowrap;
     }
     .slip-emp-table td.emp-val {
-      width: 34%;
+      width: 33%;
       background: #FFFFFF;
       color: #111827;
       font-weight: 600;
@@ -175,13 +175,13 @@
     .slip-emp-table td.emp-val--name {
       font-size: 14px;
       font-weight: 800;
-      color: #0B2253;
+      color: #1B365D;
     }
 
-    /* 4. BỐ CỤC 2 CỘT: CHI TIẾT LƯƠNG (TRÁI) & THÔNG TIN CHUYỂN KHOẢN QR (PHẢI) */
+    /* 4. BỐ CỤC 2 CỘT TRÊN MÀN HÌNH: CHI TIẾT LƯƠNG (TRÁI) & THÔNG TIN CHUYỂN KHOẢN QR (PHẢI) */
     .slip-main-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.58fr) minmax(260px, 0.92fr);
+      grid-template-columns: minmax(0, 1.56fr) minmax(268px, 0.94fr);
       gap: 16px;
       align-items: start;
     }
@@ -189,41 +189,67 @@
       min-width: 0;
     }
 
-    /* BẢNG KHOẢN MỤC LƯƠNG CHUẨN KẾ TOÁN */
+    /* BẢNG KHOẢN MỤC LƯƠNG CHUẨN KẾ TOÁN NHÂN SỰ (CHIA MỤC I - II - III) */
     .excel-table {
       width: 100%;
       border-collapse: collapse;
       font-family: inherit;
     }
     .excel-table thead th {
-      background: #F8FAFC;
-      color: #0B2253;
+      background: #EEF2F6;
+      color: #1B365D;
       font-size: 11.5px;
-      font-weight: 700;
+      font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      padding: 8px 12px;
-      border: 1px solid #CBD5E1;
+      padding: 9px 12px;
+      border: 1px solid #94A3B8;
+      border-bottom: 2px solid #1B365D;
       text-align: left;
     }
     .excel-table thead th:last-child {
       text-align: right;
     }
     .excel-table tbody td {
-      border: 1px solid #D1D5DB;
-      padding: 7px 12px;
+      border: 1px solid #CBD5E1;
+      padding: 7.5px 12px;
       font-size: 13px;
       line-height: 1.4;
     }
+    .slip-section-row td {
+      background: #F8FAFC !important;
+      color: #1B365D !important;
+      font-size: 11.5px !important;
+      font-weight: 800 !important;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 6px 12px !important;
+      border-top: 1.5px solid #94A3B8 !important;
+      border-bottom: 1px solid #CBD5E1 !important;
+    }
+    .slip-section-row--bonus td,
+    .slip-section-row--summary td {
+      background: #F8FAFC !important;
+      color: #1B365D !important;
+      border-top-color: #94A3B8 !important;
+    }
+    .slip-row-hint {
+      display: block;
+      font-size: 11px;
+      font-weight: 400;
+      color: #64748B;
+      margin-top: 1px;
+      line-height: 1.3;
+    }
     .excel-col-label {
-      width: 48%;
+      width: 64%;
       background: #FFFFFF;
-      color: #374151;
+      color: #1E293B;
       font-weight: 500;
       vertical-align: middle;
     }
     .excel-col-val {
-      width: 52%;
+      width: 36%;
       background: #FFFFFF;
       color: #111827;
       text-align: right;
@@ -237,16 +263,18 @@
       padding: 0;
     }
 
-    /* CỘT PHẢI: KHUNG THÔNG TIN CHUYỂN KHOẢN & MÃ QR (SẠCH SẼ, KHÔNG MÀU MÈ) */
+    /* CỘT PHẢI: KHUNG THÔNG TIN CHUYỂN KHOẢN & MÃ QR (VUÔNG VẮN CHUẨN CHỨNG TỪ) */
     .slip-qr-col {
-      border: 1px solid #CBD5E1;
+      border: 1px solid #94A3B8;
+      border-radius: 3px;
+      overflow: hidden;
       background: #FFFFFF;
       display: flex;
       flex-direction: column;
     }
     .slip-qr-head {
-      background: #F8FAFC;
-      border-bottom: 1px solid #CBD5E1;
+      background: #EEF2F6;
+      border-bottom: 1px solid #94A3B8;
       padding: 8px 12px;
       display: flex;
       align-items: center;
@@ -255,15 +283,18 @@
     }
     .slip-qr-title {
       font-size: 11.5px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
+      font-weight: 800;
+      letter-spacing: 0.03em;
       text-transform: uppercase;
-      color: #0B2253;
+      color: #1B365D;
       display: flex;
       align-items: center;
       gap: 6px;
     }
-    .slip-qr-title svg { width: 14px; height: 14px; color: #0B2253; }
+    .slip-qr-title svg { width: 14px; height: 14px; color: #1B365D; }
+    @media screen and (max-width: 680px) {
+      .excel-payslip-wrapper { padding: 16px 14px 18px; }
+    }
     .slip-qr-body {
       padding: 12px;
       display: flex;
@@ -554,20 +585,20 @@
     .row-net-salary .excel-col-label {
       font-weight: 800;
       font-size: 13.5px;
-      color: #0B2253;
-      background: #F1F5F9;
-      border-top: 2px solid #0B2253;
-      border-bottom: 2px solid #0B2253;
+      color: #1B365D;
+      background: #EEF2F6;
+      border-top: 2px solid #1B365D;
+      border-bottom: 3px double #1B365D;
       text-transform: uppercase;
       letter-spacing: 0.03em;
     }
     .row-net-salary .excel-col-val {
       font-weight: 800;
-      font-size: 16.5px;
-      color: #0B2253;
-      background: #F1F5F9;
-      border-top: 2px solid #0B2253;
-      border-bottom: 2px solid #0B2253;
+      font-size: 17px;
+      color: #1B365D;
+      background: #EEF2F6;
+      border-top: 2px solid #1B365D;
+      border-bottom: 3px double #1B365D;
     }
 
     .row-review .excel-col-label {
@@ -680,8 +711,14 @@
       max-width: 145px;
       object-fit: contain;
     }
+    .director-stamp-img {
+      max-height: 84px;
+      max-width: 185px;
+      width: auto;
+      object-fit: contain;
+    }
     .sign-blank-space {
-      min-height: 54px;
+      min-height: 84px;
       margin: 2px 0 4px;
     }
     .sign-name {
@@ -703,9 +740,9 @@
       color: #6B7280;
     }
 
-    @media (max-width: 820px) {
+    @media screen and (max-width: 820px) {
       .top-toolbar { padding: 12px; gap: 8px; }
-      .excel-payslip-wrapper { padding: 14px 12px; border-radius: 12px; }
+      .excel-payslip-wrapper { padding: 14px 12px; border-radius: 6px; }
       .slip-org-banner { flex-direction: column; text-align: center; gap: 8px; }
       .slip-emp-table, .slip-emp-table tbody, .slip-emp-table tr, .slip-emp-table td { display: block; width: 100% !important; }
       .slip-emp-table td.emp-lbl { border-bottom: none; padding-bottom: 2px; }
@@ -715,45 +752,304 @@
     }
 
     @media print {
-      @page { size: A4 portrait; margin: 10mm 12mm; }
-      body { background: #ffffff !important; padding: 0; }
-      .app-sidebar, .app-header, .mobile-nav, .sidebar-backdrop, .top-toolbar, .no-print { display: none !important; }
-      .app-main { margin: 0 !important; padding: 0 !important; }
-      .app-content { padding: 0 !important; max-width: 100% !important; }
-      .slip-view-wrapper { padding: 0; display: block !important; }
+      @page { size: A4 portrait; margin: 12mm 14mm; }
+      html, body {
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #111827 !important;
+        display: block !important;
+        overflow: visible !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .app-sidebar, .app-header, .mobile-nav, .sidebar-backdrop, .top-toolbar, .no-print, .toast-container, .modal-overlay {
+        display: none !important;
+      }
+      tr.print-hide-zero,
+      .print-hide-zero {
+        display: none !important;
+      }
+      .app-main, .app-content, .slip-view-wrapper {
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-height: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      /* Đảm bảo luôn có lề trang giấy A4 đẹp kể cả khi trình duyệt để "Lề: Tối thiểu" */
       .excel-payslip-wrapper {
+        box-sizing: border-box !important;
         box-shadow: none !important;
         border: none !important;
         border-radius: 0 !important;
         width: 100% !important;
         max-width: 100% !important;
+        padding: 8mm 12mm !important;
+        margin: 0 auto !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        page-break-after: auto !important;
+      }
+
+      /* 1. QUỐC HIỆU / ĐƠN VỊ: CĂN NGANG GỌN GÀNG */
+      .slip-org-banner {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        text-align: left !important;
+        gap: 12px !important;
+        padding-bottom: 8px !important;
+        border-bottom: 1.5px solid #1B365D !important;
+      }
+      .slip-org-banner::after { bottom: -4px !important; background: #CBD5E1 !important; }
+      .slip-org-logo { width: 54px !important; height: 54px !important; flex-shrink: 0 !important; }
+      .slip-org-fullname { font-size: 11px !important; color: #1B365D !important; line-height: 1.3 !important; }
+      .slip-org-meta-line { font-size: 9.5px !important; color: #475569 !important; line-height: 1.35 !important; }
+
+      /* 2. TIÊU ĐỀ PHIẾU LƯƠNG */
+      .slip-title-block { padding: 11px 0 9px !important; text-align: center !important; }
+      .slip-doc-title { font-size: 15px !important; color: #1B365D !important; letter-spacing: 0.04em !important; }
+      .slip-period-meta { font-size: 10px !important; color: #475569 !important; margin-top: 2px !important; }
+
+      /* 3. BẢNG THÔNG TIN NHÂN SỰ 2×2 GỌN, THẲNG HÀNG */
+      .slip-emp-table {
+        display: table !important;
+        width: 100% !important;
+        border-collapse: collapse !important;
+        margin-bottom: 10px !important;
+        font-size: 10px !important;
+      }
+      .slip-emp-table tbody { display: table-row-group !important; }
+      .slip-emp-table tr { display: table-row !important; }
+      .slip-emp-table td {
+        display: table-cell !important;
+        border: 0.75px solid #94A3B8 !important;
+        padding: 4.5px 8px !important;
+        vertical-align: middle !important;
+        line-height: 1.3 !important;
+      }
+      .slip-emp-table td.emp-lbl {
+        width: 16% !important;
+        background: #F4F6F9 !important;
+        color: #334155 !important;
+        font-weight: 600 !important;
+      }
+      .slip-emp-table td.emp-val {
+        width: 34% !important;
+        background: #FFFFFF !important;
+        color: #111827 !important;
+      }
+      .slip-emp-table td.emp-val--name { font-size: 11px !important; color: #1B365D !important; font-weight: 800 !important; }
+
+      /* 4. BẢNG CHI TIẾT LƯƠNG: HÀNG MẢNH 1 DÒNG, TỶ LỆ CỘT 68% / 32% CÂN ĐỐI */
+      .slip-main-grid { display: block !important; }
+      .slip-table-col { width: 100% !important; margin-bottom: 10px !important; }
+      .excel-table {
+        width: 100% !important;
+        table-layout: fixed !important;
+        border-collapse: collapse !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+      .excel-table thead th {
+        background: #EEF2F6 !important;
+        color: #1B365D !important;
+        padding: 5.5px 9px !important;
+        font-size: 9.5px !important;
+        border: 0.75px solid #94A3B8 !important;
+        border-bottom: 1.5px solid #1B365D !important;
+      }
+      .excel-table thead th:first-child,
+      .excel-table tbody td.excel-col-label {
+        width: 66% !important;
+      }
+      .excel-table thead th:last-child,
+      .excel-table tbody td.excel-col-val {
+        width: 34% !important;
+      }
+      .excel-table tbody td {
+        padding: 4.5px 9px !important;
+        font-size: 10px !important;
+        line-height: 1.3 !important;
+        border: 0.6px solid #CBD5E1 !important;
+      }
+      /* Ẩn dòng giải thích phụ dài dòng khi in để mỗi hàng chỉ đúng 1 dòng gọn gàng */
+      .slip-row-hint { display: none !important; }
+
+      /* Tiêu đề phân mục I / II / III gọn nhẹ */
+      .slip-section-row td {
+        width: auto !important;
+        background: #F8FAFC !important;
+        color: #1B365D !important;
+        padding: 4px 9px !important;
+        font-size: 9.5px !important;
+        font-weight: 800 !important;
+        border-top: 1px solid #94A3B8 !important;
+        border-bottom: 0.75px solid #CBD5E1 !important;
+      }
+
+      /* Làm gọn hàng Chế độ lương (bỏ khung pill vàng/xanh kiểu web khi in) */
+      #row-probation-official,
+      #row-probation-official td {
+        background: #FFFFFF !important;
+        color: #334155 !important;
+        font-size: 9.5px !important;
+        padding: 4px 9px !important;
+      }
+      #row-probation-official i { display: none !important; }
+      #disp-probation-box { color: #334155 !important; line-height: 1.35 !important; font-size: 9.5px !important; }
+      #disp-probation-box span {
+        background: transparent !important;
+        border: none !important;
         padding: 0 !important;
-        margin: 0 !important;
-        page-break-inside: avoid;
-        break-inside: avoid;
+        color: #1E293B !important;
+        font-weight: 600 !important;
+        border-radius: 0 !important;
+        display: inline !important;
       }
-      .slip-org-logo { width: 68px !important; height: 68px !important; }
-      .slip-org-fullname { font-size: 12px !important; }
-      .slip-doc-title { font-size: 16.5px !important; }
-      .slip-title-block { padding: 10px 0 10px !important; }
-      .slip-emp-table { margin-bottom: 10px !important; font-size: 11.5px !important; }
-      .slip-emp-table td { padding: 5px 8px !important; }
-      .slip-main-grid { grid-template-columns: 1.58fr 0.92fr !important; gap: 12px !important; }
-      .excel-table thead th, .excel-table tbody td { padding: 4.5px 8px !important; font-size: 11.5px !important; }
-      .excel-table thead th, .slip-emp-table td.emp-lbl, .row-total-income td, .row-net-salary td, .slip-qr-head {
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
+      #disp-probation-box > div { margin: 0 !important; gap: 4px !important; justify-content: flex-end !important; }
+
+      .row-total-income td { background: #F8FAFC !important; font-weight: 700 !important; padding: 5px 9px !important; }
+      .row-total-income .excel-col-val { font-size: 10.5px !important; }
+      .row-net-salary td {
+        background: #EEF2F6 !important;
+        color: #1B365D !important;
+        padding: 6px 9px !important;
+        border-top: 1.25px solid #1B365D !important;
+        border-bottom: 2.5px double #1B365D !important;
       }
-      .slip-qr-body { padding: 8px !important; gap: 6px !important; }
-      .slip-qr-frame { min-height: 155px !important; padding: 6px !important; }
-      .slip-qr-img { width: 145px !important; height: 145px !important; }
-      .slip-qr-img--uploaded { max-width: 165px !important; max-height: 185px !important; }
-      .print-review-display { display: block !important; font-size: 11.5px !important; }
+      .row-net-salary .excel-col-label { font-size: 10.5px !important; }
+      .row-net-salary .excel-col-val { font-size: 13px !important; font-weight: 800 !important; }
+
+      .excel-table thead th, .slip-emp-table td.emp-lbl, .slip-section-row td, .row-total-income td, .row-net-salary td, .slip-qr-col, .slip-qr-head {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      /* 5. KHUNG THÔNG TIN CHUYỂN KHOẢN GỌN ĐẸP: TRÁI LÀ HÀNG TK, PHẢI LÀ MÃ QR VUÔNG 96PX */
+      .slip-qr-col {
+        width: 100% !important;
+        background: #FFFFFF !important;
+        border: 0.75px solid #94A3B8 !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+      .slip-qr-head {
+        background: #EEF2F6 !important;
+        border-bottom: 0.75px solid #CBD5E1 !important;
+        padding: 4.5px 9px !important;
+      }
+      .slip-qr-title { font-size: 9.5px !important; color: #1B365D !important; }
+      .slip-qr-title svg { display: none !important; }
+      .slip-qr-body {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 14px !important;
+        padding: 7px 10px !important;
+      }
+      .slip-bank-details {
+        order: 1 !important;
+        flex: 1 1 auto !important;
+        border-top: none !important;
+        padding-top: 0 !important;
+        gap: 3px !important;
+        font-size: 10px !important;
+      }
+      .slip-bank-row {
+        display: flex !important;
+        justify-content: flex-start !important;
+        align-items: baseline !important;
+        gap: 8px !important;
+      }
+      .slip-bank-row__lbl {
+        width: 96px !important;
+        flex-shrink: 0 !important;
+        font-size: 9.5px !important;
+        color: #475569 !important;
+      }
+      .slip-bank-row__val, .slip-bank-stk {
+        text-align: left !important;
+        font-size: 10px !important;
+        font-weight: 700 !important;
+        color: #111827 !important;
+      }
+      .slip-bank-row__val--net { font-size: 11px !important; color: #1B365D !important; font-weight: 800 !important; }
+      .slip-qr-frame {
+        order: 2 !important;
+        flex: 0 0 auto !important;
+        min-height: 0 !important;
+        padding: 3px !important;
+        border: 0.75px solid #CBD5E1 !important;
+        border-radius: 0 !important;
+        background: #FFFFFF !important;
+        gap: 0 !important;
+      }
+      .slip-qr-brand-row, .slip-qr-caption { display: none !important; }
+      .slip-qr-img, .slip-qr-img--uploaded {
+        width: 96px !important;
+        height: 96px !important;
+        max-width: 96px !important;
+        max-height: 96px !important;
+        object-fit: contain !important;
+        display: block !important;
+      }
+
+      .print-review-display { display: block !important; font-size: 10px !important; }
       .review-textarea { display: none !important; }
-      .slip-cell-input, .slip-mini-input, .slip-custom-name-input { border: none !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; font-size: 11.5px !important; }
+      .slip-cell-input, .slip-mini-input, .slip-custom-name-input {
+        border: none !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        font-size: 10px !important;
+        height: auto !important;
+        color: #111827 !important;
+      }
       .print-only-inline { display: inline !important; }
-      .slip-footer-box { margin-top: 12px !important; padding-top: 8px !important; page-break-inside: avoid; break-inside: avoid; }
-      .slip-signatures { grid-template-columns: repeat(3, 1fr) !important; gap: 10px !important; }
+
+      /* 6. CHÂN PHIẾU — 3 CỘT CHỮ KÝ GỌN ĐẸP */
+      .slip-footer-box {
+        margin-top: 12px !important;
+        padding-top: 4px !important;
+        border-top: none !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+      .slip-sign-date { font-size: 9.5px !important; margin-bottom: 8px !important; color: #334155 !important; }
+      .slip-signatures {
+        display: grid !important;
+        grid-template-columns: repeat(3, 1fr) !important;
+        gap: 10px !important;
+      }
+      .sign-col h4 { font-size: 9.5px !important; color: #1B365D !important; }
+      .sign-sub { font-size: 8.5px !important; margin-bottom: 2px !important; color: #475569 !important; }
+      .sign-img-wrapper { min-height: 60px !important; margin: 1px 0 !important; }
+      .sign-blank-space { min-height: 60px !important; margin: 1px 0 !important; }
+      .signature-img { max-height: 40px !important; max-width: 115px !important; }
+      .director-stamp-img { max-height: 64px !important; max-width: 148px !important; }
+      .sign-name { font-size: 10px !important; color: #111827 !important; }
+      .slip-org-foot-note {
+        margin-top: 10px !important;
+        padding-top: 5px !important;
+        border-top: 0.6px solid #CBD5E1 !important;
+        display: flex !important;
+        flex-direction: row !important;
+        justify-content: space-between !important;
+        text-align: left !important;
+        font-size: 8.5px !important;
+        color: #64748B !important;
+      }
     }
   </style>
 </head>
@@ -849,7 +1145,7 @@
           <i data-lucide="file-spreadsheet"></i>
           <span class="hide-mobile">Xuất Excel</span>
         </button>
-        <button type="button" class="btn btn-hk-outline btn-sm" onclick="window.print()" title="In ra giấy A4">
+        <button type="button" class="btn btn-hk-outline btn-sm" onclick="printPayslipClean()" title="In ra giấy A4 gọn 1 trang (tự ẩn khoản 0đ)">
           <i data-lucide="printer"></i>
           <span class="hide-mobile">In Phiếu</span>
         </button>
@@ -988,10 +1284,17 @@
                   </tr>
                 </thead>
                 <tbody>
+              <!-- NHÓM I: LƯƠNG CHÍNH & CÁCH TÍNH -->
+              <tr class="slip-section-row">
+                <td colspan="2">I. Lương chính &amp; cách tính trong tháng</td>
+              </tr>
 
               <!-- 4. LƯƠNG CƠ BẢN -->
-              <tr>
-                <td class="excel-col-label">Lương cơ bản</td>
+              <tr id="row-base-salary">
+                <td class="excel-col-label">
+                  Lương cơ bản
+                  <span class="slip-row-hint">Mức lương tháng theo thỏa thuận</span>
+                </td>
                 <td class="excel-col-val">
                   <input type="text" class="slip-cell-input" id="inp-base-salary" value="0" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();">
                 </td>
@@ -1010,23 +1313,42 @@
               </tr>
               <!-- 4c. NGÀY CÔNG CHUẨN -->
               <tr id="row-std-days">
-                <td class="excel-col-label">Ngày công chuẩn</td>
+                <td class="excel-col-label">
+                  Ngày công chuẩn
+                  <span class="slip-row-hint">Số ngày làm việc quy định của tháng</span>
+                </td>
                 <td class="excel-col-val">
                   <input type="number" step="0.5" class="slip-cell-input" id="inp-std-days" value="26" onfocus="this.select()" oninput="onSlipStdDaysInput();">
                 </td>
               </tr>
               <!-- 5. LƯƠNG THEO NGÀY (CÔNG THỨC) -->
-              <tr>
-                <td class="excel-col-label">Lương theo ngày</td>
+              <tr id="row-daily-rate">
+                <td class="excel-col-label">
+                  Lương theo ngày
+                  <span class="slip-row-hint">Tự tính: Lương cơ bản ÷ Ngày chuẩn</span>
+                </td>
                 <td class="excel-col-val">
                   <span id="disp-daily-rate" style="font-weight: 600; color: #334155;">0 đ</span>
                 </td>
               </tr>
               <!-- 6. SỐ NGÀY (NGÀY CÔNG THỰC TẾ X) -->
-              <tr>
-                <td class="excel-col-label">Số ngày</td>
+              <tr id="row-days-x">
+                <td class="excel-col-label">
+                  Số ngày đi làm
+                  <span class="slip-row-hint">Ngày công thực tế chấm trong tháng (X)</span>
+                </td>
                 <td class="excel-col-val">
                   <input type="number" step="0.5" class="slip-cell-input" id="inp-days-x" value="26" onfocus="this.select()" oninput="calcSlipLive();">
+                </td>
+              </tr>
+              <!-- 6a. THÀNH TIỀN LƯƠNG NGÀY CÔNG (TỰ TÍNH MINH BẠCH CHO NGƯỜI ĐỌC) -->
+              <tr id="row-salary-by-days" style="background: #F8FBFA;">
+                <td class="excel-col-label" style="background: #F8FBFA;">
+                  Thành tiền lương ngày công
+                  <span class="slip-row-hint">Tự tính: Lương theo ngày × Số ngày đi làm</span>
+                </td>
+                <td class="excel-col-val" style="background: #F8FBFA;">
+                  <span id="disp-salary-by-days" style="font-weight: 700; color: #0B4239;">0 đ</span>
                 </td>
               </tr>
               <!-- 6b. GIỜ / NGÀY DẠY THẾ x2 (CHỈ THÁNG 11 CHO CÔ LINH) -->
@@ -1046,7 +1368,7 @@
                 </td>
               </tr>
               <!-- 7. SỐ CA -->
-              <tr>
+              <tr id="row-slots">
                 <td class="excel-col-label" id="lbl-slip-slots">Số ca</td>
                 <td class="excel-col-val">
                   <input type="number" step="any" class="slip-cell-input" id="inp-slots" value="0" onfocus="this.select()" oninput="onSlipSlotsInput();">
@@ -1219,16 +1541,23 @@
                 </td>
               </tr>
               <!-- 8. SỐ TIỀN (TIỀN CA / TĂNG CA / LƯƠNG GIỜ) -->
-              <tr>
+              <tr id="row-slot-money">
                 <td class="excel-col-label" id="lbl-slip-slot-money">Số tiền</td>
                 <td class="excel-col-val">
                   <input type="text" class="slip-cell-input" id="inp-slot-money" value="0 đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();">
                 </td>
               </tr>
+              <!-- NHÓM II: PHỤ CẤP & CÁC KHOẢN CỘNG THÊM -->
+              <tr class="slip-section-row slip-section-row--bonus">
+                <td colspan="2">II. Phụ cấp &amp; các khoản cộng thêm</td>
+              </tr>
               <!-- 8b. TIỀN BÁN TRÚ -->
               <tr id="row-boarding" style="display: none;">
                 <td class="excel-col-label">
-                  <div>Bán trú</div>
+                  <div>
+                    <span>Bán trú</span>
+                    <span id="disp-boarding-detail-print" class="print-only-inline" style="font-size: 10.5px; color: #475569; font-weight: 500; margin-left: 4px;"></span>
+                  </div>
                   <div id="slip-boarding-detail-edit" class="no-print" style="display: none; margin-top: 5px; font-size: 10.5px; color: #065F46; flex-direction: column; gap: 4px;">
                     <div id="slip-boarding-base-row" style="display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; white-space: nowrap;">
                       <span title="Lương chuẩn bán trú cả tháng">Lương BT:</span>
@@ -1244,7 +1573,6 @@
                       <input type="number" step="1000" min="0" id="inp-boarding-rate" value="0" placeholder="đ/ngày" oninput="onSlipBoardingRateDirectInput()" class="slip-mini-input" style="width: 68px; border-color: #6EE7B7; color: #065F46; padding: 2px 3px;" title="Đơn giá 1 ngày bán trú (tự động chia từ Lương BT ÷ Ngày chuẩn, hoặc gõ tay)">
                     </div>
                   </div>
-                  <div id="disp-boarding-detail-print" class="print-only-inline" style="font-size: 11px; color: #065F46; font-weight: normal;"></div>
                 </td>
                 <td class="excel-col-val">
                   <input type="text" class="slip-cell-input" id="inp-boarding" value="0 đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();" style="color: #065F46; font-weight: 700;">
@@ -1295,14 +1623,20 @@
               </tr>
               <!-- 10. TIỀN CƠM -->
               <tr id="row-lunch">
-                <td class="excel-col-label">Cơm</td>
+                <td class="excel-col-label">
+                  Phụ cấp cơm
+                  <span class="slip-row-hint">Hỗ trợ tiền ăn trưa theo ngày làm việc</span>
+                </td>
                 <td class="excel-col-val">
                   <input type="text" class="slip-cell-input" id="inp-lunch" value="0 đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();">
                 </td>
               </tr>
               <!-- 11. THƯỞNG ĐI LẠI -->
               <tr id="row-travel">
-                <td class="excel-col-label">Thưởng đi lại</td>
+                <td class="excel-col-label">
+                  Hỗ trợ đi lại
+                  <span class="slip-row-hint">Phụ cấp xăng xe / di chuyển</span>
+                </td>
                 <td class="excel-col-val">
                   <input type="text" class="slip-cell-input" id="inp-travel" value="0 đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();">
                 </td>
@@ -1338,9 +1672,16 @@
                 </td>
               </tr>
 
+              <!-- NHÓM III: TỔNG KẾT & SỐ TIỀN THỰC NHẬN -->
+              <tr class="slip-section-row slip-section-row--summary">
+                <td colspan="2">III. Tổng kết thanh toán</td>
+              </tr>
               <!-- 12. TỔNG THU (IN ĐẬM TỰ ĐỘNG) -->
               <tr class="row-total-income" id="row-total-income">
-                <td class="excel-col-label">TỔNG THU</td>
+                <td class="excel-col-label">
+                  TỔNG THU NHẬP
+                  <span class="slip-row-hint">Tổng lương chính và các khoản cộng thêm</span>
+                </td>
                 <td class="excel-col-val">
                   <span id="disp-total-income">0 đ</span>
                 </td>
@@ -1348,15 +1689,21 @@
 
               <!-- 13. KHẤU TRỪ -->
               <tr id="row-deductions">
-                <td class="excel-col-label">Khấu trừ</td>
+                <td class="excel-col-label">
+                  Khấu trừ
+                  <span class="slip-row-hint">Tạm ứng, phạt hoặc trừ nghỉ (nếu có)</span>
+                </td>
                 <td class="excel-col-val">
-                  <input type="text" class="slip-cell-input" id="inp-deductions" value="0 đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();" style="color: #BE123C;">
+                  <input type="text" class="slip-cell-input" id="inp-deductions" value="0 đ" onfocus="onSlipNumberFocus(this)" onblur="onSlipNumberBlur(this)" oninput="onSlipNumberInput(this); calcSlipLive();" style="color: #9F1239;">
                 </td>
               </tr>
 
-              <!-- 14. THỰC LĨNH (IN ĐẬM TO, VIỀN XANH LÁ CHUẨN EXCEL) -->
+              <!-- 14. THỰC LĨNH (IN ĐẬM TO, KẺ ĐÔI CHUẨN KẾ TOÁN) -->
               <tr class="row-net-salary" id="row-net-salary">
-                <td class="excel-col-label">THỰC LĨNH</td>
+                <td class="excel-col-label">
+                  THỰC LĨNH
+                  <span class="slip-row-hint" style="color:#475569; font-weight:500; text-transform:none; letter-spacing:0;">Số tiền thực nhận sau khi trừ khấu trừ</span>
+                </td>
                 <td class="excel-col-val">
                   <span id="disp-net-salary">0 đ</span>
                 </td>
@@ -1516,7 +1863,9 @@
               <div class="sign-col">
                 <h4>Giám Đốc Trung Tâm</h4>
                 <div class="sign-sub">(Ký, đóng dấu, ghi rõ họ tên)</div>
-                <div class="sign-blank-space"></div>
+                <div class="sign-img-wrapper" id="director-sign-img-wrapper" style="min-height: 84px;">
+                  <img src="../assets/director-stamp-signature.png" alt="Con dấu và chữ ký Giám đốc Nguyễn Thị Kiều" class="director-stamp-img" id="img-director-stamp-signature">
+                </div>
                 <div class="sign-name">Nguyễn Thị Kiều</div>
               </div>
             </div>
@@ -1578,7 +1927,10 @@
   <!-- Thư viện xuất Excel chuẩn -->
   <script src="../js/libs/exceljs.min.js"></script>
   <script src="../js/libs/FileSaver.min.js"></script>
-  <script src="../js/payslip-snapshot.js?v=20270115"></script>
+  <script src="../js/libs/qrcode.min.js"></script>
+  <script src="../js/libs/jsQR.min.js"></script>
+  <script src="../js/vietqr-decoder.js?v=20270123"></script>
+  <script src="../js/payslip-snapshot.js?v=20270125"></script>
 
   <script>
     utils.initIcons();
@@ -1640,14 +1992,16 @@
       document.getElementById('btn-export-slip-excel').addEventListener('click', exportExcelSingleSlip);
 
       document.getElementById('chk-show-signature')?.addEventListener('change', (e) => {
+        const vis = e.target.checked ? 'visible' : 'hidden';
         const imgWrap = document.getElementById('sign-img-wrapper');
-        if (imgWrap) {
-          imgWrap.style.visibility = e.target.checked ? 'visible' : 'hidden';
-        }
+        const dirWrap = document.getElementById('director-sign-img-wrapper');
+        if (imgWrap) imgWrap.style.visibility = vis;
+        if (dirWrap) dirWrap.style.visibility = vis;
       });
 
       document.getElementById('inp-director-review')?.addEventListener('input', (e) => {
         updateReviewPrintText(e.target.value);
+        if (typeof syncPrintZeroVisibility === 'function') syncPrintZeroVisibility();
       });
 
       document.getElementById('btn-logout')?.addEventListener('click', () => auth.logout());
@@ -1730,6 +2084,7 @@
     }
 
     let _pendingQrFile = null;
+    let _pendingQrCropPromise = null;
     let _removeExistingQr = false;
 
     function getActiveEmployeeBankInfo() {
@@ -1741,11 +2096,60 @@
       return { emp, bankName, bankAccount, bankOwner, bankQrImage };
     }
 
-    function resolveQrImageUrl(relPath) {
+    function resolveQrImageUrl(relPath, empId = currentEmpId) {
       if (!relPath) return '';
-      if (/^https?:\/\//i.test(relPath) || relPath.startsWith('/')) return relPath;
-      const appBase = typeof window.__APP_BASE__ === 'string' ? window.__APP_BASE__ : '';
+      if (/^https?:\/\//i.test(relPath) || relPath.startsWith('data:')) return relPath;
+      if (empId) {
+        const fileKey = String(relPath).split('/').pop() || 'qr';
+        return `${API_BASE}/employees.php?action=get_bank_qr&id=${encodeURIComponent(empId)}&v=${encodeURIComponent(fileKey)}`;
+      }
+      const appBase = (typeof window.__APP_BASE__ === 'string' && window.__APP_BASE__)
+        ? window.__APP_BASE__
+        : (typeof APP_BASE === 'string' ? APP_BASE : '');
       return `${appBase}/frontend/${relPath.replace(/^(\.\.\/)+/, '').replace(/^\/+/, '')}`;
+    }
+
+    function buildAutoVietQrSrc(bankName, bankAccount, bankOwner, transferNote, netSalary) {
+      // Ưu tiên sinh mã VietQR chuẩn EMVCo ngay trên trình duyệt (offline, sắc nét, không lỗi CORS khi chụp Zalo / in A4)
+      if (window.VietQrDecoder && typeof window.VietQrDecoder.renderVietQrDataUrl === 'function') {
+        const localDataUrl = window.VietQrDecoder.renderVietQrDataUrl(bankName, bankAccount, netSalary, transferNote, 360);
+        if (localDataUrl) return localDataUrl;
+      }
+      const cleanOwner = stripVietnameseAccents(bankOwner).toUpperCase();
+      const params = new URLSearchParams();
+      if (netSalary > 0) params.set('amount', String(Math.round(netSalary)));
+      params.set('addInfo', transferNote);
+      if (cleanOwner) params.set('accountName', cleanOwner);
+      return `https://img.vietqr.io/image/${encodeURIComponent(bankName)}-${encodeURIComponent(bankAccount)}-qr_only.png?${params.toString()}`;
+    }
+
+    function onUploadedQrLoadError(imgEl, bankName, bankAccount, bankOwner, transferNote, netSalary) {
+      const qrBox = document.getElementById('qr-image-box');
+      if (!qrBox) return;
+      if (bankName && bankAccount) {
+        const qrUrl = buildAutoVietQrSrc(bankName, bankAccount, bankOwner, transferNote, netSalary);
+        qrBox.innerHTML = `
+          <div class="slip-qr-brand-row">
+            <span>VIETQR TỰ ĐỘNG</span>
+            <span style="color:#CBD5E1;">•</span>
+            <span>${escapeHtml(bankName)}</span>
+          </div>
+          <img src="${qrUrl}" alt="Mã QR chuyển khoản ${escapeHtml(bankName)}" class="slip-qr-img">
+          <div class="slip-qr-caption">Ảnh QR cũ không tồn tại trên máy chủ — đang tạm hiển thị VietQR tự động.</div>
+        `;
+      } else {
+        qrBox.innerHTML = `
+          <div class="slip-qr-empty">
+            <i data-lucide="image-off"></i>
+            <div class="slip-qr-empty-title">Không tìm thấy file ảnh QR trên máy chủ</div>
+            <div class="slip-qr-empty-desc">Vui lòng tải lại ảnh mã QR ngân hàng — hệ thống sẽ <strong>tự nhận diện ngân hàng &amp; số tài khoản</strong> ngay!</div>
+            <button type="button" class="btn btn-hk btn-sm no-print" onclick="toggleQrBankEditor(true)" style="margin-top: 6px;">
+              <i data-lucide="upload"></i> Tải lại ảnh QR
+            </button>
+          </div>
+        `;
+        utils.initIcons();
+      }
     }
 
     let _qrRefreshTimer = null;
@@ -1799,18 +2203,32 @@
             ${bankName ? `<span style="color:#CBD5E1;">•</span><span>${escapeHtml(bankName)}</span>` : ''}
           </div>
           <a href="${escapeHtml(imgUrl)}" target="_blank" rel="noopener" title="Bấm để phóng to ảnh QR">
-            <img src="${escapeHtml(imgUrl)}" alt="Ảnh mã QR ngân hàng ${escapeHtml(emp?.full_name || '')}" class="slip-qr-img slip-qr-img--uploaded">
+            <img src="${escapeHtml(imgUrl)}" alt="Ảnh mã QR ngân hàng ${escapeHtml(emp?.full_name || '')}" class="slip-qr-img slip-qr-img--uploaded"
+                 id="uploaded-slip-qr-img">
           </a>
           <div class="slip-qr-caption">Quét mã QR chính chủ của giáo viên để chuyển khoản nhanh &amp; chính xác</div>
         `;
+        const upImg = document.getElementById('uploaded-slip-qr-img');
+        if (upImg) {
+          upImg.addEventListener('error', () => {
+            onUploadedQrLoadError(upImg, bankName, bankAccount, bankOwner, transferNote, netSalary);
+          }, { once: true });
+          // Tự động cắt gọn khung vuông QR ngay khi ảnh chụp màn hình tải xong (cho to, sắc nét khi xem & in A4)
+          upImg.addEventListener('load', async () => {
+            if (upImg.dataset.autoCropped === '1') return;
+            const ratio = upImg.naturalWidth / Math.max(1, upImg.naturalHeight);
+            if ((ratio < 0.84 || ratio > 1.19) && window.VietQrDecoder && typeof window.VietQrDecoder.autoCropQrDataUrlFromImg === 'function') {
+              const croppedUrl = await window.VietQrDecoder.autoCropQrDataUrlFromImg(upImg, 480);
+              if (croppedUrl) {
+                upImg.dataset.autoCropped = '1';
+                upImg.src = croppedUrl;
+              }
+            }
+          });
+        }
       } else if (bankName && bankAccount) {
-        // Ưu tiên 2: Chưa có ảnh tải lên -> tự sinh mã VietQR theo STK & số tiền Thực lĩnh
-        const cleanOwner = stripVietnameseAccents(bankOwner).toUpperCase();
-        const params = new URLSearchParams();
-        if (netSalary > 0) params.set('amount', String(Math.round(netSalary)));
-        params.set('addInfo', transferNote);
-        if (cleanOwner) params.set('accountName', cleanOwner);
-        const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bankName)}-${encodeURIComponent(bankAccount)}-qr_only.png?${params.toString()}`;
+        // Ưu tiên 2: Chưa có ảnh tải lên -> tự sinh mã VietQR chuẩn EMVCo (cả in A4 & ảnh Zalo đều hiện ngay)
+        const qrUrl = buildAutoVietQrSrc(bankName, bankAccount, bankOwner, transferNote, netSalary);
 
         qrBox.innerHTML = `
           <div class="slip-qr-brand-row">
@@ -1818,9 +2236,9 @@
             <span style="color:#CBD5E1;">•</span>
             <span>${escapeHtml(bankName)}</span>
           </div>
-          <img src="${qrUrl}" alt="Mã QR chuyển khoản ${escapeHtml(bankLabel)}" class="slip-qr-img" loading="lazy"
-               onerror="this.style.display='none'; this.nextElementSibling.textContent='Không tải được VietQR online — bạn có thể tải trực tiếp ảnh QR ngân hàng lên.';">
-          <div class="slip-qr-caption">Quét bằng app ngân hàng (hoặc bấm <strong>Ảnh QR / TK</strong> để tải ảnh QR gốc)</div>
+          <img src="${qrUrl}" alt="Mã QR chuyển khoản ${escapeHtml(bankLabel)}" class="slip-qr-img"
+               onerror="this.style.display='none'; this.nextElementSibling.textContent='Không tải được VietQR — bạn có thể tải trực tiếp ảnh QR ngân hàng lên.';">
+          <div class="slip-qr-caption">Quét bằng app ngân hàng (hoặc bấm <strong>Sửa nhanh</strong> để tải ảnh QR gốc)</div>
         `;
       } else {
         qrBox.innerHTML = `
@@ -1862,6 +2280,19 @@
           preview.style.display = 'block';
         };
         reader.readAsDataURL(file);
+      }
+      // Tự động cắt gọn mã QR thành khung vuông sắc nét + đọc Ngân hàng & Số tài khoản
+      if (window.VietQrDecoder) {
+        _pendingQrCropPromise = window.VietQrDecoder.autoFillFromFile(file, {
+          bankEl: document.getElementById('qr-inp-bank'),
+          accountEl: document.getElementById('qr-inp-account'),
+          ownerEl: document.getElementById('qr-inp-owner'),
+          statusEl: statusTxt,
+          previewEl: preview,
+          onCroppedFile: (croppedFile) => {
+            _pendingQrFile = croppedFile;
+          }
+        }).catch(() => null);
       }
     }
 
@@ -1963,7 +2394,11 @@
 
         let finalQrPath = _removeExistingQr ? '' : (res.data?.bank_qr_image || '');
 
-        // 2. Nếu có chọn hoặc dán ảnh QR mới -> tải ảnh lên server
+        // 2. Nếu có chọn hoặc dán ảnh QR mới -> chờ cắt gọn hoàn tất rồi tải ảnh lên server
+        if (_pendingQrCropPromise) {
+          try { await _pendingQrCropPromise; } catch (_) {}
+          _pendingQrCropPromise = null;
+        }
         if (_pendingQrFile) {
           const fd = new FormData();
           fd.append('qr_image', _pendingQrFile, _pendingQrFile.name || 'qr_bank.png');
@@ -2115,17 +2550,41 @@
       );
     }
 
-    function updateSlipSlotLabels(isDual) {
+    function updateSlipSlotLabels(isDual, isFixed = true) {
       const lblSlots = document.getElementById('lbl-slip-slots');
       const lblRate = document.getElementById('lbl-slip-slot-rate');
       const lblMoney = document.getElementById('lbl-slip-slot-money');
       if (lblSlots) {
-        lblSlots.innerHTML = isDual
-          ? '<div>Số ca giờ (90p)</div><div style="font-size:10.5px; color:#4338CA; font-weight:normal;">17:30 – 19:00 • 90p/ca</div>'
-          : 'Số ca';
+        if (isDual) {
+          lblSlots.innerHTML = 'Số ca dạy thêm (90p)<span class="slip-row-hint">17:30 – 19:00 · 90 phút/ca</span>';
+        } else if (isFixed) {
+          lblSlots.innerHTML = 'Số ca tăng ca<span class="slip-row-hint">Số ca tối / làm thêm ngoài giờ</span>';
+        } else {
+          lblSlots.innerHTML = 'Tổng số ca dạy<span class="slip-row-hint">Tổng số ca đã chấm công trong tháng</span>';
+        }
       }
-      if (lblRate) lblRate.textContent = isDual ? 'Đơn giá 1 ca giờ' : 'Đơn giá 1 ca';
-      if (lblMoney) lblMoney.textContent = isDual ? 'Tiền lương giờ' : 'Số tiền';
+      if (lblRate) {
+        lblRate.innerHTML = isDual
+          ? 'Đơn giá 1 ca dạy<span class="slip-row-hint">Mức thù lao cho mỗi ca 90 phút</span>'
+          : (isFixed
+              ? 'Đơn giá 1 ca tăng ca<span class="slip-row-hint">Mức tiền cho mỗi ca làm thêm</span>'
+              : 'Đơn giá 1 ca dạy<span class="slip-row-hint">Mức tiền cho mỗi ca dạy</span>');
+      }
+      if (lblMoney) {
+        lblMoney.innerHTML = isDual
+          ? 'Thành tiền dạy theo giờ<span class="slip-row-hint">Số ca × Đơn giá 1 ca</span>'
+          : (isFixed
+              ? 'Tiền tăng ca<span class="slip-row-hint">Số ca tăng ca × Đơn giá</span>'
+              : 'Thành tiền lương theo ca<span class="slip-row-hint">Tổng số ca × Đơn giá</span>');
+      }
+    }
+
+    function applyFixedRowsVisibility(isFixed) {
+      const show = isFixed ? '' : 'none';
+      ['row-base-salary', 'row-std-days', 'row-daily-rate', 'row-days-x', 'row-salary-by-days'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = show;
+      });
     }
 
     // Xác định Ngày công chuẩn của đúng tháng/năm đang xem (ưu tiên số đã lưu trong monthly_payroll của tháng đó, nếu chưa có thì tự tính theo lịch tháng)
@@ -2359,7 +2818,8 @@
 
       const isFixed = (emp ? emp.salary_type : d.salary_type) === 'FIXED';
       const isDual = isDualFixedHourly(emp, d);
-      updateSlipSlotLabels(isDual);
+      updateSlipSlotLabels(isDual, isFixed);
+      applyFixedRowsVisibility(isFixed);
       document.getElementById('inp-base-salary').value = formatMoney(baseSalary);
       const rowStdDays = document.getElementById('row-std-days');
       const inpStdDays = document.getElementById('inp-std-days');
@@ -2671,15 +3131,16 @@
             btEditWrap.style.display = (!isFixed && !(hasHourlyProbSplit && currentSplitPart === 'all')) ? 'flex' : 'none';
           }
           if (btPrintWrap) {
-            const bDaysStr = boardDays.toFixed(1).replace(/\.0$/, '');
-            const bStdStr = (Math.round(boardStdDays * 10) / 10).toString();
-            if (!isFixed && boardDays > 0 && boardBaseSalary > 0 && boardStdDays > 0) {
-              btPrintWrap.textContent = `(${bDaysStr}/${bStdStr} ngày × ${formatMoney(boardBaseSalary)} đ)`;
-            } else if (!isFixed && boardDays > 0 && boardRate > 0) {
-              btPrintWrap.textContent = `(${bDaysStr} buổi × ${formatMoney(boardRate)} đ)`;
-            } else {
-              btPrintWrap.textContent = '';
-            }
+            const formula = buildBoardingFormulaText({
+              days: boardDays,
+              rate: boardRate,
+              baseSalary: boardBaseSalary,
+              stdDays: boardStdDays,
+              pay: boardPay,
+              slipData: d,
+              isSplitAll: Boolean(hasHourlyProbSplit && currentSplitPart === 'all')
+            });
+            btPrintWrap.textContent = formula ? `(${formula})` : '';
           }
         } else {
           rowBoarding.style.display = 'none';
@@ -3129,7 +3590,8 @@
 
       const isFixed = emp.salary_type === 'FIXED';
       const isDual = isDualFixedHourly(emp, null);
-      updateSlipSlotLabels(isDual);
+      updateSlipSlotLabels(isDual, isFixed);
+      applyFixedRowsVisibility(isFixed);
       const isCoNgoc = emp.id == 11 || (emp.employee_code === 'GV010' && (emp.full_name || '').includes('Ngọc')) || (emp.full_name || '').toLowerCase().includes('mỹ ngọc');
 
       const rowStdDays = document.getElementById('row-std-days');
@@ -3362,17 +3824,207 @@
         else customAdd += ci.amount;
       });
 
+      // Hiển thị thành tiền lương ngày công minh bạch cho người đọc
+      const dispSalDays = document.getElementById('disp-salary-by-days');
+      if (dispSalDays) dispSalDays.textContent = formatMoney(salaryByDays) + ' đ';
+
       // TỔNG THU (bao gồm thành phần cộng thêm & Tiền áo hoàn trả tháng 11 nếu có)
       const totalIncome = salaryByDays + subPay + slotMoney + boardPay + att + eff + lunch + travel + bonus + uniformFee + customAdd;
+      const totalDeductAll = deduct + customDeduct;
       document.getElementById('disp-total-income').textContent = formatMoney(totalIncome) + ' đ';
 
       // THỰC LĨNH
-      const netSalary = Math.max(0, totalIncome - deduct - customDeduct);
+      const netSalary = Math.max(0, totalIncome - totalDeductAll);
       document.getElementById('disp-net-salary').textContent = formatMoney(netSalary) + ' đ';
       const qrNetEl = document.getElementById('qr-disp-net-salary');
       if (qrNetEl) qrNetEl.textContent = formatMoney(netSalary) + ' đ';
+
+      // Đồng bộ dải tóm tắt nhanh đầu phiếu
+      const heroInc = document.getElementById('hero-total-income');
+      const heroDed = document.getElementById('hero-deductions');
+      const heroNet = document.getElementById('hero-net-salary');
+      if (heroInc) heroInc.textContent = formatMoney(totalIncome) + ' đ';
+      if (heroDed) heroDed.textContent = totalDeductAll > 0 ? ('-' + formatMoney(totalDeductAll) + ' đ') : '0 đ';
+      if (heroNet) heroNet.textContent = formatMoney(netSalary) + ' đ';
+
+      // Tự động đánh dấu ẩn các khoản 0đ & nhận xét trống khi in A4 / xuất ảnh Zalo
+      syncPrintZeroVisibility();
       scheduleQrRefresh();
     }
+
+    /**
+     * Đánh dấu .print-hide-zero cho các dòng có giá trị 0đ, nhận xét trống và tiêu đề mục rỗng
+     * (chỉ ẩn khi In A4 & chụp ảnh Zalo — trên màn hình vẫn hiện đầy đủ để quản lý chỉnh sửa)
+     */
+    function syncPrintZeroVisibility() {
+      const setHide = (el, hide) => { if (el) el.classList.toggle('print-hide-zero', Boolean(hide)); };
+
+      const slots = parseFloat(document.getElementById('inp-slots')?.value || '0') || 0;
+      const slotMoney = parseMoney(document.getElementById('inp-slot-money')?.value || '0');
+      const noSlots = (slots <= 0 && slotMoney <= 0);
+      setHide(document.getElementById('row-slots'), noSlots);
+      setHide(document.getElementById('row-slot-rate'), noSlots);
+      setHide(document.getElementById('row-slot-money'), noSlots);
+
+      const subDays = parseFloat(document.getElementById('inp-sub-days')?.value || '0') || 0;
+      const subPay = parseMoney(document.getElementById('inp-sub-pay')?.value || '0');
+      setHide(document.getElementById('row-substitute-days'), subDays <= 0 && subPay <= 0);
+      setHide(document.getElementById('row-substitute-pay'), subPay <= 0);
+
+      setHide(document.getElementById('row-boarding'), parseMoney(document.getElementById('inp-boarding')?.value || '0') <= 0);
+      setHide(document.getElementById('row-attendance'), parseMoney(document.getElementById('inp-attendance')?.value || '0') <= 0);
+      setHide(document.getElementById('row-efficiency'), parseMoney(document.getElementById('inp-efficiency')?.value || '0') <= 0);
+      setHide(document.getElementById('row-lunch'), parseMoney(document.getElementById('inp-lunch')?.value || '0') <= 0);
+      setHide(document.getElementById('row-travel'), parseMoney(document.getElementById('inp-travel')?.value || '0') <= 0);
+      setHide(document.getElementById('row-bonus'), parseMoney(document.getElementById('inp-bonus')?.value || '0') <= 0);
+      setHide(document.getElementById('row-uniform'), parseMoney(document.getElementById('inp-uniform-fee')?.value || '0') <= 0);
+
+      // Các dòng thành phần tùy chỉnh = 0đ -> ẩn khi in
+      let customDeductTotal = 0;
+      document.querySelectorAll('#print-area .slip-custom-row').forEach(tr => {
+        const amt = parseMoney(tr.querySelector('.slip-custom-amount-input')?.value || '0');
+        setHide(tr, amt <= 0);
+        if (tr.dataset.type === 'deduct') customDeductTotal += amt;
+      });
+
+      // Khấu trừ = 0đ -> ẩn dòng Khấu trừ & ô Khấu trừ trên dải tóm tắt khi in
+      const deductVal = parseMoney(document.getElementById('inp-deductions')?.value || '0');
+      setHide(document.getElementById('row-deductions'), deductVal <= 0);
+      const heroDedBox = document.querySelector('#slip-hero-summary .slip-hero-box--deduct');
+      setHide(heroDedBox, (deductVal + customDeductTotal) <= 0);
+
+      // Nhận xét trống -> ẩn khi in
+      const reviewText = (document.getElementById('inp-director-review')?.value || '').trim();
+      setHide(document.querySelector('#print-area tr.row-review'), reviewText === '');
+
+      // Nếu chưa có cả STK lẫn ảnh QR -> ẩn khung Thông tin chuyển khoản khi in cho sạch giấy
+      const qrCol = document.querySelector('#print-area .slip-qr-col');
+      const dispAccTxt = (document.getElementById('qr-disp-account')?.textContent || '').trim();
+      const hasQrImgEl = Boolean(document.querySelector('#qr-image-box img'));
+      setHide(qrCol, (!dispAccTxt || dispAccTxt === '--') && !hasQrImgEl);
+      // Nếu có STK nhưng không có ảnh QR -> ẩn khung ảnh QR rỗng
+      setHide(document.getElementById('qr-image-box'), !hasQrImgEl);
+
+      // Tự ẩn tiêu đề mục (.slip-section-row) nếu toàn bộ dòng bên dưới mục đó đều bị ẩn khi in
+      const allRows = Array.from(document.querySelectorAll('#print-area .excel-table > tbody > tr'));
+      for (let i = 0; i < allRows.length; i++) {
+        const tr = allRows[i];
+        if (!tr.classList.contains('slip-section-row')) continue;
+        let hasVisibleChild = false;
+        for (let j = i + 1; j < allRows.length; j++) {
+          const next = allRows[j];
+          if (next.classList.contains('slip-section-row')) break;
+          if (next.classList.contains('no-print')) continue;
+          if (next.style.display === 'none') continue;
+          if (next.classList.contains('print-hide-zero')) continue;
+          hasVisibleChild = true;
+          break;
+        }
+        setHide(tr, !hasVisibleChild);
+      }
+    }
+
+    /** Đảm bảo phiếu lương luôn vừa khít 1 trang A4 khi in (không cắt trang) */
+    function fitPayslipToSingleA4() {
+      syncPrintZeroVisibility();
+      const reviewVal = document.getElementById('inp-director-review')?.value || '';
+      updateReviewPrintText(reviewVal);
+      const area = document.getElementById('print-area');
+      if (!area) return;
+      area.style.zoom = '';
+      // Đo chiều cao thực tế sau khi ẩn 0đ (ước lượng khổ A4 dọc trừ lề: ~980px ở 96dpi)
+      const hiddenTemp = [];
+      area.querySelectorAll('.print-hide-zero, .no-print').forEach(el => {
+        hiddenTemp.push([el, el.style.display]);
+        el.style.display = 'none';
+      });
+      const h = area.scrollHeight;
+      hiddenTemp.forEach(([el, oldDisp]) => { el.style.display = oldDisp; });
+      const maxA4Px = 960;
+      if (h > maxA4Px) {
+        const scale = Math.max(0.76, Math.min(0.98, Math.floor((maxA4Px / h) * 100) / 100));
+        area.style.zoom = String(scale);
+      }
+    }
+
+    function resetPayslipAfterPrint() {
+      const area = document.getElementById('print-area');
+      if (area) area.style.zoom = '';
+    }
+
+    function printPayslipClean() {
+      fitPayslipToSingleA4();
+      window.print();
+    }
+
+    window.addEventListener('beforeprint', fitPayslipToSingleA4);
+    window.addEventListener('afterprint', resetPayslipAfterPrint);
+
+    /** Tạo chuỗi công thức Bán trú chuẩn (dùng chung cho In A4 và Ảnh Zalo) */
+    function buildBoardingFormulaText({ days = 0, rate = 0, baseSalary = 0, stdDays = 0, pay = 0, slipData = null, isSplitAll = false } = {}) {
+      const d = slipData || currentSlipData;
+      // Trường hợp tách 2 giai đoạn Thử việc / Chính thức có đơn giá bán trú khác nhau
+      if (isSplitAll && d) {
+        const pD = Math.round((parseFloat(d.probation_boarding_days || 0) || 0) * 10) / 10;
+        const oD = Math.round((parseFloat(d.official_boarding_days || 0) || 0) * 10) / 10;
+        const pR = Math.round(parseFloat(d.probation_boarding_rate || 0) || 0);
+        const oR = Math.round(parseFloat(d.official_boarding_rate || 0) || 0);
+        if (pD > 0 && oD > 0 && pR > 0 && oR > 0 && pR !== oR) {
+          const pStr = pD.toFixed(1).replace(/\.0$/, '');
+          const oStr = oD.toFixed(1).replace(/\.0$/, '');
+          return `TV: ${pStr} ngày × ${formatMoney(pR)} đ + CT: ${oStr} ngày × ${formatMoney(oR)} đ`;
+        }
+      }
+
+      let bDays = Math.round((parseFloat(days) || 0) * 10) / 10;
+      const bBase = parseFloat(baseSalary) || 0;
+      const bStd = parseFloat(stdDays) || 0;
+      const bPay = Math.round(parseFloat(pay) || 0);
+      let unitRate = (bBase > 0 && bStd > 0) ? Math.round(bBase / bStd) : Math.round(parseFloat(rate) || 0);
+
+      // Dự phòng: nếu phiếu cũ có tiền & đơn giá nhưng chưa ghi số ngày -> tự suy số ngày (bước 0.5)
+      if (bDays <= 0 && bPay > 0 && unitRate > 0) {
+        const exactRate = (bBase > 0 && bStd > 0) ? (bBase / bStd) : unitRate;
+        const inferred = Math.round((bPay / exactRate) * 2) / 2;
+        if (inferred > 0 && Math.abs(Math.round(inferred * exactRate) - bPay) <= 1500) {
+          bDays = inferred;
+        }
+      }
+      // Dự phòng: nếu có số ngày & số tiền nhưng chưa có đơn giá -> suy đơn giá/ngày
+      if (bDays > 0 && unitRate <= 0 && bPay > 0) {
+        unitRate = Math.round(bPay / bDays);
+      }
+
+      if (bDays <= 0) return '';
+      const bDaysStr = bDays.toFixed(1).replace(/\.0$/, '');
+      const bStdStr = (Math.round(bStd * 10) / 10).toString();
+      if (bBase > 0 && bStd > 0) {
+        return `${bDaysStr} ngày × ${formatMoney(unitRate)} đ/ng (${formatMoney(bBase)} ÷ ${bStdStr} ng)`;
+      }
+      if (unitRate > 0) {
+        return `${bDaysStr} ngày × ${formatMoney(unitRate)} đ/ng`;
+      }
+      return `${bDaysStr} ngày`;
+    }
+
+    window.getCurrentSlipData = () => currentSlipData;
+    window.getBoardingDetailText = function () {
+      const bBase = parseFloat(document.getElementById('inp-boarding-base-salary')?.value || '0') || 0;
+      const bStd = parseFloat(document.getElementById('inp-boarding-std-days')?.value || '0') || 0;
+      const bDays = parseFloat(String(document.getElementById('inp-boarding-days')?.value || '0').replace(',', '.')) || 0;
+      const bRate = parseFloat(document.getElementById('inp-boarding-rate')?.value || '0') || 0;
+      const bPay = parseMoney(document.getElementById('inp-boarding')?.value || '0');
+      const isSplitAll = Boolean(currentSlipData && currentSlipData.has_probation_split && currentSlipData.salary_type !== 'FIXED' && currentSplitPart === 'all');
+      return buildBoardingFormulaText({
+        days: bDays || parseFloat(currentSlipData?.total_boarding_days || '0') || 0,
+        rate: bRate || parseFloat(currentSlipData?.effective_boarding_rate || currentSlipData?.boarding_rate || '0') || 0,
+        baseSalary: bBase || parseFloat(currentSlipData?.boarding_base_salary || '0') || 0,
+        stdDays: bStd || parseFloat(currentSlipData?.boarding_std_days || '0') || 0,
+        pay: bPay,
+        slipData: currentSlipData,
+        isSplitAll
+      });
+    };
 
     // Cập nhật tức thì tiền Bán trú trên phiếu lương khi sửa Lương chuẩn BT / Ngày chuẩn / Số ngày
     function onSlipBoardingDetailInput() {
@@ -3395,15 +4047,14 @@
       }
       const btPrintWrap = document.getElementById('disp-boarding-detail-print');
       if (btPrintWrap) {
-        const bDaysStr = bDays.toFixed(1).replace(/\.0$/, '');
-        const bStdStr = (Math.round(bStd * 10) / 10).toString();
-        if (bDays > 0 && bBase > 0 && bStd > 0) {
-          btPrintWrap.textContent = `(${bDaysStr}/${bStdStr} ngày × ${formatMoney(bBase)} đ)`;
-        } else if (bDays > 0 && bRate > 0) {
-          btPrintWrap.textContent = `(${bDaysStr} buổi × ${formatMoney(bRate)} đ)`;
-        } else {
-          btPrintWrap.textContent = '';
-        }
+        const formula = buildBoardingFormulaText({
+          days: bDays,
+          rate: bRate,
+          baseSalary: bBase,
+          stdDays: bStd,
+          pay: bPay
+        });
+        btPrintWrap.textContent = formula ? `(${formula})` : '';
       }
       calcSlipLive();
     }

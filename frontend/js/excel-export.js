@@ -62,10 +62,13 @@ const excelExporter = {
       workbook.lastModifiedBy = 'HappyKids Administrator';
       workbook.created = new Date();
 
-      // Tạo Sheet 1: Lương GV Cố Định
+      // Tạo Sheet 1: Tổng Hợp 2 Lương (Cứng + Giờ) phục vụ tính doanh thu & lợi nhuận
+      this.buildCombinedSummarySheet(workbook, fixedList, hourlyList, branchName, month, year);
+
+      // Tạo Sheet 2: Lương GV Cố Định
       this.buildFixedPayrollSheet(workbook, fixedList, branchName, month, year);
 
-      // Tạo Sheet 2: Lương GV Thỉnh Giảng
+      // Tạo Sheet 3: Lương GV Thỉnh Giảng
       this.buildHourlyPayrollSheet(workbook, hourlyList, branchName, month, year);
 
       // Xuất file tải về
@@ -80,6 +83,321 @@ const excelExporter = {
       console.error('Lỗi xuất Excel bảng lương:', err);
       utils.showToast('Lỗi khi xuất file Excel bảng lương', 'error');
     }
+  },
+
+  /**
+   * SHEET 1: TỔNG HỢP 2 LƯƠNG (LƯƠNG CỨNG + LƯƠNG THEO GIỜ) & TÍNH DOANH THU
+   * Toàn bộ dòng tổng cộng, tỷ trọng, đã chi/chờ chi và chênh lệch doanh thu đều dùng công thức Excel thật.
+   */
+  buildCombinedSummarySheet(workbook, fixedList, hourlyList, branchName, month, year) {
+    const sheet = workbook.addWorksheet('Tổng Hợp (Cứng + Giờ)', {
+      views: [{ showGridLines: true, state: 'frozen', xSplit: 3, ySplit: 15 }]
+    });
+
+    const isNov = parseInt(month, 10) === 11;
+    const toNum = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
+    const thin = this.getThinBorder();
+    const moneyFmt = '#,##0" ₫"';
+    const pctFmt = '0.0%';
+
+    const normalize = (it, fallbackType) => {
+      const st = String(it.salary_type || fallbackType || 'FIXED').toUpperCase();
+      const isFixed = st === 'FIXED';
+      const isDual = isFixed && (it.has_hourly_work == 1 || toNum(it.total_slots) > 0 || toNum(it.salary_by_slots) > 0);
+      const customItems = this.parseCustomItems(it);
+      let cAdd = 0, cDed = 0;
+      customItems.forEach(ci => { if (ci.type === 'deduct') cDed += ci.amount; else cAdd += ci.amount; });
+
+      const baseOrRate = isFixed ? toNum(it.base_salary) : toNum(it.effective_hourly_rate || it.hourly_rate || it.emp_hourly_rate);
+      const workUnit = isDual
+        ? `${toNum(it.total_days_x)} ng + ${toNum(it.total_slots)} ca`
+        : (isFixed ? `${toNum(it.total_days_x)} ngày` : `${toNum(it.total_slots)} ca`);
+      const salaryDays = Math.round(toNum(it.salary_by_days));
+      const salarySlots = Math.round(toNum(it.salary_by_slots));
+      const otPay = Math.round(toNum(it.ot_pay));
+      const boardPay = Math.round(toNum(it.boarding_pay));
+      const attAllow = Math.round(toNum(it.attendance_allowance));
+      const effBonus = Math.round(toNum(it.efficiency_bonus));
+      const lunchTravel = Math.round(toNum(it.lunch_allowance) + toNum(it.travel_allowance));
+      const otherBonus = Math.round(toNum(it.bonus) + (isNov ? toNum(it.substitute_pay) + toNum(it.uniform_fee) : 0) + cAdd);
+      const deductions = Math.round(toNum(it.deductions) + cDed);
+      const totalIncome = salaryDays + salarySlots + otPay + boardPay + attAllow + effBonus + lunchTravel + otherBonus;
+      const netSalary = Math.max(0, Math.round(toNum(it.net_salary) || (totalIncome - deductions)));
+      const isPaid = String(it.status || '').toUpperCase() === 'PAID';
+      return {
+        code: String(it.employee_code || ''),
+        name: String(it.full_name || ''),
+        typeLabel: isDual ? 'Cứng + Giờ' : (isFixed ? 'Lương cứng' : 'Lương giờ'),
+        position: String(it.position || ''),
+        baseOrRate: Math.round(baseOrRate),
+        workUnit,
+        salaryDays, salarySlots, otPay, boardPay, attAllow, effBonus, lunchTravel, otherBonus,
+        totalIncome, deductions, netSalary,
+        paidLabel: isPaid ? 'Đã chuyển' : 'Chờ chi',
+        note: String(it.director_review || it.note || '').trim(),
+        isFixed
+      };
+    };
+
+    const rows = [
+      ...(fixedList || []).map(it => normalize(it, 'FIXED')),
+      ...(hourlyList || []).map(it => normalize(it, 'HOURLY'))
+    ];
+    const fixedCount = (fixedList || []).length;
+    const hourlyCount = (hourlyList || []).length;
+
+    const cols = [
+      { header: 'STT', width: 6 },
+      { header: 'Mã GV', width: 11 },
+      { header: 'Họ và Tên', width: 26 },
+      { header: 'Hình Thức', width: 13 },
+      { header: 'Chức Vụ', width: 19 },
+      { header: 'Lương CB / Giá Ca', width: 16 },
+      { header: 'Công (X) / Ca', width: 14 },
+      { header: 'Lương Ngày Công', width: 16 },
+      { header: 'Lương Theo Ca', width: 15 },
+      { header: 'Tăng Ca', width: 13 },
+      { header: 'Bán Trú', width: 14 },
+      { header: 'Chuyên Cần', width: 13 },
+      { header: 'Hiệu Quả CV', width: 13 },
+      { header: 'Cơm & Đi Lại', width: 14 },
+      { header: 'Thưởng & PS (+)', width: 14 },
+      { header: 'TỔNG THU', width: 16 },
+      { header: 'Khấu Trừ (-)', width: 13 },
+      { header: 'THỰC LĨNH', width: 17 },
+      { header: 'Trạng Thái', width: 13 },
+      { header: 'Ghi Chú', width: 28 }
+    ];
+    cols.forEach((c, idx) => { sheet.getColumn(idx + 1).width = c.width; });
+    const lastColLetter = 'T';
+
+    // 1. Tiêu đề đơn vị
+    sheet.mergeCells(`A1:${lastColLetter}1`);
+    const t1 = sheet.getCell('A1');
+    t1.value = 'TRUNG TÂM PHÁT TRIỂN KĨ NĂNG SỐNG VÀ GIÁO DỤC NGOÀI GIỜ CHÍNH KHÓA HAPPYKIDSCK';
+    t1.font = { name: 'Arial', size: 13, bold: true, color: { argb: 'FF0B4239' } };
+    t1.alignment = { horizontal: 'center', vertical: 'middle' };
+    sheet.getRow(1).height = 24;
+
+    sheet.mergeCells(`A2:${lastColLetter}2`);
+    const t2 = sheet.getCell('A2');
+    t2.value = `BẢNG TỔNG HỢP QUỸ LƯƠNG THÁNG ${month}/${year} (LƯƠNG CỨNG + LƯƠNG THEO GIỜ) — ${branchName.toUpperCase()}`;
+    t2.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+    t2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF107C41' } };
+    t2.alignment = { horizontal: 'center', vertical: 'middle' };
+    sheet.getRow(2).height = 28;
+
+    sheet.mergeCells(`A3:${lastColLetter}3`);
+    const t3 = sheet.getCell('A3');
+    t3.value = `Địa chỉ: 419 ấp Thái Bình, xã Càng Long, Vĩnh Long  ·  Ngày xuất báo cáo: ${new Date().toLocaleDateString('vi-VN')}`;
+    t3.font = { name: 'Arial', size: 10, italic: true, color: { argb: 'FF475569' } };
+    t3.alignment = { horizontal: 'center', vertical: 'middle' };
+    sheet.getRow(3).height = 18;
+
+    // 2. Khối Tóm Tắt Chi Phí Quỹ Lương & Tính Nhanh Doanh Thu (rows 5..12)
+    const headerRowIdx = 15;
+    const dataStart = 16;
+    const dataEnd = dataStart + Math.max(1, rows.length) - 1;
+    const hasData = rows.length > 0;
+
+    const sumCellRange = (colL) => hasData ? `=SUM(${colL}${dataStart}:${colL}${dataEnd})` : 0;
+
+    // Left box: Tổng hợp quỹ lương (Cols A..F)
+    sheet.mergeCells('A5:F5');
+    const lbHead = sheet.getCell('A5');
+    lbHead.value = 'TÓM TẮT QUỸ LƯƠNG THÁNG (CỨNG + GIỜ)';
+    lbHead.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+    lbHead.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B4239' } };
+    lbHead.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+    sheet.getRow(5).height = 22;
+
+    const leftSummaryRows = [
+      { r: 6, label: '1. Tổng quỹ Lương Cứng (bao gồm Cứng + Giờ)', count: fixedCount, formula: hasData ? `=SUMIF(D${dataStart}:D${dataEnd},"Lương cứng",R${dataStart}:R${dataEnd})+SUMIF(D${dataStart}:D${dataEnd},"Cứng + Giờ",R${dataStart}:R${dataEnd})` : 0, pctFormula: '=IF($C$8>0,C6/$C$8,0)', bg: 'FFFFFFFF' },
+      { r: 7, label: '2. Tổng quỹ Lương Theo Giờ', count: hourlyCount, formula: hasData ? `=SUMIF(D${dataStart}:D${dataEnd},"Lương giờ",R${dataStart}:R${dataEnd})` : 0, pctFormula: '=IF($C$8>0,C7/$C$8,0)', bg: 'FFFFFFFF' },
+      { r: 8, label: 'TỔNG CHI LƯƠNG TOÀN CƠ SỞ (1 + 2)', count: fixedCount + hourlyCount, formula: '=C6+C7', pctFormula: '=IF(C8>0,1,0)', bg: 'FFD1FAE5', bold: true },
+      { r: 9, label: 'Đã chuyển khoản', count: hasData ? `=COUNTIF(S${dataStart}:S${dataEnd},"Đã chuyển")` : 0, formula: hasData ? `=SUMIF(S${dataStart}:S${dataEnd},"Đã chuyển",R${dataStart}:R${dataEnd})` : 0, pctFormula: '=IF($C$8>0,C9/$C$8,0)', bg: 'FFEBF7F0' },
+      { r: 10, label: 'Còn lại chờ chi trả', count: hasData ? `=COUNTIF(S${dataStart}:S${dataEnd},"Chờ chi")` : 0, formula: '=C8-C9', pctFormula: '=IF($C$8>0,C10/$C$8,0)', bg: 'FFFFFBEB' }
+    ];
+    leftSummaryRows.forEach(item => {
+      sheet.mergeCells(`A${item.r}:B${item.r}`);
+      const cLbl = sheet.getCell(`A${item.r}`);
+      cLbl.value = item.label;
+      cLbl.font = { name: 'Arial', size: 10, bold: !!item.bold, color: { argb: item.bold ? 'FF064E3B' : 'FF1E293B' } };
+      cLbl.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: item.bg } };
+      cLbl.alignment = { vertical: 'middle', indent: 1 };
+      cLbl.border = thin;
+      sheet.getCell(`B${item.r}`).border = thin;
+
+      const cAmt = sheet.getCell(`C${item.r}`);
+      cAmt.value = typeof item.formula === 'string' ? { formula: item.formula.slice(1) } : item.formula;
+      cAmt.numFmt = moneyFmt;
+      cAmt.font = { name: 'Arial', size: item.bold ? 11 : 10, bold: !!item.bold, color: { argb: item.bold ? 'FF065F46' : 'FF0F172A' } };
+      cAmt.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: item.bg } };
+      cAmt.alignment = { horizontal: 'right', vertical: 'middle' };
+      cAmt.border = thin;
+
+      const cCnt = sheet.getCell(`D${item.r}`);
+      cCnt.value = typeof item.count === 'string' ? { formula: item.count.slice(1) } : item.count;
+      cCnt.numFmt = '0" GV"';
+      cCnt.font = { name: 'Arial', size: 10, bold: !!item.bold, color: { argb: 'FF475569' } };
+      cCnt.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: item.bg } };
+      cCnt.alignment = { horizontal: 'center', vertical: 'middle' };
+      cCnt.border = thin;
+
+      sheet.mergeCells(`E${item.r}:F${item.r}`);
+      const cPct = sheet.getCell(`E${item.r}`);
+      cPct.value = { formula: item.pctFormula.slice(1) };
+      cPct.numFmt = pctFmt;
+      cPct.font = { name: 'Arial', size: 10, bold: !!item.bold, color: { argb: 'FF334155' } };
+      cPct.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: item.bg } };
+      cPct.alignment = { horizontal: 'center', vertical: 'middle' };
+      cPct.border = thin;
+      sheet.getCell(`F${item.r}`).border = thin;
+      sheet.getRow(item.r).height = item.bold ? 24 : 20;
+    });
+
+    // Right box: Bảng tính nhanh doanh thu sau trừ lương (Cols H..M)
+    sheet.mergeCells('H5:M5');
+    const rbHead = sheet.getCell('H5');
+    rbHead.value = 'TÍNH NHANH DOANH THU / LỢI NHUẬN THÁNG';
+    rbHead.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+    rbHead.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4ED8' } };
+    rbHead.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+
+    const revRows = [
+      { r: 6, label: 'Tổng doanh thu tháng (nhập vào ô vàng)', val: 0, bg: 'FFFEF9C3', note: 'Nhập tay' },
+      { r: 7, label: 'Trừ: Tổng chi lương (Cứng + Giờ)', formula: 'C8', bg: 'FFFFFFFF', note: 'Tự động' },
+      { r: 8, label: 'CÒN LẠI SAU TRỪ LƯƠNG', formula: 'J6-J7', bg: 'FFDBEAFE', bold: true, note: 'Tự động' },
+      { r: 9, label: 'Tỷ lệ chi lương / Doanh thu', formula: 'IF(J6>0,J7/J6,0)', pct: true, bg: 'FFFFFFFF', note: 'Tự động' }
+    ];
+    revRows.forEach(item => {
+      sheet.mergeCells(`H${item.r}:I${item.r}`);
+      const cL = sheet.getCell(`H${item.r}`);
+      cL.value = item.label;
+      cL.font = { name: 'Arial', size: 10, bold: !!item.bold, color: { argb: item.bold ? 'FF1E3A8A' : 'FF1E293B' } };
+      cL.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: item.bold ? item.bg : 'FFFFFFFF' } };
+      cL.alignment = { vertical: 'middle', indent: 1 };
+      cL.border = thin;
+      sheet.getCell(`I${item.r}`).border = thin;
+
+      sheet.mergeCells(`J${item.r}:L${item.r}`);
+      const cV = sheet.getCell(`J${item.r}`);
+      cV.value = item.formula ? { formula: item.formula } : item.val;
+      cV.numFmt = item.pct ? pctFmt : moneyFmt;
+      cV.font = { name: 'Arial', size: item.bold ? 11 : 10, bold: !!item.bold || item.r === 6, color: { argb: item.bold ? 'FF1E3A8A' : 'FF0F172A' } };
+      cV.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: item.bg } };
+      cV.alignment = { horizontal: 'right', vertical: 'middle' };
+      cV.border = thin;
+      sheet.getCell(`K${item.r}`).border = thin;
+      sheet.getCell(`L${item.r}`).border = thin;
+
+      const cN = sheet.getCell(`M${item.r}`);
+      cN.value = item.note;
+      cN.font = { name: 'Arial', size: 9, italic: true, color: { argb: 'FF64748B' } };
+      cN.alignment = { horizontal: 'center', vertical: 'middle' };
+      cN.border = thin;
+    });
+
+    sheet.mergeCells(`A13:${lastColLetter}13`);
+    const subBanner = sheet.getCell('A13');
+    subBanner.value = `CHI TIẾT BẢNG LƯƠNG NGANG TOÀN BỘ GIÁO VIÊN (${rows.length} NHÂN SỰ — LƯƠNG CỨNG & LƯƠNG THEO GIỜ)`;
+    subBanner.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FF0B4239' } };
+    subBanner.alignment = { horizontal: 'left', vertical: 'bottom' };
+    sheet.getRow(13).height = 22;
+
+    // 3. Header bảng ngang
+    const hRow = sheet.getRow(headerRowIdx);
+    hRow.height = 28;
+    cols.forEach((c, idx) => {
+      const cell = hRow.getCell(idx + 1);
+      cell.value = c.header;
+      const isNet = idx === 17;
+      const isDed = idx === 16;
+      cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isNet ? 'FF0E6B38' : (isDed ? 'FF9F1239' : 'FF1B4D3E') } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      cell.border = thin;
+    });
+
+    // 4. Dòng dữ liệu từng giáo viên
+    rows.forEach((r, idx) => {
+      const er = sheet.getRow(dataStart + idx);
+      er.height = 21;
+      const vals = [
+        idx + 1, r.code, r.name, r.typeLabel, r.position,
+        r.baseOrRate, r.workUnit,
+        r.salaryDays, r.salarySlots, r.otPay, r.boardPay, r.attAllow, r.effBonus, r.lunchTravel, r.otherBonus,
+        { formula: `SUM(H${dataStart + idx}:O${dataStart + idx})` },
+        r.deductions,
+        { formula: `P${dataStart + idx}-Q${dataStart + idx}` },
+        r.paidLabel, r.note
+      ];
+      const bg = idx % 2 === 1 ? 'FFF8FBFA' : 'FFFFFFFF';
+      vals.forEach((v, cIdx) => {
+        const cell = er.getCell(cIdx + 1);
+        cell.value = v;
+        cell.border = thin;
+        cell.font = {
+          name: 'Arial',
+          size: 10,
+          bold: cIdx === 2 || cIdx === 15 || cIdx === 17,
+          color: { argb: cIdx === 17 ? 'FF065F46' : (cIdx === 16 && r.deductions > 0 ? 'FFBE123C' : 'FF0F172A') }
+        };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: cIdx === 17 ? 'FFEBF7F0' : (cIdx === 15 ? 'FFF0FDF4' : bg) }
+        };
+        if (cIdx === 0 || cIdx === 1 || cIdx === 3 || cIdx === 6 || cIdx === 18) {
+          cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        } else if (cIdx >= 5 && cIdx <= 17) {
+          cell.alignment = { horizontal: 'right', vertical: 'middle' };
+          cell.numFmt = '#,##0';
+        } else {
+          cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: cIdx === 19 };
+        }
+      });
+    });
+
+    // 5. Dòng TỔNG CỘNG (∑) với công thức SUM thật
+    const totRowIdx = hasData ? dataEnd + 1 : dataStart + 1;
+    const totRow = sheet.getRow(totRowIdx);
+    totRow.height = 24;
+    totRow.getCell(1).value = '∑';
+    totRow.getCell(2).value = 'TỔNG';
+    totRow.getCell(3).value = `CỘNG TOÀN BỘ (${rows.length} GV)`;
+    const sumCols = [
+      { idx: 8, l: 'H' }, { idx: 9, l: 'I' }, { idx: 10, l: 'J' }, { idx: 11, l: 'K' },
+      { idx: 12, l: 'L' }, { idx: 13, l: 'M' }, { idx: 14, l: 'N' }, { idx: 15, l: 'O' },
+      { idx: 16, l: 'P' }, { idx: 17, l: 'Q' }, { idx: 18, l: 'R' }
+    ];
+    for (let cIdx = 1; cIdx <= cols.length; cIdx++) {
+      const cell = totRow.getCell(cIdx);
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
+      cell.font = { name: 'Arial', size: 10.5, bold: true, color: { argb: cIdx === 17 ? 'FF9F1239' : 'FF064E3B' } };
+      cell.border = {
+        top: { style: 'medium', color: { argb: 'FF0E6B38' } },
+        bottom: { style: 'double', color: { argb: 'FF0E6B38' } },
+        left: thin.left, right: thin.right
+      };
+      cell.alignment = { horizontal: cIdx <= 3 ? 'center' : 'right', vertical: 'middle' };
+    }
+    sumCols.forEach(sc => {
+      const cell = totRow.getCell(sc.idx);
+      cell.value = hasData ? { formula: `SUM(${sc.l}${dataStart}:${sc.l}${dataEnd})` } : 0;
+      cell.numFmt = '#,##0';
+    });
+
+    // Thiết lập in ngang A4 Landscape
+    sheet.pageSetup = {
+      orientation: 'landscape',
+      paperSize: 9,
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }
+    };
+    return sheet;
   },
 
   // Helper parse danh sách thành phần lương tùy chỉnh (VD: Phát sinh...)

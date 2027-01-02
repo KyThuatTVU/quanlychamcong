@@ -101,7 +101,7 @@ switch ($method) {
             $baseDir = Env::storagePath('hr_docs');
             $safeName = basename((string)$doc['file']);
             $fullPath = $baseDir . DIRECTORY_SEPARATOR . $safeName;
-            if (!is_file($fullPath) || !is_readable($fullPath)) {
+            if (!is_file($fullPath)) {
                 http_response_code(404);
                 exit('Document file missing');
             }
@@ -116,6 +116,72 @@ switch ($method) {
             header('Cache-Control: private, no-store, max-age=0');
             header('X-Content-Type-Options: nosniff');
             header("Content-Security-Policy: default-src 'none'; sandbox");
+            readfile($fullPath);
+            exit;
+        } elseif ($action === 'get_bank_qr') {
+            $empId = (int)($_GET['id'] ?? 0);
+            if ($empId <= 0) {
+                http_response_code(400);
+                exit('Missing employee id');
+            }
+            $emp = $empModel->getById($empId);
+            if (!$emp) {
+                http_response_code(404);
+                exit('Employee not found');
+            }
+            AuthHelper::assertBranchAccess($user, (int)($emp['branch_id'] ?? 0));
+
+            $qrRel = trim((string)($emp['bank_qr_image'] ?? ''));
+            if ($qrRel === '') {
+                http_response_code(404);
+                exit('QR not found');
+            }
+            // Nếu ảnh QR lưu trực tiếp dạng Data URI trong CSDL -> giải mã và trả ảnh ngay
+            if (preg_match('#^data:(image/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=\r\n]+)$#i', $qrRel, $dm)) {
+                $rawBytes = base64_decode($dm[2], true);
+                if ($rawBytes !== false && $rawBytes !== '') {
+                    header_remove('Content-Type');
+                    header('Content-Type: ' . strtolower($dm[1]));
+                    header('Content-Length: ' . (string)strlen($rawBytes));
+                    header('Cache-Control: private, max-age=300');
+                    header('X-Content-Type-Options: nosniff');
+                    echo $rawBytes;
+                    exit;
+                }
+            }
+            $safeName = basename($qrRel);
+            if ($safeName === '' || $safeName === '.' || $safeName === '..') {
+                http_response_code(404);
+                exit('Invalid QR file');
+            }
+
+            $candidates = [
+                Env::storagePath('qr_uploads') . DIRECTORY_SEPARATOR . $safeName,
+                dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'frontend' . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'qr_uploads' . DIRECTORY_SEPARATOR . $safeName,
+            ];
+            $fullPath = '';
+            foreach ($candidates as $cand) {
+                if (is_file($cand)) {
+                    $fullPath = $cand;
+                    break;
+                }
+            }
+            if ($fullPath === '') {
+                http_response_code(404);
+                exit('QR file missing');
+            }
+
+            $mime = SecureUploadGuard::detectRealMime($fullPath);
+            if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
+                $mime = 'image/jpeg';
+            }
+
+            header_remove('Content-Type');
+            header('Content-Type: ' . $mime);
+            header('Content-Length: ' . (string)filesize($fullPath));
+            header('Content-Disposition: inline; filename="' . preg_replace('/[^a-zA-Z0-9._-]/', '_', $safeName) . '"');
+            header('Cache-Control: private, max-age=300');
+            header('X-Content-Type-Options: nosniff');
             readfile($fullPath);
             exit;
         } elseif ($action === 'next_code') {
@@ -344,7 +410,7 @@ switch ($method) {
                 'image/webp' => 'webp',
                 'image/gif'  => 'gif',
             ];
-            $uploadDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'frontend' . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'qr_uploads';
+            $uploadDir = Env::storagePath('qr_uploads');
             try {
                 $stored = SecureUploadGuard::processAndStore(
                     (string)($file['tmp_name'] ?? ''),
@@ -361,28 +427,59 @@ switch ($method) {
 
             $filename = $stored['filename'];
             $destPath = $stored['dest_path'];
-            $relPath  = 'assets/qr_uploads/' . $filename;
+            $storedMime = (string)($stored['mime'] ?? 'image/png');
+            $relPath  = 'storage/qr_uploads/' . $filename;
 
-            // Xóa ảnh QR cũ của nhân viên nếu có
-            $oldRel = (string)($existing['bank_qr_image'] ?? '');
-            if ($oldRel !== '' && str_starts_with($oldRel, 'assets/qr_uploads/')) {
-                $oldBase = basename($oldRel);
-                $oldFull = $uploadDir . DIRECTORY_SEPARATOR . $oldBase;
-                if (is_file($oldFull)) {
-                    @unlink($oldFull);
+            // Ưu tiên lưu trực tiếp ảnh QR đã qua kiểm duyệt 5 lớp dạng Data URI vào CSDL (chống mất file / lỗi quyền trên shared hosting)
+            $savedValue = $relPath;
+            $rawBytes = @file_get_contents($destPath);
+            $storedInDb = false;
+            if (is_string($rawBytes) && $rawBytes !== '' && strlen($rawBytes) <= 450000) {
+                $dataUri = 'data:' . $storedMime . ';base64,' . base64_encode($rawBytes);
+                try {
+                    $empModel->updateBankQrImage($empId, $dataUri);
+                    $savedValue = $dataUri;
+                    $storedInDb = true;
+                    // Đã lưu gọn an toàn trong CSDL -> xóa file tạm trên đĩa
+                    @unlink($destPath);
+                } catch (Throwable $dbErr) {
+                    // Fallback: nếu hosting chặn ALTER TABLE giữ nguyên VARCHAR(255) -> lưu đường dẫn file
+                    $storedInDb = false;
                 }
             }
 
-            try {
-                $empModel->updateBankQrImage($empId, $relPath);
-                jsonResponse('success', [
-                    'id'            => $empId,
-                    'bank_qr_image' => $relPath,
-                ], 'Đã tải ảnh mã QR ngân hàng thành công');
-            } catch (Throwable $e) {
-                @unlink($destPath);
-                safeErrorResponse($e, 'Lỗi lưu đường dẫn ảnh mã QR vào CSDL');
+            if (!$storedInDb) {
+                try {
+                    $empModel->updateBankQrImage($empId, $relPath);
+                    $savedValue = $relPath;
+                } catch (Throwable $e) {
+                    @unlink($destPath);
+                    safeErrorResponse($e, 'Lỗi lưu ảnh mã QR vào CSDL');
+                }
             }
+
+            // Dọn ảnh QR cũ dạng file đĩa nếu có (không xóa file mới nếu đang dùng fallback đĩa)
+            $oldRel = trim((string)($existing['bank_qr_image'] ?? ''));
+            if ($oldRel !== '' && !str_starts_with($oldRel, 'data:')) {
+                $oldBase = basename($oldRel);
+                if ($oldBase !== '' && ($storedInDb || $oldBase !== $filename)) {
+                    $oldPaths = [
+                        $uploadDir . DIRECTORY_SEPARATOR . $oldBase,
+                        dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'frontend' . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'qr_uploads' . DIRECTORY_SEPARATOR . $oldBase,
+                    ];
+                    foreach ($oldPaths as $op) {
+                        if (is_file($op)) {
+                            @unlink($op);
+                        }
+                    }
+                }
+            }
+
+            jsonResponse('success', [
+                'id'            => $empId,
+                'bank_qr_image' => $savedValue,
+                'stored_in_db'  => $storedInDb,
+            ], 'Đã lưu ảnh mã QR ngân hàng thành công');
         }
 
         if ($postAction === 'reorder_codes') {
@@ -462,11 +559,16 @@ switch ($method) {
                 $removeQr    = !empty($data['remove_qr_image']);
 
                 if ($removeQr) {
-                    $oldRel = (string)($existing['bank_qr_image'] ?? '');
-                    if ($oldRel !== '' && str_starts_with($oldRel, 'assets/qr_uploads/')) {
-                        $oldFull = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'frontend' . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'qr_uploads' . DIRECTORY_SEPARATOR . basename($oldRel);
-                        if (is_file($oldFull)) {
-                            @unlink($oldFull);
+                    $oldRel = trim((string)($existing['bank_qr_image'] ?? ''));
+                    if ($oldRel !== '') {
+                        $oldBase = basename($oldRel);
+                        foreach ([
+                            Env::storagePath('qr_uploads') . DIRECTORY_SEPARATOR . $oldBase,
+                            dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'frontend' . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'qr_uploads' . DIRECTORY_SEPARATOR . $oldBase,
+                        ] as $oldFull) {
+                            if (is_file($oldFull)) {
+                                @unlink($oldFull);
+                            }
                         }
                     }
                     $empModel->updateBankInfo($id, $bankName, $bankAccount, $bankOwner, null, true);

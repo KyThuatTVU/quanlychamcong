@@ -108,7 +108,16 @@ class Employee {
                 $this->db->exec("ALTER TABLE employees ADD COLUMN bank_owner VARCHAR(120) NULL COMMENT 'Tên chủ tài khoản ngân hàng' AFTER bank_account");
             }
             if (!in_array('bank_qr_image', $cols)) {
-                $this->db->exec("ALTER TABLE employees ADD COLUMN bank_qr_image VARCHAR(255) NULL COMMENT 'Đường dẫn ảnh mã QR ngân hàng của nhân viên' AFTER bank_owner");
+                $this->db->exec("ALTER TABLE employees ADD COLUMN bank_qr_image MEDIUMTEXT NULL COMMENT 'Ảnh mã QR ngân hàng của nhân viên (Data URI hoặc đường dẫn)' AFTER bank_owner");
+            } else {
+                // Tự động nâng cấp từ VARCHAR(255) -> MEDIUMTEXT để lưu trực tiếp ảnh QR đã cắt gọn vào CSDL (không bao giờ lỗi mất file trên shared host)
+                try {
+                    $colInfo = $this->db->query("SHOW COLUMNS FROM employees LIKE 'bank_qr_image'")->fetch(PDO::FETCH_ASSOC);
+                    $colType = strtolower((string)($colInfo['Type'] ?? ''));
+                    if ($colType !== '' && str_contains($colType, 'varchar')) {
+                        $this->db->exec("ALTER TABLE employees MODIFY COLUMN bank_qr_image MEDIUMTEXT NULL COMMENT 'Ảnh mã QR ngân hàng của nhân viên (Data URI hoặc đường dẫn)'");
+                    }
+                } catch (Throwable $e) {}
             }
             if (!in_array('birth_date', $cols)) {
                 $this->db->exec("ALTER TABLE employees ADD COLUMN birth_date DATE NULL COMMENT 'Ngày tháng năm sinh' AFTER full_name");
@@ -820,9 +829,14 @@ class Employee {
 
     public function update(int $id, array $data): bool {
         $oldEmp = $this->getById($id);
-        $targetBranchId = (int)($data['branch_id'] ?? ($oldEmp['branch_id'] ?? 1));
-        $targetCode = strtoupper(trim((string)($data['employee_code'] ?? ($oldEmp['employee_code'] ?? ''))));
-        if ($targetCode !== '') {
+        $oldBranchId = (int)($oldEmp['branch_id'] ?? 1);
+        $oldCode = strtoupper(trim((string)($oldEmp['employee_code'] ?? '')));
+        $targetBranchId = (int)($data['branch_id'] ?? $oldBranchId);
+        $targetCode = strtoupper(trim((string)($data['employee_code'] ?? $oldCode)));
+        // Chỉ chặn trùng mã khi người dùng thực sự ĐỔI mã nhân sự hoặc chuyển chi nhánh
+        // (tránh khóa không cho lưu ảnh QR / hồ sơ đối với dữ liệu cũ đang bị trùng mã chưa sắp xếp lại)
+        $codeOrBranchChanged = ($targetCode !== $oldCode) || ($targetBranchId !== $oldBranchId);
+        if ($targetCode !== '' && $codeOrBranchChanged) {
             $dupStmt = $this->db->prepare("
                 SELECT id, full_name FROM employees
                 WHERE branch_id = :branch_id AND UPPER(employee_code) = UPPER(:code) AND id != :id
@@ -836,6 +850,8 @@ class Employee {
             if ($dup = $dupStmt->fetch()) {
                 throw new Exception("Mã nhân sự \"{$targetCode}\" đã thuộc về hồ sơ \"{$dup['full_name']}\" trong cơ sở này. Vui lòng chọn mã khác.");
             }
+        }
+        if ($targetCode !== '') {
             $data['employee_code'] = $targetCode;
         }
         $autoProbEndDate = $this->resolveAutoProbationEndDate($data);

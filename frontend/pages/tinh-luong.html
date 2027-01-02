@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="icon" type="image/webp" href="../assets/logo-happykids-ck.webp">
   <link rel="stylesheet" href="../css/style.css?v=20270114">
   <style>
@@ -437,6 +438,246 @@
       .payroll-lock-bar__actions { width: 100%; }
       .payroll-lock-bar__actions .btn { flex: 1; justify-content: center; }
     }
+
+    /* ===== THỐNG KÊ TIỀN LƯƠNG THÁNG & BẢNG LƯƠNG NGANG CHUẨN EXCEL ===== */
+    .pstat-stack { display: flex; flex-direction: column; gap: 16px; }
+    .pstat-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .pstat-kpi {
+      background: #FFFFFF; border: 1px solid #E2EAE6; border-radius: 14px; padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 6px; min-width: 0; position: relative; overflow: hidden;
+    }
+    .pstat-kpi::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #0B5E4E; }
+    .pstat-kpi--blue::before { background: #2563EB; }
+    .pstat-kpi--amber::before { background: #D97706; }
+    .pstat-kpi--violet::before { background: #7C3AED; }
+    .pstat-kpi__label { font-size: 12px; font-weight: 600; color: #6B7C76; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .pstat-kpi__val { font-size: 21px; font-weight: 800; color: #0B4239; font-variant-numeric: tabular-nums; line-height: 1.2; word-break: break-word; }
+    .pstat-kpi__sub { font-size: 12px; color: #52635D; font-variant-numeric: tabular-nums; line-height: 1.35; }
+    .pstat-kpi__sub strong { color: #1F2A27; }
+
+    .pstat-chart-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
+    .pstat-chart-card { background: #FFFFFF; border: 1px solid #E2EAE6; border-radius: 14px; padding: 14px 16px; min-width: 0; display: flex; flex-direction: column; }
+    .pstat-chart-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .pstat-chart-card__title { font-size: 14px; font-weight: 700; color: #1F2A27; display: flex; align-items: center; gap: 7px; }
+    .pstat-chart-card__sub { font-size: 12px; color: #6B7C76; margin-top: 2px; }
+    .pstat-chart-box { position: relative; flex: 1; min-height: 250px; width: 100%; }
+    .pstat-chart-box--bar { min-height: 270px; }
+
+    /* Excel Workbook Frame — Tông màu chuẩn kế toán nhân sự (Navy & Slate trung tính, không lòe loẹt) */
+    .xls-card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 6px rgba(15, 23, 42, 0.05); }
+    .xls-ribbon {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      background: #1B365D; color: #FFFFFF; padding: 10px 14px;
+    }
+    .xls-ribbon__title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; letter-spacing: .1px; }
+    .xls-ribbon__badge {
+      background: rgba(255,255,255,0.16); color: #fff; font-size: 11px; font-weight: 600;
+      padding: 2px 8px; border-radius: 4px; white-space: nowrap;
+    }
+    .xls-ribbon__controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .xls-search {
+      height: 32px; border: 1px solid rgba(255,255,255,0.3); border-radius: 5px; padding: 0 10px;
+      font-size: 12.5px; background: #FFFFFF; color: #111827; width: 185px; font-family: inherit;
+    }
+    .xls-select {
+      height: 32px; border: 1px solid rgba(255,255,255,0.3); border-radius: 5px; padding: 0 8px;
+      font-size: 12.5px; background: #FFFFFF; color: #111827; font-family: inherit; font-weight: 600;
+    }
+    .xls-btn {
+      height: 32px; padding: 0 11px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.35);
+      background: rgba(255,255,255,0.12); color: #fff; font-size: 12.5px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-family: inherit; white-space: nowrap;
+    }
+    .xls-btn:hover { background: rgba(255,255,255,0.22); }
+    .xls-btn--solid { background: #FFFFFF; color: #1B365D; border-color: #FFFFFF; font-weight: 700; }
+    .xls-btn--solid:hover { background: #F1F5F9; }
+
+    /* Excel Formula Bar */
+    .xls-formula-bar {
+      display: flex; align-items: center; border-bottom: 1px solid #D0D7DE; background: #F8FAFC;
+      font-size: 12px; min-height: 32px;
+    }
+    .xls-name-box {
+      width: 68px; flex-shrink: 0; text-align: center; font-weight: 700; color: #1F2A27;
+      border-right: 1px solid #D0D7DE; padding: 6px 4px; background: #FFFFFF;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .xls-fx {
+      width: 34px; flex-shrink: 0; text-align: center; font-style: italic; font-weight: 700;
+      color: #64748B; border-right: 1px solid #D0D7DE; padding: 6px 0; font-family: Georgia, serif;
+    }
+    .xls-formula-val {
+      flex: 1; padding: 5px 10px; color: #1E293B; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px;
+    }
+
+    /* Spreadsheet Viewport & Grid */
+    .xls-viewport {
+      width: 100%; overflow: auto; max-height: 68vh; background: #FFFFFF;
+      -webkit-overflow-scrolling: touch;
+    }
+    .xls-table {
+      border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%;
+      font-family: 'Be Vietnam Pro', Arial, sans-serif; font-size: 12.5px; color: #1F2A27;
+    }
+    .xls-table th, .xls-table td {
+      border-right: 1px solid #D0D7DE; border-bottom: 1px solid #D0D7DE;
+      padding: 6px 9px; white-space: nowrap; vertical-align: middle; line-height: 1.3;
+    }
+    /* Column Letters Row (A, B, C...) */
+    .xls-table thead tr.xls-letters th {
+      background: #F1F5F9; color: #475569; font-weight: 700; font-size: 11px; text-align: center;
+      padding: 3px 6px; position: sticky; top: 0; z-index: 6;
+      border-bottom: 1px solid #CBD5E1; font-family: Arial, sans-serif;
+    }
+    /* Group Header Band — trung tính chuẩn bảng kế toán, không cầu vồng */
+    .xls-table thead tr.xls-groups th {
+      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .3px;
+      text-align: center; padding: 5px 8px; position: sticky; top: 22px; z-index: 5;
+      border-bottom: 1px solid #94A3B8;
+    }
+    .xls-grp-info { background: #E8EDF3; color: #1E293B; }
+    .xls-grp-main { background: #F1F5F9; color: #1B365D; }
+    .xls-grp-allow { background: #E8EDF3; color: #1E293B; }
+    .xls-grp-sum { background: #DFE7F0; color: #1B365D; }
+    .xls-grp-pay { background: #F1F5F9; color: #334155; }
+
+    /* Column Titles Row */
+    .xls-table thead tr.xls-cols th {
+      background: #243B53; color: #FFFFFF; font-weight: 700; font-size: 11.5px; text-align: center;
+      padding: 8px 9px; position: sticky; top: 47px; z-index: 5;
+      border-bottom: 2px solid #102A43;
+    }
+    .xls-table thead tr.xls-cols th.xls-col-net { background: #1B365D; }
+    .xls-table thead tr.xls-cols th.xls-col-ded { background: #7F1D1D; }
+
+    /* Frozen Left Columns: Row# (0), Code (1), Name (2) */
+    .xls-table .xls-corner {
+      position: sticky; left: 0; z-index: 9 !important; background: #E2E8F0 !important;
+      width: 40px; min-width: 40px; max-width: 40px; color: #475569 !important;
+    }
+    .xls-table .xls-rownum {
+      position: sticky; left: 0; z-index: 3; background: #F1F5F9; color: #475569;
+      text-align: center; font-weight: 700; font-size: 11px; width: 40px; min-width: 40px; max-width: 40px;
+      border-right: 1px solid #B6C2CC; user-select: none;
+    }
+    .xls-table .xls-sticky-1 { position: sticky; left: 40px; z-index: 3; min-width: 82px; width: 82px; }
+    .xls-table .xls-sticky-2 {
+      position: sticky; left: 122px; z-index: 3; min-width: 190px; max-width: 240px;
+      border-right: 2px solid #94A3B8 !important; box-shadow: 2px 0 4px rgba(15, 23, 42, 0.04);
+    }
+    .xls-table thead .xls-sticky-1, .xls-table thead .xls-sticky-2 { z-index: 8 !important; }
+    .xls-table tbody td.xls-sticky-1, .xls-table tbody td.xls-sticky-2 { background: #FFFFFF; }
+    .xls-table tbody tr:nth-child(even) td.xls-sticky-1,
+    .xls-table tbody tr:nth-child(even) td.xls-sticky-2 { background: #F8FBFA; }
+
+    .xls-table tbody tr:nth-child(even) td { background: #F8FAFC; }
+    .xls-table tbody tr:hover td { background: #EFF6FF !important; }
+    .xls-table tbody td.xls-num { text-align: right; font-variant-numeric: tabular-nums; cursor: cell; }
+    .xls-table tbody td.xls-center { text-align: center; font-variant-numeric: tabular-nums; cursor: cell; }
+    .xls-table tbody td.xls-text { text-align: left; cursor: cell; }
+    .xls-table tbody td.xls-muted { color: #94A3B8; text-align: right; }
+    .xls-table tbody td.xls-code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 700; color: #1B365D; text-align: center; }
+    .xls-table tbody td.xls-name { font-weight: 700; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .xls-table tbody td.xls-net { background: #EEF2F6 !important; color: #1B365D; font-weight: 800; font-size: 13px; }
+    .xls-table tbody tr:hover td.xls-net { background: #E2E8F0 !important; }
+    .xls-table tbody td.xls-ded { color: #9F1239; font-weight: 600; }
+    .xls-table tbody td.xls-add { color: #1E293B; font-weight: 600; }
+    .xls-table tbody td.xls-total-inc { background: #F8FAFC !important; font-weight: 700; color: #111827; }
+    .xls-table tbody td.xls-note { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: #475569; }
+    .xls-table tbody td.xls-cell-active {
+      outline: 2px solid #1B365D; outline-offset: -2px; background: #EFF6FF !important; position: relative; z-index: 2;
+    }
+    .xls-table tbody td.xls-sticky-1.xls-cell-active,
+    .xls-table tbody td.xls-sticky-2.xls-cell-active { z-index: 4; }
+
+    .xls-type-chip {
+      display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 700; white-space: nowrap;
+    }
+    .xls-type-chip--fixed { background: #DCFCE7; color: #166534; }
+    .xls-type-chip--hourly { background: #FEF3C7; color: #92400E; }
+    .xls-type-chip--dual { background: #DBEAFE; color: #1E40AF; }
+    .xls-paid-btn {
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; border: 1px solid #CBD5E1; background: #FFFFFF; color: #475569;
+      cursor: pointer; font-family: inherit; white-space: nowrap;
+    }
+    .xls-paid-btn:hover { border-color: #1B365D; color: #1B365D; }
+    .xls-paid-btn.is-paid { background: #DCFCE7; border-color: #86EFAC; color: #166534; }
+
+    /* Accounting Totals & Average Rows */
+    .xls-table tfoot tr.xls-total-row td {
+      background: #E8EDF3 !important; color: #1B365D; font-weight: 800; font-size: 12.5px;
+      border-top: 2px solid #1B365D; border-bottom: 3px double #1B365D;
+      position: sticky; bottom: 29px; z-index: 4;
+    }
+    .xls-table tfoot tr.xls-avg-row td {
+      background: #F8FAFC !important; color: #475569; font-weight: 600; font-size: 11.5px; font-style: italic;
+      border-bottom: 1px solid #CBD5E1;
+      position: sticky; bottom: 0; z-index: 4;
+    }
+    .xls-table tfoot td.xls-rownum { z-index: 6; background: #DFE7F0 !important; }
+    .xls-table tfoot tr.xls-avg-row td.xls-rownum { background: #E2E8F0 !important; }
+    .xls-table tfoot td.xls-sticky-1, .xls-table tfoot td.xls-sticky-2 { z-index: 6; }
+
+    /* Bottom Excel Sheet Tabs Bar */
+    .xls-sheetbar {
+      display: flex; align-items: center; gap: 4px; background: #E2E8F0; border-top: 1px solid #CBD5E1;
+      padding: 4px 10px 0; overflow-x: auto;
+    }
+    .xls-sheet-tab {
+      border: 1px solid transparent; border-bottom: none; background: transparent; color: #475569;
+      padding: 6px 14px; font-size: 12px; font-weight: 600; border-radius: 4px 4px 0 0;
+      cursor: pointer; font-family: inherit; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .xls-sheet-tab:hover { background: rgba(255,255,255,0.55); color: #0F172A; }
+    .xls-sheet-tab.active {
+      background: #FFFFFF; color: #1B365D; font-weight: 800; border-color: #CBD5E1;
+      box-shadow: inset 0 -3px 0 #1B365D;
+    }
+    .xls-sheetbar__hint { margin-left: auto; font-size: 11px; color: #64748B; padding: 0 8px 4px; white-space: nowrap; }
+
+    /* Responsive adjustments */
+    @media (max-width: 1100px) {
+      .pstat-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .pstat-chart-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .pstat-kpi-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .pstat-kpi { padding: 11px 12px; }
+      .pstat-kpi__val { font-size: 16.5px; }
+      .xls-search { width: 100%; }
+      .xls-ribbon__controls { width: 100%; }
+      .xls-table .xls-sticky-1 { position: static; }
+      .xls-table .xls-sticky-2 { left: 40px; min-width: 138px; max-width: 160px; }
+      .xls-sheetbar__hint { display: none; }
+    }
+
+    /* Landscape A4 Printing for Excel Horizontal Table */
+    @media print {
+      @page { size: A4 landscape; margin: 8mm; }
+      body.printing-xls .app-sidebar,
+      body.printing-xls .app-header,
+      body.printing-xls .card:first-of-type,
+      body.printing-xls .payroll-lock-bar,
+      body.printing-xls .pstat-kpi-grid,
+      body.printing-xls .pstat-chart-grid,
+      body.printing-xls .xls-ribbon__controls,
+      body.printing-xls .xls-formula-bar,
+      body.printing-xls .xls-sheetbar,
+      body.printing-xls .no-print { display: none !important; }
+      body.printing-xls .app-main { margin-left: 0 !important; padding: 0 !important; }
+      body.printing-xls .app-content { padding: 0 !important; max-width: none !important; }
+      body.printing-xls .xls-viewport { max-height: none !important; overflow: visible !important; }
+      body.printing-xls .xls-table { width: 100% !important; min-width: 0 !important; font-size: 9px !important; }
+      body.printing-xls .xls-table th, body.printing-xls .xls-table td { padding: 3px 4px !important; position: static !important; }
+      body.printing-xls .xls-ribbon { background: #1B365D !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body.printing-xls .xls-print-header { display: block !important; }
+    }
+    .xls-print-header { display: none; padding: 10px 14px 4px; text-align: center; }
+    .xls-print-header h3 { margin: 0; font-size: 16px; color: #0B4239; text-transform: uppercase; }
+    .xls-print-header p { margin: 3px 0 6px; font-size: 11px; color: #475569; }
   </style>
 </head>
 <body>
@@ -580,6 +821,9 @@
             <div class="tab-pill-group">
               <button class="tab-pill active" id="tab-fixed">Lương Cứng</button>
               <button class="tab-pill" id="tab-hourly">Lương Theo Giờ</button>
+              <button class="tab-pill" id="tab-stats">
+                <i data-lucide="sheet" style="width:14px;height:14px;vertical-align:-2px;margin-right:4px;"></i>Thống kê &amp; Excel
+              </button>
             </div>
 
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
@@ -624,7 +868,7 @@
       </div>
 
       <!-- BẢNG TỔNG HỢP LƯƠNG (HỖ TRỢ LƯỚI THẺ & BẢNG CHI TIẾT) -->
-      <div class="table-card">
+      <div class="table-card" id="payroll-list-card">
         <div class="card-header" style="gap: 10px; flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             <div class="card-title" id="payroll-card-title">Bảng Lương Tháng 10/2026</div>
@@ -664,6 +908,137 @@
           </div>
         </div>
       </div>
+
+      <!-- TAB 3: THỐNG KÊ TIỀN LƯƠNG THÁNG & BẢNG LƯƠNG NGANG CHUẨN EXCEL -->
+      <section id="payroll-stats-section" class="pstat-stack" style="display: none;">
+        <!-- 4 THẺ KPI THỐNG KÊ -->
+        <div class="pstat-kpi-grid">
+          <div class="pstat-kpi">
+            <div class="pstat-kpi__label">
+              <span>Tổng Quỹ Lương Tháng</span>
+              <i data-lucide="wallet" style="width:15px;height:15px;color:#0B5E4E;"></i>
+            </div>
+            <div class="pstat-kpi__val" id="pstat-total-net">0 ₫</div>
+            <div class="pstat-kpi__sub" id="pstat-total-breakdown">Lương cứng: 0 ₫ · Lương giờ: 0 ₫</div>
+          </div>
+          <div class="pstat-kpi pstat-kpi--blue">
+            <div class="pstat-kpi__label">
+              <span>Tiến Độ Chi Trả</span>
+              <i data-lucide="check-circle-2" style="width:15px;height:15px;color:#2563EB;"></i>
+            </div>
+            <div class="pstat-kpi__val" id="pstat-paid-amt">0 ₫</div>
+            <div class="pstat-kpi__sub" id="pstat-paid-sub">Đã chuyển 0/0 · Còn lại 0 ₫</div>
+          </div>
+          <div class="pstat-kpi pstat-kpi--amber">
+            <div class="pstat-kpi__label">
+              <span>Thực Lĩnh Bình Quân</span>
+              <i data-lucide="trending-up" style="width:15px;height:15px;color:#D97706;"></i>
+            </div>
+            <div class="pstat-kpi__val" id="pstat-avg-net">0 ₫</div>
+            <div class="pstat-kpi__sub" id="pstat-minmax-sub">Cao nhất: 0 ₫ · Thấp nhất: 0 ₫</div>
+          </div>
+          <div class="pstat-kpi pstat-kpi--violet">
+            <div class="pstat-kpi__label">
+              <span>Phụ Cấp · Thưởng · Khấu Trừ</span>
+              <i data-lucide="layers" style="width:15px;height:15px;color:#7C3AED;"></i>
+            </div>
+            <div class="pstat-kpi__val" id="pstat-allow-total">0 ₫</div>
+            <div class="pstat-kpi__sub" id="pstat-deduct-sub">Khấu trừ: 0 ₫ · Tăng ca: 0 ₫</div>
+          </div>
+        </div>
+
+        <!-- 2 BIỂU ĐỒ THỐNG KÊ TIỀN LƯƠNG THÁNG -->
+        <div class="pstat-chart-grid">
+          <div class="pstat-chart-card">
+            <div class="pstat-chart-card__head">
+              <div>
+                <div class="pstat-chart-card__title">
+                  <i data-lucide="bar-chart-horizontal" style="width:16px;height:16px;color:#0B5E4E;"></i>
+                  <span>So Sánh Thực Lĩnh Từng Giáo Viên</span>
+                </div>
+                <div class="pstat-chart-card__sub">Xếp từ cao xuống thấp (phân biệt Lương Cứng &amp; Lương Giờ)</div>
+              </div>
+              <span class="badge badge-brand" id="pstat-emp-badge">0 GV</span>
+            </div>
+            <div class="pstat-chart-box pstat-chart-box--bar" id="pstat-bar-wrap">
+              <canvas id="pstat-teacher-bar-chart"></canvas>
+            </div>
+          </div>
+          <div class="pstat-chart-card">
+            <div class="pstat-chart-card__head">
+              <div>
+                <div class="pstat-chart-card__title">
+                  <i data-lucide="pie-chart" style="width:16px;height:16px;color:#2563EB;"></i>
+                  <span>Cơ Cấu Chi Phí Lương Tháng</span>
+                </div>
+                <div class="pstat-chart-card__sub">Tỷ trọng theo từng nhóm khoản mục thu nhập</div>
+              </div>
+              <span class="badge badge-info" id="pstat-period-badge">T1/2027</span>
+            </div>
+            <div class="pstat-chart-box">
+              <canvas id="pstat-breakdown-chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- BẢNG LƯƠNG NGANG CHUẨN EXCEL -->
+        <div class="xls-card">
+          <div class="xls-print-header">
+            <h3 id="xls-print-title">BẢNG THANH TOÁN TIỀN LƯƠNG THÁNG</h3>
+            <p id="xls-print-sub">Trung tâm Phát triển Kĩ năng sống HappyKidsCK</p>
+          </div>
+          <div class="xls-ribbon">
+            <div class="xls-ribbon__title">
+              <i data-lucide="table" style="width:17px;height:17px;"></i>
+              <span id="xls-sheet-title">Bảng Lương Ngang — Chuẩn Excel</span>
+              <span class="xls-ribbon__badge" id="xls-row-count">0 dòng</span>
+            </div>
+            <div class="xls-ribbon__controls">
+              <input type="text" class="xls-search" id="xls-search" placeholder="Tìm mã GV hoặc tên...">
+              <select class="xls-select" id="xls-paid-filter" aria-label="Lọc trạng thái chuyển khoản">
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="PAID">✓ Đã chuyển khoản</option>
+                <option value="UNPAID">○ Chờ chi trả</option>
+              </select>
+              <button type="button" class="xls-btn" id="btn-xls-print" title="In bảng lương ngang khổ A4 Landscape">
+                <i data-lucide="printer" style="width:14px;height:14px;"></i><span>In ngang A4</span>
+              </button>
+              <button type="button" class="xls-btn xls-btn--solid" id="btn-xls-export" title="Tải file Excel (.xlsx) đầy đủ định dạng">
+                <i data-lucide="file-spreadsheet" style="width:14px;height:14px;"></i><span>Xuất Excel</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="xls-formula-bar">
+            <div class="xls-name-box" id="xls-cell-ref">A1</div>
+            <div class="xls-fx">fx</div>
+            <div class="xls-formula-val" id="xls-formula-text">Chọn một ô bất kỳ để xem giá trị hoặc công thức tính</div>
+          </div>
+
+          <div class="xls-viewport">
+            <table class="xls-table" id="xls-table">
+              <thead id="xls-thead"></thead>
+              <tbody id="xls-tbody">
+                <tr><td style="padding:28px; text-align:center; color:#64748B;">Đang tổng hợp bảng lương ngang...</td></tr>
+              </tbody>
+              <tfoot id="xls-tfoot"></tfoot>
+            </table>
+          </div>
+
+          <div class="xls-sheetbar" role="tablist" aria-label="Chọn sheet bảng lương">
+            <button type="button" class="xls-sheet-tab active" data-xls-sheet="ALL">
+              <i data-lucide="layers" style="width:12px;height:12px;"></i>Tổng hợp (Tất cả)
+            </button>
+            <button type="button" class="xls-sheet-tab" data-xls-sheet="FIXED">
+              <i data-lucide="briefcase" style="width:12px;height:12px;"></i>Lương Cứng
+            </button>
+            <button type="button" class="xls-sheet-tab" data-xls-sheet="HOURLY">
+              <i data-lucide="clock" style="width:12px;height:12px;"></i>Lương Theo Giờ
+            </button>
+            <span class="xls-sheetbar__hint">💡 Cuộn ngang để xem toàn bộ cột · Nhấp ô để xem công thức · Nhấp đúp dòng để mở phiếu lương</span>
+          </div>
+        </div>
+      </section>
       </div>
     </div>
   </main>
@@ -1706,7 +2081,8 @@
   <!-- Thư viện xuất Excel chuẩn đẹp chuyên nghiệp -->
   <script src="../js/libs/exceljs.min.js"></script>
   <script src="../js/libs/FileSaver.min.js"></script>
-  <script src="../js/excel-export.js?v=20261215"></script>
-  <script src="../js/tinh-luong.js?v=20270115"></script>
+  <script src="../js/excel-export.js?v=20270116"></script>
+  <script src="../js/payroll-stats.js?v=20270116"></script>
+  <script src="../js/tinh-luong.js?v=20270116"></script>
 </body>
 </html>

@@ -972,44 +972,53 @@ class Employee {
             ':id' => $id
         ]);
 
-        // Nếu cấu hình Ngày vào làm / Thử việc / Chính thức / Lương chuẩn Bán trú / Đơn giá Bán trú / Ca sáng-tối thay đổi -> tự động đồng bộ lại các kỳ bảng lương đã lưu
+        // Nếu bất kỳ cấu hình lương / đơn giá / phụ cấp / ngày công chuẩn / loại lương nào thay đổi (hoặc có gửi dữ liệu lương) -> đồng bộ ngay các kỳ lương chưa khóa sổ
         if ($ok && $oldEmp) {
-            $probKeys = [
-                'start_date', 'probation_end_date',
-                'probation_salary', 'official_salary',
-                'probation_hourly_rate', 'official_hourly_rate',
-                'probation_boarding_rate', 'official_boarding_rate',
-                'boarding_allowance', 'boarding_base_salary',
-                'std_days_mode', 'standard_work_days',
-                'morning_rate', 'evening_rate'
-            ];
+            $strKeys = ['salary_type', 'start_date', 'probation_end_date', 'std_days_mode'];
+            $newHasLunch = ((int)($data['branch_id'] ?? 0) === 2)
+                ? 0
+                : (isset($data['has_lunch_allowance']) ? (int)$data['has_lunch_allowance'] : 1);
             $newSnapshot = [
+                'salary_type' => (string)($data['salary_type'] ?? 'FIXED'),
+                'has_hourly_work' => (($data['salary_type'] ?? 'FIXED') === 'FIXED' && !empty($data['has_hourly_work'])) ? 1.0 : 0.0,
+                'has_extended_shifts' => !empty($data['has_extended_shifts']) ? 1.0 : 0.0,
                 'start_date' => !empty($data['start_date']) ? (string)$data['start_date'] : '',
                 'probation_end_date' => (string)($autoProbEndDate ?? ''),
+                'base_salary' => (float)($data['base_salary'] ?? 0),
                 'probation_salary' => (float)($data['probation_salary'] ?? 0),
                 'official_salary' => (float)($data['official_salary'] ?? ($data['base_salary'] ?? 0)),
+                'hourly_rate' => (float)($data['hourly_rate'] ?? 0),
                 'probation_hourly_rate' => (float)($data['probation_hourly_rate'] ?? 0),
                 'official_hourly_rate' => (float)($data['official_hourly_rate'] ?? ($data['hourly_rate'] ?? 0)),
+                'morning_rate' => (float)($data['morning_rate'] ?? 0),
+                'evening_rate' => (float)($data['evening_rate'] ?? 0),
+                'overtime_rate' => (float)($data['overtime_rate'] ?? 150000),
                 'probation_boarding_rate' => (float)($data['probation_boarding_rate'] ?? 0),
                 'official_boarding_rate' => (float)($data['official_boarding_rate'] ?? 0),
                 'boarding_allowance' => (float)($data['boarding_allowance'] ?? 0),
                 'boarding_base_salary' => (float)($data['boarding_base_salary'] ?? 0),
+                'travel_allowance' => (float)($data['travel_allowance'] ?? 0),
+                'efficiency_bonus' => (float)($data['efficiency_bonus'] ?? 0),
+                'has_lunch_allowance' => (float)$newHasLunch,
+                'other_allowance' => (float)($data['other_allowance'] ?? 0),
                 'std_days_mode' => (string)$stdDaysMode,
                 'standard_work_days' => (float)($data['standard_work_days'] ?? 26.0),
-                'morning_rate' => (float)($data['morning_rate'] ?? 0),
-                'evening_rate' => (float)($data['evening_rate'] ?? 0),
             ];
-            $probChanged = false;
-            foreach ($probKeys as $k) {
-                $oldVal = in_array($k, ['start_date', 'probation_end_date', 'std_days_mode'], true)
+            $changedFields = [];
+            foreach ($newSnapshot as $k => $newVal) {
+                $oldVal = in_array($k, $strKeys, true)
                     ? (string)($oldEmp[$k] ?? '')
                     : (float)($oldEmp[$k] ?? 0);
-                if ($oldVal != $newSnapshot[$k]) {
-                    $probChanged = true;
-                    break;
+                if (in_array($k, $strKeys, true)) {
+                    if ($oldVal !== $newVal) $changedFields[] = $k;
+                } else {
+                    if (abs($oldVal - $newVal) > 0.001) $changedFields[] = $k;
                 }
             }
-            if ($probChanged) {
+            $hasSalaryPayload = array_key_exists('base_salary', $data)
+                || array_key_exists('hourly_rate', $data)
+                || array_key_exists('salary_type', $data);
+            if (!empty($changedFields) || $hasSalaryPayload) {
                 try {
                     require_once __DIR__ . '/Payroll.php';
                     $payrollModel = new Payroll();
@@ -1018,7 +1027,8 @@ class Employee {
                         (float)($oldEmp['boarding_allowance'] ?? 0),
                         (float)($data['boarding_allowance'] ?? 0),
                         (float)($oldEmp['boarding_base_salary'] ?? 0),
-                        (float)($data['boarding_base_salary'] ?? 0)
+                        (float)($data['boarding_base_salary'] ?? 0),
+                        $changedFields
                     );
                 } catch (Throwable $e) {
                     error_log("syncEmployeeExistingMonths error for emp $id: " . $e->getMessage());

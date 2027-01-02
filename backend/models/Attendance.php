@@ -535,8 +535,11 @@ class Attendance {
     /**
      * Đồng bộ tức thì chấm công tháng của nhân viên sang bảng monthly_payroll
      * Đảm bảo Tổng ca được tính chính xác từ số ca thực tế đã xác nhận (actual_slots)
+     *
+     * @param bool  $preferProfileRates Khi true (gọi sau khi sửa Hồ sơ giáo viên), ưu tiên lấy đơn giá / lương mới nhất từ bảng employees thay vì giữ đơn giá cũ trong monthly_payroll.
+     * @param array $changedFields      Danh sách tên cột vừa thay đổi trong hồ sơ (dùng để biết có đồng bộ efficiency_bonus không).
      */
-    public function syncMonthlyPayroll(int $employeeId, string $workDate): void {
+    public function syncMonthlyPayroll(int $employeeId, string $workDate, bool $preferProfileRates = false, array $changedFields = []): void {
         try {
             $month = (int)date('n', strtotime($workDate));
             $year = (int)date('Y', strtotime($workDate));
@@ -578,9 +581,14 @@ class Attendance {
             $deductions = (float)($prevPayroll['deductions'] ?? 0);
             $uniformFee = ($month === 11) ? (float)($prevPayroll['uniform_fee'] ?? 0) : 0.0;
             $substituteDays = ($month === 11) ? (float)($prevPayroll['substitute_days'] ?? 0) : 0.0;
-            $effBonus = (isset($prevPayroll['efficiency_bonus']) && $prevPayroll['efficiency_bonus'] !== null)
-                ? (float)$prevPayroll['efficiency_bonus']
-                : (float)($emp['efficiency_bonus'] ?? 0.0);
+            $empEffBonus = (float)($emp['efficiency_bonus'] ?? 0.0);
+            if ($preferProfileRates && (in_array('efficiency_bonus', $changedFields, true) || $empEffBonus > 0)) {
+                $effBonus = $empEffBonus;
+            } else {
+                $effBonus = (isset($prevPayroll['efficiency_bonus']) && $prevPayroll['efficiency_bonus'] !== null)
+                    ? (float)$prevPayroll['efficiency_bonus']
+                    : $empEffBonus;
+            }
             $note = $prevPayroll['note'] ?? '';
             $directorReview = $prevPayroll['director_review'] ?? ($emp['notes'] ?? '');
             $attAllowance = (isset($prevPayroll['attendance_allowance']) && $prevPayroll['attendance_allowance'] !== null && (float)$prevPayroll['attendance_allowance'] > 0)
@@ -595,23 +603,25 @@ class Attendance {
                 require_once __DIR__ . '/Payroll.php';
                 $empCalc = $emp;
                 $preProbCfg = Payroll::resolveHourlyProbationConfig($emp, $config, $month, $year, true);
-                if (!empty($prevPayroll['morning_rate']) && (float)$prevPayroll['morning_rate'] > 0) {
-                    $empCalc['morning_rate'] = (float)$prevPayroll['morning_rate'];
-                }
-                if (!empty($prevPayroll['evening_rate']) && (float)$prevPayroll['evening_rate'] > 0) {
-                    $empCalc['evening_rate'] = (float)$prevPayroll['evening_rate'];
-                }
-                if (!empty($prevPayroll['boarding_rate']) && (float)$prevPayroll['boarding_rate'] > 0) {
-                    $empCalc['boarding_rate'] = (float)$prevPayroll['boarding_rate'];
-                }
-                if (!empty($prevPayroll['boarding_base_salary']) && (float)$prevPayroll['boarding_base_salary'] > 0) {
-                    $empCalc['boarding_base_salary'] = (float)$prevPayroll['boarding_base_salary'];
-                }
-                if (!empty($prevPayroll['boarding_std_days']) && (float)$prevPayroll['boarding_std_days'] > 0) {
-                    $empCalc['boarding_std_days'] = (float)$prevPayroll['boarding_std_days'];
-                }
-                if ($preProbCfg['period_mode'] === 'NONE' && !empty($prevPayroll['hourly_rate']) && (float)$prevPayroll['hourly_rate'] > 0) {
-                    $empCalc['hourly_rate'] = (float)$prevPayroll['hourly_rate'];
+                if (!$preferProfileRates) {
+                    if (!empty($prevPayroll['morning_rate']) && (float)$prevPayroll['morning_rate'] > 0) {
+                        $empCalc['morning_rate'] = (float)$prevPayroll['morning_rate'];
+                    }
+                    if (!empty($prevPayroll['evening_rate']) && (float)$prevPayroll['evening_rate'] > 0) {
+                        $empCalc['evening_rate'] = (float)$prevPayroll['evening_rate'];
+                    }
+                    if (!empty($prevPayroll['boarding_rate']) && (float)$prevPayroll['boarding_rate'] > 0) {
+                        $empCalc['boarding_rate'] = (float)$prevPayroll['boarding_rate'];
+                    }
+                    if (!empty($prevPayroll['boarding_base_salary']) && (float)$prevPayroll['boarding_base_salary'] > 0) {
+                        $empCalc['boarding_base_salary'] = (float)$prevPayroll['boarding_base_salary'];
+                    }
+                    if (!empty($prevPayroll['boarding_std_days']) && (float)$prevPayroll['boarding_std_days'] > 0) {
+                        $empCalc['boarding_std_days'] = (float)$prevPayroll['boarding_std_days'];
+                    }
+                    if ($preProbCfg['period_mode'] === 'NONE' && !empty($prevPayroll['hourly_rate']) && (float)$prevPayroll['hourly_rate'] > 0) {
+                        $empCalc['hourly_rate'] = (float)$prevPayroll['hourly_rate'];
+                    }
                 }
 
                 $slotBreakdown = Payroll::calculateHourlySlots($attList, $empCalc, $config, $month, $year);
@@ -677,6 +687,13 @@ class Attendance {
                     salary_by_slots = VALUES(salary_by_slots),
                     boarding_pay = VALUES(boarding_pay),
                     efficiency_bonus = VALUES(efficiency_bonus),
+                    travel_allowance = VALUES(travel_allowance),
+                    base_salary = 0,
+                    daily_salary_rate = 0,
+                    salary_by_days = 0,
+                    ot_pay = 0,
+                    lunch_allowance = 0,
+                    total_days_x = 0,
                     total_income = VALUES(total_income),
                     net_salary = VALUES(net_salary),
                     note = VALUES(note),
@@ -783,7 +800,7 @@ class Attendance {
                         $totalSlots += $slots;
                     }
                     $totalSlots = round($totalSlots, 2);
-                    $savedRate = (float)($prevPayroll['hourly_rate'] ?? 0);
+                    $savedRate = $preferProfileRates ? 0.0 : (float)($prevPayroll['hourly_rate'] ?? 0);
                     $hourlyRate = $savedRate > 0 ? $savedRate : ((float)($emp['hourly_rate'] ?? 0) > 0 ? (float)$emp['hourly_rate'] : 150000.0);
                     $salaryBySlots = round($totalSlots * $hourlyRate);
                 }
@@ -828,7 +845,10 @@ class Attendance {
                     substitute_pay = VALUES(substitute_pay),
                     salary_by_slots = VALUES(salary_by_slots),
                     ot_pay = VALUES(ot_pay),
+                    boarding_pay = VALUES(boarding_pay),
+                    efficiency_bonus = VALUES(efficiency_bonus),
                     lunch_allowance = VALUES(lunch_allowance),
+                    travel_allowance = VALUES(travel_allowance),
                     total_income = VALUES(total_income),
                     net_salary = VALUES(net_salary),
                     note = VALUES(note),

@@ -2988,68 +2988,48 @@ class Payroll {
     }
 
     /**
-     * Đồng bộ lại toàn bộ các tháng đã lưu trong monthly_payroll của 1 nhân viên sau khi cập nhật
-     * Ngày vào làm / Lương thử việc / Lương chính thức / Lương chuẩn & Đơn giá Bán trú trong hồ sơ nhân sự.
+     * Đồng bộ lại toàn bộ các tháng chưa khóa sổ trong monthly_payroll của 1 nhân viên sau khi cập nhật
+     * Lương cơ bản / Đơn giá ca / Thử việc-Chính thức / Bán trú / Phụ cấp / Ngày chuẩn trong hồ sơ nhân sự.
      */
     public function syncEmployeeExistingMonths(
         int $employeeId,
         ?float $oldBoardingRate = null,
         ?float $newBoardingRate = null,
         ?float $oldBoardingBase = null,
-        ?float $newBoardingBase = null
+        ?float $newBoardingBase = null,
+        array $changedFields = []
     ): void {
         $empModel = new Employee();
         $emp = $empModel->getById($employeeId);
         if (!$emp) return;
 
+        $branchId = (int)($emp['branch_id'] ?? 1);
         $stmt = $this->db->prepare("SELECT month, year FROM monthly_payroll WHERE employee_id = :eid ORDER BY year ASC, month ASC");
         $stmt->execute([':eid' => $employeeId]);
         $periods = $stmt->fetchAll();
         if (empty($periods)) return;
 
-        // Xóa cờ probation_end_date cũ để lần đồng bộ kế tiếp tính mới theo hồ sơ vừa lưu
-        $this->db->prepare("UPDATE monthly_payroll SET probation_end_date = NULL WHERE employee_id = :eid")
-            ->execute([':eid' => $employeeId]);
-
-        // Nếu đơn giá bán trú thay đổi trong hồ sơ -> cập nhật các tháng chưa chỉnh tay riêng (hoặc trùng giá cũ)
-        if ($newBoardingRate !== null && $oldBoardingRate !== null && abs($newBoardingRate - $oldBoardingRate) > 0.01) {
-            $updBr = $this->db->prepare("
-                UPDATE monthly_payroll
-                SET boarding_rate = :new_br
-                WHERE employee_id = :eid
-                  AND (COALESCE(boarding_rate, 0) = 0 OR ABS(boarding_rate - :old_br) < 0.01)
-            ");
-            $updBr->execute([
-                ':new_br' => max(0.0, round($newBoardingRate)),
-                ':old_br' => $oldBoardingRate,
-                ':eid' => $employeeId
-            ]);
-        }
-
-        // Nếu Lương chuẩn Bán trú tháng thay đổi trong hồ sơ -> đồng bộ các tháng chưa chỉnh tay riêng
-        if ($newBoardingBase !== null && $oldBoardingBase !== null && abs($newBoardingBase - $oldBoardingBase) > 0.01) {
-            $updBb = $this->db->prepare("
-                UPDATE monthly_payroll
-                SET boarding_base_salary = :new_bb,
-                    boarding_std_days = 0
-                WHERE employee_id = :eid
-                  AND (COALESCE(boarding_base_salary, 0) = 0 OR ABS(boarding_base_salary - :old_bb) < 0.01)
-            ");
-            $updBb->execute([
-                ':new_bb' => max(0.0, round($newBoardingBase)),
-                ':old_bb' => $oldBoardingBase,
-                ':eid' => $employeeId
-            ]);
-        }
+        $resetStdManual = in_array('std_days_mode', $changedFields, true) || in_array('standard_work_days', $changedFields, true);
+        $resetProbStmt = $this->db->prepare(
+            $resetStdManual
+                ? "UPDATE monthly_payroll SET probation_end_date = NULL, std_days_manual = 0 WHERE employee_id = :eid AND month = :m AND year = :y"
+                : "UPDATE monthly_payroll SET probation_end_date = NULL WHERE employee_id = :eid AND month = :m AND year = :y"
+        );
 
         require_once __DIR__ . '/Attendance.php';
         $attModel = new Attendance();
         foreach ($periods as $p) {
             $m = (int)$p['month'];
             $y = (int)$p['year'];
-            if ($m >= 1 && $m <= 12 && $y >= 2000) {
-                $attModel->syncMonthlyPayroll($employeeId, sprintf('%04d-%02d-01', $y, $m));
+            if ($m < 1 || $m > 12 || $y < 2000) continue;
+
+            // Tôn trọng các kỳ lương đã khóa sổ — chỉ đồng bộ các tháng đang mở
+            if ($this->isPeriodLocked($branchId, $m, $y)) {
+                continue;
             }
+
+            $resetProbStmt->execute([':eid' => $employeeId, ':m' => $m, ':y' => $y]);
+            $attModel->syncMonthlyPayroll($employeeId, sprintf('%04d-%02d-01', $y, $m), true, $changedFields);
         }
     }
 

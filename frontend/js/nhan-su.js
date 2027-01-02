@@ -1883,6 +1883,7 @@ function openAddModal() {
   }
   if (document.getElementById('emp-form-status')) document.getElementById('emp-form-status').value = 'ACTIVE';
   probEndDateManuallyEdited = false;
+  window._origEditSalarySnap = null;
   syncAllStartDateInputs('');
   syncBothProbEndDateInputs('');
   if (document.getElementById('emp-form-resigned-date')) document.getElementById('emp-form-resigned-date').value = '';
@@ -1929,6 +1930,12 @@ window.openEditModal = function(id, startTab = 1, focusBankSection = false) {
   if (document.getElementById('emp-form-bank-owner')) document.getElementById('emp-form-bank-owner').value = emp.bank_owner || '';
   resetEmpModalQrUI(emp.bank_qr_image || '', emp.id);
   fillHrProfileFields(emp);
+  window._origEditSalarySnap = {
+    base: parseFloat(emp.base_salary || 0),
+    offBase: parseFloat(emp.official_salary || 0),
+    hourly: parseFloat(emp.hourly_rate || 0),
+    offHourly: parseFloat(emp.official_hourly_rate || 0)
+  };
   document.getElementById('emp-form-salary-type').value = emp.salary_type;
   
   if (emp.salary_type === 'HOURLY') {
@@ -2117,6 +2124,7 @@ async function saveEmployee() {
     hr_profile: hrExt.hr_profile
   };
 
+  const origSnap = window._origEditSalarySnap;
   if (salaryType === 'HOURLY') {
     payload.hourly_rate = parseFloat(document.getElementById('emp-form-hourly-rate')?.value) || 120000;
     const hasExt = Boolean(document.getElementById('emp-form-has-extended-shifts')?.checked);
@@ -2126,7 +2134,13 @@ async function saveEmployee() {
     payload.morning_rate = hasExt ? (parseFloat(document.getElementById('emp-form-morning-rate')?.value) || 0) : 0;
     payload.evening_rate = hasExt ? (parseFloat(document.getElementById('emp-form-evening-rate')?.value) || 0) : 0;
     payload.probation_hourly_rate = parseFloat(document.getElementById('emp-form-probation-hourly-rate')?.value) || 0;
-    payload.official_hourly_rate = parseFloat(document.getElementById('emp-form-official-hourly-rate')?.value) || payload.hourly_rate;
+    const rawOffHourly = parseFloat(document.getElementById('emp-form-official-hourly-rate')?.value) || 0;
+    const hourlyChangedInMain = origSnap && Math.abs(payload.hourly_rate - origSnap.hourly) > 0.01;
+    const offHourlyUntouched = origSnap && Math.abs(rawOffHourly - origSnap.offHourly) < 0.01;
+    const offHourlySynced = origSnap && (origSnap.offHourly <= 0 || Math.abs(origSnap.offHourly - origSnap.hourly) < 0.01);
+    payload.official_hourly_rate = (rawOffHourly <= 0 || (hourlyChangedInMain && offHourlyUntouched && (offHourlySynced || payload.probation_hourly_rate <= 0)))
+      ? payload.hourly_rate
+      : rawOffHourly;
     payload.probation_boarding_rate = parseFloat(document.getElementById('emp-form-probation-boarding-rate')?.value) || 0;
     payload.official_boarding_rate = parseFloat(document.getElementById('emp-form-official-boarding-rate')?.value) || 0;
     payload.probation_end_date = document.getElementById('emp-form-probation-end-date')?.value || null;
@@ -2140,7 +2154,13 @@ async function saveEmployee() {
   } else {
     payload.base_salary = parseFloat(document.getElementById('emp-form-base-salary').value) || 0;
     payload.probation_salary = parseFloat(document.getElementById('emp-form-probation-salary')?.value) || 0;
-    payload.official_salary = parseFloat(document.getElementById('emp-form-official-salary')?.value) || (payload.base_salary || 0);
+    const rawOffSal = parseFloat(document.getElementById('emp-form-official-salary')?.value) || 0;
+    const baseChangedInMain = origSnap && Math.abs(payload.base_salary - origSnap.base) > 0.01;
+    const offSalUntouched = origSnap && Math.abs(rawOffSal - origSnap.offBase) < 0.01;
+    const offSalSynced = origSnap && (origSnap.offBase <= 0 || Math.abs(origSnap.offBase - origSnap.base) < 0.01);
+    payload.official_salary = (rawOffSal <= 0 || (baseChangedInMain && offSalUntouched && (offSalSynced || payload.probation_salary <= 0)))
+      ? (payload.base_salary || 0)
+      : rawOffSal;
     payload.probation_end_date = document.getElementById('emp-form-fixed-probation-end-date')?.value || null;
     payload.efficiency_bonus = parseFloat(document.getElementById('emp-form-efficiency-bonus')?.value) || 0;
     payload.std_days_mode = document.getElementById('emp-form-std-mode')?.value || 'AUTO_OFF_SUN';
